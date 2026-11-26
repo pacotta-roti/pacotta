@@ -1,0 +1,25 @@
+export type Product = {
+    id: string;
+    name: string;
+    description: string;
+    price: number;
+    image: string;
+    category: string;
+    customizable: boolean;
+    options?: ProductOption[];
+};
+
+export type ProductOption = {
+    id: string;
+    name: string;
+    type: 'select' | 'checkbox' | 'radio';
+    required: boolean;
+    values: ProductOptionValue[];
+    priceAdjustment: number;
+};
+
+export type ProductOptionValue = {
+    id: string;
+    label: string;
+    priceAdjustment: number;
+};
