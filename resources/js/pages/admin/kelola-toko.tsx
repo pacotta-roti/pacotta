@@ -11,17 +11,17 @@ export default function AdminKelolaToko() {
             <Head title="Kelola Toko - Admin" />
             <div className="max-w-2xl space-y-6">
                 <div>
-                    <h1 className="text-2xl font-bold text-[#111827] dark:text-[#E5E7EB]">
+                    <h1 className="text-2xl font-bold text-[#111827]">
                         Kelola Toko
                     </h1>
-                    <p className="text-[#6B7280] dark:text-[#9CA3AF]">
+                    <p className="text-[#6B7280]">
                         Atur informasi toko dan pengaturan toko Anda.
                     </p>
                 </div>
 
                 <Card>
                     <form className="space-y-4">
-                        <div className="grid gap-4 md:grid-cols-2">
+                        <div className="grid gap-4 sm:grid-cols-2">
                             <Input
                                 label="Nama Toko"
                                 defaultValue={dummyStore.name}
@@ -45,11 +45,11 @@ export default function AdminKelolaToko() {
                                 type="checkbox"
                                 id="isActive"
                                 defaultChecked={dummyStore.isActive}
-                                className="rounded border-[#D4C3B3] text-[#8B4513] focus:ring-[#8B4513] dark:border-[#374151] dark:bg-[#1F2937] dark:text-[#E5E7EB]"
+                                className="rounded border-[#D4C3B3] text-[#8B4513] focus:ring-[#8B4513]"
                             />
                             <label
                                 htmlFor="isActive"
-                                className="text-sm text-[#111827] dark:text-[#E5E7EB]"
+                                className="text-sm text-[#111827]"
                             >
                                 Toko aktif
                             </label>

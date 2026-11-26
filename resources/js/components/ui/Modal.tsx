@@ -40,26 +40,26 @@ export function Modal({
             />
             <div
                 className={cn(
-                    "fixed left-[50%] top-[50%] z-50 w-full p-6 translate-x-[-50%] translate-y-[-50%] rounded-xl border border-[#D4C3B3] bg-[#FFFFFF] shadow-xl dark:border-[#3E3E3A] dark:bg-[#161615]",
+                    "fixed left-[50%] top-[50%] z-50 w-full p-6 translate-x-[-50%] translate-y-[-50%] rounded-xl border border-[#D4C3B3] bg-[#FFFFFF] shadow-xl",
                     sizeStyles[size],
                     className
                 )}
             >
                 {title && (
                     <div className="flex items-center justify-between mb-4">
-                        <h3 className="text-lg font-semibold text-[#1B1B18] dark:text-[#EDEDEC]">
+                        <h3 className="text-lg font-semibold text-[#1B1B18]">
                             {title}
                         </h3>
                         <button
                             onClick={onClose}
-                            className="rounded-md p-1.5 text-[#706F6C] hover:text-[#DC2626] dark:text-[#A1A09A] dark:hover:text-[#FF4433] transition-colors"
+                            className="rounded-md p-1.5 text-[#706F6C] hover:text-[#DC2626] transition-colors"
                             aria-label="Close"
                         >
                             <X className="h-4 w-4" />
                         </button>
                     </div>
                 )}
-                <div className={cn("space-y-4", title && "pb-4 border-b border-[#D4C3B3] dark:border-[#3E3E3A]")}>
+                <div className={cn("space-y-4", title && "pb-4 border-b border-[#D4C3B3]")}>
                     {children}
                 </div>
             </div>

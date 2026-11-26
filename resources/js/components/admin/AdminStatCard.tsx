@@ -28,17 +28,17 @@ export function AdminStatCard({
     return (
         <div
             className={cn(
-                'rounded-xl border border-[#D4C3B3] bg-[#FFFFFF] p-6 dark:border-[#374151] dark:bg-[#1F2937]',
+                'rounded-xl border border-[#D4C3B3] bg-[#FFFFFF] p-6',
                 className,
             )}
             {...props}
         >
             <div className="flex items-center justify-between">
                 <div>
-                    <p className="text-sm font-medium text-[#6B7280] dark:text-[#9CA3AF]">
+                    <p className="text-sm font-medium text-[#6B7280]">
                         {title}
                     </p>
-                    <p className="mt-1 text-2xl font-bold text-[#111827] dark:text-[#E5E7EB]">
+                    <p className="mt-1 text-2xl font-bold text-[#111827]">
                         {value}
                     </p>
                 </div>

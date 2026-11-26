@@ -30,17 +30,17 @@ function isActiveRoute(href: string): boolean {
 
 export function AdminSidebar() {
     return (
-        <aside className="fixed inset-y-0 left-0 z-50 w-64 -translate-x-full transform border-r border-[#D4C3B3] bg-[#FFFFFF] transition-transform duration-300 lg:relative lg:translate-x-0 dark:border-[#1F2937] dark:bg-[#111827]">
+        <aside className="fixed inset-y-0 left-0 z-50 w-64 -translate-x-full transform border-r border-[#D4C3B3] bg-[#FFFFFF] transition-transform duration-300 lg:relative lg:translate-x-0">
             <div className="flex h-16 items-center justify-between px-4">
                 <div className="flex items-center gap-2">
                     <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#8B4513] text-white">
                         <span className="text-sm font-bold">TK</span>
                     </div>
-                    <span className="text-lg font-bold text-[#1B1B18] dark:text-[#EDEDEC]">
+                    <span className="text-lg font-bold text-[#1B1B18]">
                         Admin
                     </span>
                 </div>
-                <button className="rounded-md p-1.5 text-[#4A2C1A] hover:bg-[#F5E6D3] lg:hidden dark:text-[#E9D7C2] dark:hover:bg-[#1F2937]">
+                <button className="rounded-md p-1.5 text-[#4A2C1A] hover:bg-[#F5E6D3] lg:hidden">
                     <LogOut className="h-5 w-5" />
                 </button>
             </div>
@@ -57,7 +57,7 @@ export function AdminSidebar() {
                                 'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                                 active
                                     ? 'bg-[#F5E6D3] text-[#8B4513]'
-                                    : 'text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827] dark:text-[#9CA3AF] dark:hover:bg-[#1F2937] dark:hover:text-[#E5E7EB]',
+                                    : 'text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#111827]',
                             )}
                         >
                             <Icon className="h-4 w-4" />

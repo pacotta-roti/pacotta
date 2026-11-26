@@ -21,7 +21,7 @@ export function Card({
     return (
         <div
             className={cn(
-                "rounded-xl border border-[#D4C3B3] bg-[#FFFFFF] shadow-sm dark:border-[#3E3E3A] dark:bg-[#161615]",
+                "rounded-xl border border-[#D4C3B3] bg-[#FFFFFF] shadow-sm",
                 paddingStyles[padding],
                 className
             )}
@@ -35,10 +35,7 @@ export function Card({
 export interface CardHeaderProps extends HTMLAttributes<HTMLDivElement> {}
 export function CardHeader({ className, children, ...props }: CardHeaderProps) {
     return (
-        <div
-            className={cn("flex flex-col space-y-1.5 pb-6", className)}
-            {...props}
-        >
+        <div className={cn("flex flex-col space-y-1.5 pb-6", className)} {...props}>
             {children}
         </div>
     );
@@ -48,7 +45,7 @@ export interface CardTitleProps extends HTMLAttributes<HTMLHeadingElement> {}
 export function CardTitle({ className, children, ...props }: CardTitleProps) {
     return (
         <h3
-            className={cn("text-2xl font-semibold leading-none tracking-tight text-[#1B1B18] dark:text-[#EDEDEC]", className)}
+            className={cn("text-2xl font-semibold leading-none tracking-tight text-[#1B1B18]", className)}
             {...props}
         >
             {children}
@@ -59,10 +56,7 @@ export function CardTitle({ className, children, ...props }: CardTitleProps) {
 export interface CardDescriptionProps extends HTMLAttributes<HTMLParagraphElement> {}
 export function CardDescription({ className, children, ...props }: CardDescriptionProps) {
     return (
-        <p
-            className={cn("text-sm text-[#706F6C] dark:text-[#A1A09A]", className)}
-            {...props}
-        >
+        <p className={cn("text-sm text-[#706F6C]", className)} {...props}>
             {children}
         </p>
     );
@@ -80,10 +74,7 @@ export function CardContent({ className, children, ...props }: CardContentProps)
 export interface CardFooterProps extends HTMLAttributes<HTMLDivElement> {}
 export function CardFooter({ className, children, ...props }: CardFooterProps) {
     return (
-        <div
-            className={cn("mt-6 flex items-center space-x-2", className)}
-            {...props}
-        >
+        <div className={cn("mt-6 flex items-center space-x-2", className)} {...props}>
             {children}
         </div>
     );

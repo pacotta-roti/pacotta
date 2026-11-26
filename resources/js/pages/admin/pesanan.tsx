@@ -22,10 +22,10 @@ export default function AdminPesanan() {
             <div className="space-y-6">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>
-                        <h1 className="text-2xl font-bold text-[#111827] dark:text-[#E5E7EB]">
+                        <h1 className="text-2xl font-bold text-[#111827]">
                             Daftar Pesanan
                         </h1>
-                        <p className="text-[#6B7280] dark:text-[#9CA3AF]">
+                        <p className="text-[#6B7280]">
                             Kelola semua pesanan masuk dari pelanggan.
                         </p>
                     </div>

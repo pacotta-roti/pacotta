@@ -19,15 +19,15 @@ export default function AdminDashboard() {
             <Head title="Dashboard Admin" />
             <div className="space-y-6">
                 <div>
-                    <h1 className="text-2xl font-bold text-[#111827] dark:text-[#E5E7EB]">
+                    <h1 className="text-2xl font-bold text-[#111827]">
                         Dashboard Admin
                     </h1>
-                    <p className="text-[#6B7280] dark:text-[#9CA3AF]">
+                    <p className="text-[#6B7280]">
                         Selamat datang di halaman administrasi toko.
                     </p>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-4">
+                <div className="grid gap-4 sm:grid-cols-4">
                     <AdminStatCard
                         title="Total Pesanan"
                         value={dummyOrders.length}
@@ -61,7 +61,7 @@ export default function AdminDashboard() {
                 </div>
 
                 <div>
-                    <h2 className="mb-4 text-lg font-semibold text-[#111827] dark:text-[#E5E7EB]">
+                    <h2 className="mb-4 text-lg font-semibold text-[#111827]">
                         Pesanan Terbaru
                     </h2>
                     <AdminTable

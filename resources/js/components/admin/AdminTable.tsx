@@ -16,13 +16,13 @@ export interface AdminTableProps<T extends Record<string, unknown>> {
 
 function renderTableHeader(columns: AdminTableColumn[]) {
     return (
-        <thead className="bg-[#F9FAFB] dark:bg-[#111827]">
+        <thead className="bg-[#F9FAFB]">
             <tr>
                 {columns.map((column) => (
                     <th
                         key={column.key}
                         className={cn(
-                            'border-b border-[#E5E7EB] px-4 py-3 font-medium text-[#6B7280] dark:border-[#374151] dark:text-[#9CA3AF]',
+                            'border-b border-[#E5E7EB] px-4 py-3 font-medium text-[#6B7280]',
                             column.sortable ? 'cursor-pointer' : '',
                         )}
                     >
@@ -48,7 +48,7 @@ export function AdminTable<T extends Record<string, unknown>>({
     return (
         <div
             className={cn(
-                'rounded-xl border border-[#D4C3B3] bg-[#FFFFFF] dark:border-[#374151] dark:bg-[#1F2937]',
+                'rounded-xl border border-[#D4C3B3] bg-[#FFFFFF]',
                 className,
             )}
             {...props}
@@ -56,24 +56,24 @@ export function AdminTable<T extends Record<string, unknown>>({
             <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                     {renderTableHeader(columns)}
-                    <tbody className="divide-y divide-[#E5E7EB] dark:divide-[#374151]">
+                    <tbody className="divide-y divide-[#E5E7EB]">
                         {data.length > 0 ? (
                             data.map((item) => {
                                 return (
                                     <tr
                                         key={String(item.id)}
-                                        className="hover:bg-[#F3F4F6] dark:hover:bg-[#374151]"
+                                        className="hover:bg-[#F3F4F6]"
                                     >
                                         {columns.map((column) => (
                                             <td
                                                 key={column.key}
-                                                className="border-b border-[#E5E7EB] px-4 py-4 text-[#111827] dark:border-[#374151] dark:text-[#E5E7EB]"
+                                                className="border-b border-[#E5E7EB] px-4 py-4 text-[#111827]"
                                             >
                                                 {String(item[column.key])}
                                             </td>
                                         ))}
                                         {hasActions && (
-                                            <td className="border-b border-[#E5E7EB] px-4 py-4 dark:border-[#374151]">
+                                            <td className="border-b border-[#E5E7EB] px-4 py-4">
                                                 {rowActions!(item)}
                                             </td>
                                         )}
@@ -84,7 +84,7 @@ export function AdminTable<T extends Record<string, unknown>>({
                             <tr>
                                 <td
                                     colSpan={colSpan}
-                                    className="px-4 py-8 text-center text-[#6B7280] dark:text-[#9CA3AF]"
+                                    className="px-4 py-8 text-center text-[#6B7280]"
                                 >
                                     {emptyMessage}
                                 </td>
