@@ -9,24 +9,71 @@ import { Button } from "@/components/ui/Button";
 import { dummyOrders } from "@/data/dummy";
 
 export default function LacakPesanan() {
+    const fallbackOrder: (typeof dummyOrders)[number] = {
+        orderNumber: "PC-0240",
+        customerName: "Aulia Putri",
+        customerPhone: "081234567890",
+        deliveryAddress: "Jl. Ketintang Baru No. 18, Surabaya",
+        status: "Dikirim",
+        paymentStatus: "paid",
+        paymentMethod: "transfer",
+        total: 430000,
+        createdAt: "2026-11-23T09:41:00",
+    } as (typeof dummyOrders)[number];
+
+    const orderList =
+        dummyOrders && dummyOrders.length > 0 ? dummyOrders : [fallbackOrder];
+
+    const defaultDiprosesOrder = React.useMemo(() => {
+        if (!dummyOrders || dummyOrders.length === 0) {
+            return fallbackOrder;
+        }
+        const found = dummyOrders.find(
+            (o) => o.status?.toLowerCase() === "diproses",
+        );
+        return found ?? { ...dummyOrders[0], status: "Diproses" as const };
+    }, []);
+
     const [searchOrder, setSearchOrder] = React.useState("");
-    const [showResult, setShowResult] = React.useState(false);
-    const [selectedOrder, setSelectedOrder] = React.useState<
-        (typeof dummyOrders)[number] | null
-    >(null);
+    const [showResult, setShowResult] = React.useState(true);
+    const [selectedOrder, setSelectedOrder] =
+        React.useState<(typeof dummyOrders)[number]>(defaultDiprosesOrder);
+    const [isDropdownOpen, setIsDropdownOpen] = React.useState(false);
+
+    const dropdownRef = React.useRef<HTMLDivElement>(null);
+
+    React.useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (
+                dropdownRef.current &&
+                !dropdownRef.current.contains(event.target as Node)
+            ) {
+                setIsDropdownOpen(false);
+            }
+        };
+        document.addEventListener("mousedown", handleClickOutside);
+        return () =>
+            document.removeEventListener("mousedown", handleClickOutside);
+    }, []);
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
-        const order = dummyOrders.find(
+        const order = orderList.find(
             (o) => o.orderNumber === searchOrder.toUpperCase().trim(),
         );
         if (order) {
-            setSelectedOrder(order); // ubah menjadi setSelectedOrder({ ...order, status: 'Diambil' }); jika ingin melihat tampilan status "Diambil"
-            // setSelectedOrder({ ...order, status: 'Selesai' }); jika ingin melihat tampilan status "Selesai"
+            setSelectedOrder(order);
             setShowResult(true);
+            setIsDropdownOpen(false);
         } else {
             alert("Pesanan tidak ditemukan. Periksa kembali nomor pesanan.");
         }
+    };
+
+    const handleSelectOrder = (order: (typeof dummyOrders)[number]) => {
+        setSelectedOrder(order);
+        setShowResult(true);
+        setIsDropdownOpen(false);
     };
 
     const completedAt: Record<string, string> = {
@@ -65,10 +112,6 @@ export default function LacakPesanan() {
             s.statusKey.toLowerCase() === selectedOrder?.status.toLowerCase(),
     );
 
-    const statusBadgeLabel = isDikirimOrDiambil
-        ? "Dikirim / diambil"
-        : selectedOrder?.status;
-
     return (
         <AppLayout>
             <Head title="Lacak Pesanan" />
@@ -105,14 +148,106 @@ export default function LacakPesanan() {
                             </p>
                         </div>
 
-                        <div className="w-full sm:w-auto">
-                            <span className="inline-flex w-full min-w-[160px] items-center rounded-full bg-[#FDF2F5] px-5 py-2.5 text-xs font-semibold text-[#E11D48] sm:w-auto sm:py-2">
-                                {statusBadgeLabel}
-                            </span>
+                        {/* Dropdown Cek Pesanan Lainnya Di Sini */}
+                        <div
+                            ref={dropdownRef}
+                            className="relative w-full sm:w-auto"
+                        >
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setIsDropdownOpen((prev) => !prev)
+                                }
+                                className="flex w-full cursor-pointer items-center justify-between gap-6 rounded-full bg-[#FDF2F5] px-6 py-3 text-sm font-bold text-[#E11D48] transition hover:bg-[#FCE7F3] sm:min-w-[290px]"
+                            >
+                                <span>Cek Pesanan Lainnya Di Sini</span>
+                                <svg
+                                    className={`h-5 w-5 shrink-0 text-[#E11D48] transition-transform duration-200 ${
+                                        isDropdownOpen ? "rotate-180" : ""
+                                    }`}
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="3"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                >
+                                    <polyline points="6 9 12 15 18 9" />
+                                </svg>
+                            </button>
+
+                            {isDropdownOpen && (
+                                <div className="absolute right-0 z-30 mt-2 w-full min-w-[300px] overflow-hidden rounded-2xl border border-[#F5DCE3] bg-white shadow-lg sm:w-80">
+                                    <div className="border-b border-[#F5DCE3] bg-[#FFF9FA] px-4 py-2.5">
+                                        <p className="text-[11px] font-bold tracking-wider text-[#E11D48] uppercase">
+                                            Pilih Pesanan Kamu
+                                        </p>
+                                    </div>
+
+                                    <div className="max-h-60 divide-y divide-[#F5DCE3] overflow-y-auto">
+                                        {orderList.map((order) => {
+                                            const isSelected =
+                                                order.orderNumber ===
+                                                selectedOrder.orderNumber;
+                                            return (
+                                                <button
+                                                    key={order.orderNumber}
+                                                    type="button"
+                                                    onClick={() =>
+                                                        handleSelectOrder(order)
+                                                    }
+                                                    className={`flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition ${
+                                                        isSelected
+                                                            ? "bg-[#FDF2F5]"
+                                                            : "hover:bg-[#FFF5F7]"
+                                                    }`}
+                                                >
+                                                    <div>
+                                                        <p className="text-xs font-bold text-[#1B1B18]">
+                                                            #{order.orderNumber}
+                                                        </p>
+                                                        <p className="mt-0.5 text-[11px] text-[#706F6C]">
+                                                            {order.customerName}
+                                                        </p>
+                                                    </div>
+                                                    <span className="rounded-full bg-[#FCE7F3] px-2.5 py-1 text-[10px] font-bold text-[#E11D48]">
+                                                        {order.status}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
+                                    <form
+                                        onSubmit={handleSearch}
+                                        className="border-t border-[#F5DCE3] bg-[#FFF9FA] p-3"
+                                    >
+                                        <div className="flex gap-2">
+                                            <input
+                                                type="text"
+                                                value={searchOrder}
+                                                onChange={(e) =>
+                                                    setSearchOrder(
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Cari nomor pesanan..."
+                                                className="w-full rounded-xl border border-[#F5DCE3] bg-white px-3 py-1.5 text-xs text-[#1B1B18] placeholder-[#706F6C] focus:border-[#E11D48] focus:outline-none"
+                                            />
+                                            <button
+                                                type="submit"
+                                                className="shrink-0 cursor-pointer rounded-xl bg-[#E11D48] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
+                                            >
+                                                Cari
+                                            </button>
+                                        </div>
+                                    </form>
+                                </div>
+                            )}
                         </div>
                     </div>
 
-                    {/* === OPENING: Harusnya dipindah ke OrderTimeline.tsx (Berikut sampai komen selanjutnya adalah langkah - langkah Lacak Pesanan) === */}
+                    {/* === OPENING: Harusnya dipindah ke OrderTimeline.tsx === */}
                     <div className="mt-6 rounded-2xl border border-[#F3E8EC] bg-white px-4 py-7 sm:px-12 sm:py-8">
                         <div className="relative flex items-start justify-between">
                             <div className="absolute top-4 right-[10%] left-[10%] h-[2px] bg-[#FCE7F3]">
@@ -263,6 +398,7 @@ export default function LacakPesanan() {
                                 </div>
                             </div>
                         )}
+
                         {/* Di bawah ini tampilan detail pesanan */}
                         <div className="lg:col-span-5">
                             <div className="rounded-2xl bg-[#FDF2F5] p-6">
@@ -305,31 +441,64 @@ export default function LacakPesanan() {
                                         </p>
                                     </div>
 
-                                    <a
-                                        href={`https://wa.me/${selectedOrder.customerPhone.replace(/^0/, "62")}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="mt-6 flex w-full items-center justify-between rounded-xl bg-white px-4 py-3 text-xs font-semibold text-[#1B1B18] transition hover:bg-[#FFF9FA]"
-                                    >
-                                        <span>Diskusi via WhatsApp</span>
-                                        <svg
-                                            className="h-3.5 w-3.5 text-[#1B1B18]"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2.2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
+                                    <div className="mt-6 space-y-2.5">
+                                        {selectedOrder.status === "Dikirim" && (
+                                            <a
+                                                href="#lacak-pengiriman"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="flex w-full items-center justify-between rounded-xl bg-[#E11D48] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
+                                            >
+                                                <span>
+                                                    Lacak Pengiriman Kue mu
+                                                    disini
+                                                </span>
+                                                <svg
+                                                    className="h-3.5 w-3.5 text-white"
+                                                    viewBox="0 0 24 24"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    strokeWidth="2.2"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                >
+                                                    <line
+                                                        x1="7"
+                                                        y1="17"
+                                                        x2="17"
+                                                        y2="7"
+                                                    />
+                                                    <polyline points="7 7 17 7 17 17" />
+                                                </svg>
+                                            </a>
+                                        )}
+
+                                        <a
+                                            href={`https://wa.me/${selectedOrder.customerPhone.replace(/^0/, "62")}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="flex w-full items-center justify-between rounded-xl bg-white px-4 py-3 text-xs font-semibold text-[#1B1B18] transition hover:bg-[#FFF9FA]"
                                         >
-                                            <line
-                                                x1="7"
-                                                y1="17"
-                                                x2="17"
-                                                y2="7"
-                                            />
-                                            <polyline points="7 7 17 7 17 17" />
-                                        </svg>
-                                    </a>
+                                            <span>Diskusi via WhatsApp</span>
+                                            <svg
+                                                className="h-3.5 w-3.5 text-[#1B1B18]"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2.2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            >
+                                                <line
+                                                    x1="7"
+                                                    y1="17"
+                                                    x2="17"
+                                                    y2="7"
+                                                />
+                                                <polyline points="7 7 17 7 17 17" />
+                                            </svg>
+                                        </a>
+                                    </div>
                                 </div>
 
                                 <div className="block lg:hidden">
@@ -446,26 +615,58 @@ export default function LacakPesanan() {
                                 </div>
                             </div>
 
-                            <a
-                                href={`https://wa.me/${selectedOrder.customerPhone.replace(/^0/, "62")}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="mt-4 flex w-full items-center justify-between rounded-2xl border border-[#F3E8EC] bg-white px-5 py-4 text-xs font-semibold text-[#1B1B18] lg:hidden"
-                            >
-                                <span>Diskusi via WhatsApp</span>
-                                <svg
-                                    className="h-3.5 w-3.5 text-[#1B1B18]"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2.2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
+                            <div className="mt-4 space-y-2.5 lg:hidden">
+                                {selectedOrder.status === "Dikirim" && (
+                                    <a
+                                        href="#lacak-pengiriman"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="flex w-full items-center justify-between rounded-2xl bg-[#E11D48] px-5 py-4 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
+                                    >
+                                        <span>
+                                            Lacak Pengiriman Kue mu disini
+                                        </span>
+                                        <svg
+                                            className="h-3.5 w-3.5 text-white"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2.2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        >
+                                            <line
+                                                x1="7"
+                                                y1="17"
+                                                x2="17"
+                                                y2="7"
+                                            />
+                                            <polyline points="7 7 17 7 17 17" />
+                                        </svg>
+                                    </a>
+                                )}
+
+                                <a
+                                    href={`https://wa.me/${selectedOrder.customerPhone.replace(/^0/, "62")}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex w-full items-center justify-between rounded-2xl border border-[#F3E8EC] bg-white px-5 py-4 text-xs font-semibold text-[#1B1B18]"
                                 >
-                                    <line x1="7" y1="17" x2="17" y2="7" />
-                                    <polyline points="7 7 17 7 17 17" />
-                                </svg>
-                            </a>
+                                    <span>Diskusi via WhatsApp</span>
+                                    <svg
+                                        className="h-3.5 w-3.5 text-[#1B1B18]"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2.2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    >
+                                        <line x1="7" y1="17" x2="17" y2="7" />
+                                        <polyline points="7 7 17 7 17 17" />
+                                    </svg>
+                                </a>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -590,30 +791,6 @@ export default function LacakPesanan() {
                                         Detail item akan ditampilkan setelah
                                         integrasi dengan database.
                                     </p>
-                                </div>
-                            </div>
-                        )}
-
-                        {!showResult && (
-                            <div className="rounded-xl border border-[#D4C3B3] bg-[#F5E6D3] p-8 text-center">
-                                <p className="mb-4 text-[#4A2C1A]">
-                                    Contoh nomor pesanan yang valid:
-                                </p>
-                                <div className="flex flex-wrap justify-center gap-2">
-                                    {dummyOrders.map((order) => (
-                                        <button
-                                            key={order.orderNumber}
-                                            type="button"
-                                            onClick={() =>
-                                                setSearchOrder(
-                                                    order.orderNumber,
-                                                )
-                                            }
-                                            className="cursor-pointer rounded-md bg-[#FFFFFF] px-3 py-1 text-sm font-medium text-[#8B4513] transition hover:bg-[#FFF9F2]"
-                                        >
-                                            {order.orderNumber}
-                                        </button>
-                                    ))}
                                 </div>
                             </div>
                         )}
