@@ -23,6 +23,7 @@ export type Order = {
     deliveryAddress?: string;
     paymentMethod: 'tunai' | 'transfer' | 'e-wallet';
     paymentStatus: 'pending' | 'paid' | 'failed';
+    notes?: string;
 };
 
 import type { CartItem } from './cart';

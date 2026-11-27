@@ -91,11 +91,22 @@ export default function Katalog() {
                     <span>{filteredProducts.length} produk ditemukan</span>
                 </div>
 
-                <ProductGrid
-                    products={filteredProducts}
-                    onAddToCart={handleAddToCart}
-                    onCustomize={handleCustomize}
-                />
+                {filteredProducts.length > 0 ? (
+                    <ProductGrid
+                        products={filteredProducts}
+                        onAddToCart={handleAddToCart}
+                        onCustomize={handleCustomize}
+                    />
+                ) : (
+                    <div className="py-12 text-center">
+                        <p className="text-lg text-[#706F6C]">
+                            Tidak ada produk yang ditemukan.
+                        </p>
+                        <p className="mt-2 text-sm text-[#706F6C]">
+                            Coba ubah kata kunci pencarian atau filter kategori.
+                        </p>
+                    </div>
+                )}
 
                 <div className="flex justify-center pt-8">
                     <div className="flex gap-2">
