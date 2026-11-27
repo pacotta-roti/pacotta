@@ -9,8 +9,12 @@ export interface NavbarProps {
 export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
     const { url } = usePage();
 
+    // Di dalam src/components/layout/Navbar.tsx
     const isActive = (path: string) => {
         if (path === "/") return url === "/" || url.startsWith("/katalog");
+        if (path === "/keranjang") {
+            return url.startsWith("/keranjang") || url.startsWith("/pemesanan");
+        }
         return url.startsWith(path);
     };
 
