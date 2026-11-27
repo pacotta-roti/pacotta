@@ -1,71 +1,134 @@
-import { Link } from '@inertiajs/react';
-import { Menu, ShoppingCart, Search } from 'lucide-react';
+import { Link, usePage } from "@inertiajs/react";
+import { ArrowLeft, Home, Package, ShoppingCart } from "lucide-react";
 
 export interface NavbarProps {
     cartItemCount?: number;
+    mobileBackHref?: string;
 }
 
-export function Navbar({ cartItemCount = 0 }: NavbarProps) {
-    return (
-        <nav className="sticky top-0 z-40 border-b border-[#D4C3B3] bg-[#FFFFFF]/90 backdrop-blur">
-            <div className="flex h-16 items-center justify-between px-4">
-                <div className="flex items-center gap-4">
-                    <Link href="/" className="flex items-center gap-2">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#8B4513] text-white">
-                            <span className="text-sm font-bold">TK</span>
-                        </div>
-                        <span className="text-xl font-bold tracking-tight text-[#1B1B18]">
-                            Toko Kue Manis
-                        </span>
-                    </Link>
-                </div>
+export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
+    const { url } = usePage();
 
-                <div className="hidden items-center gap-6 sm:flex">
+    // Di dalam src/components/layout/Navbar.tsx
+    const isActive = (path: string) => {
+        if (path === "/") return url === "/" || url.startsWith("/katalog");
+        if (path === "/keranjang") {
+            return url.startsWith("/keranjang") || url.startsWith("/pemesanan");
+        }
+        return url.startsWith(path);
+    };
+
+    const navItems = [
+        { label: "KATALOG", mobileLabel: "Beranda", href: "/", icon: Home },
+        {
+            label: "KERANJANG",
+            mobileLabel: "Keranjang",
+            href: "/keranjang",
+            icon: ShoppingCart,
+        },
+        {
+            label: "LACAK PESANAN",
+            mobileLabel: "Lacak",
+            href: "/lacak-pesanan",
+            icon: Package,
+        },
+    ];
+
+    return (
+        <>
+            <header className="sticky top-0 z-40 border-b border-[#F5ECEF] bg-white/95 backdrop-blur">
+                <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:h-[72px] lg:px-10">
                     <Link
                         href="/"
-                        className="text-sm font-medium text-[#4A2C1A] hover:text-[#8B4513]"
+                        className="text-2xl font-bold tracking-tight text-[#1E1E1E]"
                     >
-                        Katalog
+                        pacotta
                     </Link>
-                    <Link
-                        href="/keranjang"
-                        className="text-sm font-medium text-[#4A2C1A] hover:text-[#8B4513]"
-                    >
-                        Keranjang
-                    </Link>
-                    <Link
-                        href="/pemesanan"
-                        className="text-sm font-medium text-[#4A2C1A] hover:text-[#8B4513]"
-                    >
-                        Pemesanan
-                    </Link>
-                    <Link
-                        href="/lacak-pesanan"
-                        className="text-sm font-medium text-[#4A2C1A] hover:text-[#8B4513]"
-                    >
-                        Lacak Pesanan
-                    </Link>
-                </div>
 
-                <div className="flex items-center gap-3">
-                    <button className="rounded-md p-2 text-[#4A2C1A] hover:text-[#8B4513]">
-                        <Search className="h-5 w-5" />
-                    </button>
-                    <Link href="/keranjang" className="relative">
-                        <button className="rounded-md p-2 text-[#4A2C1A] hover:text-[#8B4513]">
-                            <ShoppingCart className="h-5 w-5" />
-                        </button>
-                        {cartItemCount > 0 && (
-                            <span className="absolute top-0 right-0 flex h-3 w-3 items-center justify-center rounded-full bg-[#DC2626] text-[10px] text-white">
-                                {cartItemCount}
-                            </span>
+                    <nav className="hidden items-center gap-10 md:flex">
+                        {navItems.map((item) => {
+                            const active = isActive(item.href);
+                            return (
+                                <Link
+                                    key={item.href}
+                                    href={item.href}
+                                    className={`text-[11px] font-semibold tracking-[0.08em] uppercase transition-colors ${
+                                        active
+                                            ? "text-[#D91B5C]"
+                                            : "text-[#8A8A8E] hover:text-[#1E1E1E]"
+                                    }`}
+                                >
+                                    {item.label}
+                                </Link>
+                            );
+                        })}
+                    </nav>
+
+                    {/* Kanan: Mobile "← Kembali" jika diset, Desktop tetap pill Keranjang */}
+                    <div className="flex items-center">
+                        {mobileBackHref && (
+                            <Link
+                                href={mobileBackHref}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A7275] transition-colors hover:text-[#1E1E1E] md:hidden"
+                            >
+                                <ArrowLeft className="h-3.5 w-3.5" />
+                                <span>Kembali</span>
+                            </Link>
                         )}
-                    </Link>
-                    <button className="rounded-md p-2 text-[#4A2C1A] hover:text-[#8B4513] sm:hidden">
-                        <Menu className="h-5 w-5" />
-                    </button>
+
+                        <Link
+                            href="/keranjang"
+                            className={`${
+                                mobileBackHref
+                                    ? "hidden md:inline-flex"
+                                    : "inline-flex"
+                            } items-center gap-1.5 rounded-full text-xs font-medium text-[#1E1E1E] transition-colors md:border md:border-[#F2E3E8] md:bg-white md:px-4 md:py-2 md:hover:border-[#D91B5C]/40 md:hover:text-[#D91B5C]`}
+                        >
+                            <span>Keranjang</span>
+                            <span className="text-[#9A9A9A]">·</span>
+                            <span>{cartItemCount}</span>
+                        </Link>
+                    </div>
                 </div>
-            </div>
-        </nav>
+            </header>
+
+            {/* Mobile Bottom Navigation */}
+            <nav
+                aria-label="Navigasi bawah"
+                className="fixed right-0 bottom-0 left-0 z-50 border-t border-[#F3ECEF] bg-white/95 backdrop-blur md:hidden"
+            >
+                <div className="grid h-16 grid-cols-3 items-center">
+                    {navItems.map((item) => {
+                        const Icon = item.icon;
+                        const active = isActive(item.href);
+                        return (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
+                                    active
+                                        ? "text-[#D91B5C]"
+                                        : "text-[#787880] hover:text-[#1E1E1E]"
+                                }`}
+                            >
+                                <div className="relative">
+                                    <Icon
+                                        className="h-5 w-5"
+                                        strokeWidth={active ? 2.2 : 1.8}
+                                    />
+                                    {item.href === "/keranjang" &&
+                                        cartItemCount > 0 && (
+                                            <span className="absolute -top-1.5 -right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#D91B5C] px-1 text-[9px] font-bold text-white">
+                                                {cartItemCount}
+                                            </span>
+                                        )}
+                                </div>
+                                <span>{item.mobileLabel}</span>
+                            </Link>
+                        );
+                    })}
+                </div>
+            </nav>
+        </>
     );
 }
