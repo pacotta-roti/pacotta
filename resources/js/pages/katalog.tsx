@@ -16,9 +16,8 @@ import {
 
 export default function Katalog() {
     const [activeCategory, setActiveCategory] = useState<string>("Semua kue");
-    const [selectedProduct, setSelectedProduct] = useState<CatalogProduct>(
-        dummyProducts[3] ?? dummyProducts[0], // Default: Cookie n berry sesuai mockup
-    );
+    const [selectedProduct, setSelectedProduct] =
+        useState<CatalogProduct | null>(null);
     const [cartCount, setCartCount] = useState<number>(0);
     const [showAllMobile, setShowAllMobile] = useState<boolean>(false);
 
@@ -27,21 +26,20 @@ export default function Katalog() {
             ? dummyProducts
             : dummyProducts.filter((p) => p.category === activeCategory);
 
-    // Pada mobile tampilkan 4 produk pertama sampai user menekan "Lihat semua kue →"
     const visibleMobileProducts = showAllMobile
         ? filteredProducts
         : filteredProducts.slice(0, 4);
 
     const handleSelectProduct = (product: CatalogProduct) => {
         setSelectedProduct(product);
-    };
 
-    const handleQuickAdd = (product: CatalogProduct) => {
-        setSelectedProduct(product);
+        // Tunggu render selesai sebelum scroll ke panel pada mobile
         if (window.innerWidth < 1024) {
-            document
-                .getElementById("panel-kustomisasi")
-                ?.scrollIntoView({ behavior: "smooth" });
+            requestAnimationFrame(() => {
+                document
+                    .getElementById("panel-kustomisasi")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
         }
     };
 
@@ -55,11 +53,13 @@ export default function Katalog() {
         );
     };
 
+    const isPanelOpen = selectedProduct !== null;
+
     return (
         <AppLayout cartItemCount={cartCount}>
             <Head title="Katalog & Kustomisasi — pacotta" />
 
-            <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-0 sm:px-6 lg:px-10 lg:py-8">
+            <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-8 sm:px-6 lg:px-10 lg:py-8">
                 <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-10">
                     {/* Kolom Kiri: Hero + Katalog */}
                     <div className="min-w-0 flex-1">
@@ -73,7 +73,7 @@ export default function Katalog() {
                             </span>
                         </p>
 
-                        {/* Hero Section (Desktop Blush 2-Col / Mobile Stacked) */}
+                        {/* Hero Section */}
                         <section className="lg:grid lg:grid-cols-12 lg:overflow-hidden lg:rounded-2xl lg:bg-[#FDF2F5]">
                             <div className="lg:col-span-7 lg:flex lg:flex-col lg:justify-between lg:p-9 xl:p-11">
                                 <div>
@@ -149,9 +149,9 @@ export default function Katalog() {
                                 {filteredProducts.length > 0 ? (
                                     <ProductGrid
                                         products={filteredProducts}
-                                        selectedProductId={selectedProduct.id}
+                                        selectedProductId={selectedProduct?.id}
+                                        isPanelOpen={isPanelOpen}
                                         onSelectProduct={handleSelectProduct}
-                                        onQuickAdd={handleQuickAdd}
                                     />
                                 ) : (
                                     <EmptyCatalogState
@@ -169,12 +169,12 @@ export default function Katalog() {
                                         <ProductGrid
                                             products={visibleMobileProducts}
                                             selectedProductId={
-                                                selectedProduct.id
+                                                selectedProduct?.id
                                             }
+                                            isPanelOpen={isPanelOpen}
                                             onSelectProduct={
                                                 handleSelectProduct
                                             }
-                                            onQuickAdd={handleQuickAdd}
                                         />
                                         {!showAllMobile &&
                                             filteredProducts.length > 4 && (
@@ -201,13 +201,17 @@ export default function Katalog() {
                         </section>
                     </div>
 
-                    {/* Kolom Kanan (Desktop) / Section Bawah (Mobile): Panel Kustomisasi */}
-                    <aside className="w-full shrink-0 lg:w-[340px] xl:w-[360px]">
-                        <CustomizationPanel
-                            product={selectedProduct}
-                            onAddToCart={handleAddToCart}
-                        />
-                    </aside>
+                    {/* Panel Kustomisasi: Hanya muncul setelah user klik ikon (+) pada produk */}
+                    {selectedProduct && (
+                        <aside className="w-full shrink-0 lg:w-[340px] xl:w-[360px]">
+                            <CustomizationPanel
+                                key={selectedProduct.id}
+                                product={selectedProduct}
+                                onAddToCart={handleAddToCart}
+                                onClose={() => setSelectedProduct(null)}
+                            />
+                        </aside>
+                    )}
                 </div>
             </div>
         </AppLayout>

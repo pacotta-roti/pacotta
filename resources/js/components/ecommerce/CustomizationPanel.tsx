@@ -21,6 +21,7 @@ export interface CustomOrderPayload {
 interface CustomizationPanelProps {
     product: CatalogProduct;
     onAddToCart: (payload: CustomOrderPayload) => void;
+    onClose?: () => void;
 }
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -28,6 +29,7 @@ const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 export function CustomizationPanel({
     product,
     onAddToCart,
+    onClose,
 }: CustomizationPanelProps) {
     const [selectedToppingIds, setSelectedToppingIds] = useState<string[]>([
         "top-kartu",
@@ -83,40 +85,55 @@ export function CustomizationPanel({
         <form
             id="panel-kustomisasi"
             onSubmit={handleSubmit}
-            className="-mx-4 bg-[#FDF2F5] px-4 py-8 sm:mx-0 sm:rounded-2xl lg:sticky lg:top-24 lg:border lg:border-[#F0F0F0] lg:bg-white lg:p-6 lg:shadow-[0_2px_16px_rgba(0,0,0,0.03)]"
+            className="relative -mx-4 bg-[#FDF2F5] px-4 py-8 sm:mx-0 sm:rounded-3xl lg:sticky lg:top-24 lg:border lg:border-[#F9E3EB] lg:bg-white lg:p-6 lg:shadow-[0_2px_16px_rgba(217,27,92,0.04)]"
         >
-            {/* Eyebrow */}
-            <p className="text-[10px] font-semibold tracking-[0.12em] text-[#D91B5C] uppercase">
+            {/* Tombol Tutup Panel (Opsional agar user bisa batal memilih) */}
+            {onClose && (
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Tutup panel kustomisasi"
+                    className="absolute top-6 right-5 flex h-7 w-7 items-center justify-center rounded-full text-[#9A9A9A] transition-colors hover:bg-[#FCE8EF] hover:text-[#D91B5C]"
+                >
+                    <X className="h-4 w-4" />
+                </button>
+            )}
+
+            {/* Header Panel */}
+            <p className="text-[11px] font-bold tracking-[0.08em] text-[#D91B5C] uppercase">
                 SENTUHAN PERSONAL
             </p>
 
-            {/* Nama produk terpilih (tampilan Mobile di atas judul) */}
-            <p className="mt-2 text-sm font-semibold text-[#D91B5C] lg:hidden">
-                {product.name}
-            </p>
-
-            {/* Heading */}
-            <h2 className="mt-1.5 text-2xl font-semibold tracking-tight text-[#1E1E1E]">
+            <h2 className="mt-2 text-[26px] leading-tight font-semibold tracking-tight text-[#1E1E1E]">
                 Buat jadi milikmu.
             </h2>
-            <p className="mt-1 hidden text-xs text-[#8A8A8E] lg:block">
+            <p className="mt-1 text-sm text-[#7A7275]">
                 Kustomisasi topping &amp; catatan
             </p>
 
-            {/* Ringkasan Produk Terpilih (Desktop) */}
-            <div className="my-6 hidden flex-col items-center text-center lg:flex">
-                <p className="text-sm font-semibold text-[#1E1E1E]">
-                    {product.name}
-                </p>
-                {product.sizeSpec && (
-                    <p className="mt-0.5 text-[11px] text-[#9A9A9A]">
-                        {product.sizeSpec}
+            {/* Preview Produk Terpilih (Thumbnail + Judul + Ukuran) */}
+            <div className="mt-6 flex items-center gap-4 border-b border-[#FCE8EF] pb-6">
+                <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-2xl bg-[#F7F4F3]">
+                    <img
+                        src={product.image}
+                        alt={product.name}
+                        className="h-full w-full object-cover"
+                    />
+                </div>
+                <div className="min-w-0">
+                    <p className="truncate text-base font-semibold text-[#1E1E1E]">
+                        {product.name}
                     </p>
-                )}
+                    {product.sizeSpec && (
+                        <p className="mt-0.5 text-sm text-[#8A8A8E]">
+                            {product.sizeSpec}
+                        </p>
+                    )}
+                </div>
             </div>
 
             {/* Sub-section Custom Topping */}
-            <div className="mt-4 lg:mt-6">
+            <div className="mt-5">
                 <h3 className="text-sm font-semibold text-[#1E1E1E]">
                     Custom Topping &amp; Catatan
                 </h3>
@@ -124,7 +141,6 @@ export function CustomizationPanel({
                     Menu sudah dipilih. Saatnya berkreasi.
                 </p>
 
-                {/* Deskripsi produk detail di mobile */}
                 <p className="mt-2 text-[11px] leading-relaxed text-[#7A7275] lg:hidden">
                     {product.detailedDescription || product.description}
                 </p>
