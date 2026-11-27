@@ -22,6 +22,7 @@ export default function LacakPesanan() {
         );
         if (order) {
             setSelectedOrder(order); // ubah menjadi setSelectedOrder({ ...order, status: 'Diambil' }); jika ingin melihat tampilan status "Diambil"
+            // setSelectedOrder({ ...order, status: 'Selesai' }); jika ingin melihat tampilan status "Selesai"
             setShowResult(true);
         } else {
             alert("Pesanan tidak ditemukan. Periksa kembali nomor pesanan.");
@@ -37,7 +38,8 @@ export default function LacakPesanan() {
         showResult &&
         (selectedOrder?.status === "Diproses" ||
             selectedOrder?.status === "Dikirim" ||
-            selectedOrder?.status === "Diambil");
+            selectedOrder?.status === "Diambil" ||
+            selectedOrder?.status === "Selesai");
 
     const isDikirimOrDiambil =
         selectedOrder?.status === "Dikirim" ||
@@ -49,9 +51,10 @@ export default function LacakPesanan() {
         { step: 3, label: "Diproses", statusKey: "Diproses" },
         {
             step: 4,
-            label: isDikirimOrDiambil
-                ? "Dikirim / diambil"
-                : "Dikirim / Siap Diambil",
+            label:
+                isDikirimOrDiambil || selectedOrder?.status === "Selesai"
+                    ? "Dikirim / diambil"
+                    : "Dikirim / Siap Diambil",
             statusKey: isDikirimOrDiambil ? selectedOrder.status : "Dikirim",
         },
         { step: 5, label: "Selesai", statusKey: "Selesai" },
@@ -109,7 +112,7 @@ export default function LacakPesanan() {
                         </div>
                     </div>
 
-                    {/* === OPENING: Harusnya dipindah ke OrderTimeline.tsx === */}
+                    {/* === OPENING: Harusnya dipindah ke OrderTimeline.tsx (Berikut sampai komen selanjutnya adalah langkah - langkah Lacak Pesanan) === */}
                     <div className="mt-6 rounded-2xl border border-[#F3E8EC] bg-white px-4 py-7 sm:px-12 sm:py-8">
                         <div className="relative flex items-start justify-between">
                             <div className="absolute top-4 right-[10%] left-[10%] h-[2px] bg-[#FCE7F3]">
@@ -211,7 +214,7 @@ export default function LacakPesanan() {
                                     />
                                 </div>
                             </div>
-                        ) : (
+                        ) : selectedOrder.status === "Diambil" ? (
                             /* ------------------------------------------
                                         Lacak Pesanan - Diambil
                             ----------------------------------------------*/
@@ -236,8 +239,31 @@ export default function LacakPesanan() {
                                     />
                                 </div>
                             </div>
-                        )}
+                        ) : (
+                            /* ------------------------------------------
+                                        Lacak Pesanan - Selesai
+                            ----------------------------------------------*/
+                            <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
+                                <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
+                                    <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
+                                        Pesananmu selesai.
+                                    </h2>
+                                    <p className="mt-1 text-xs text-[#706F6C]">
+                                        Terimakasih sudah memesan, kami tunggu
+                                        orderan nya
+                                    </p>
+                                </div>
 
+                                <div className="my-6 flex items-center justify-center lg:my-10">
+                                    <img
+                                        src="/images/status/gambar-status-selesai.png"
+                                        alt="Pesananmu selesai"
+                                        className="max-h-80 w-auto object-contain"
+                                    />
+                                </div>
+                            </div>
+                        )}
+                        {/* Di bawah ini tampilan detail pesanan */}
                         <div className="lg:col-span-5">
                             <div className="rounded-2xl bg-[#FDF2F5] p-6">
                                 <div className="hidden lg:block">
