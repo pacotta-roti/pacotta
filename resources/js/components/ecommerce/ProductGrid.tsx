@@ -1,25 +1,32 @@
-import type { Product } from '@/types';
-import { ProductCard } from '@/components/ecommerce/ProductCard';
+// src/components/ecommerce/ProductGrid.tsx
+import type { CatalogProduct } from "@/data/dummy";
+import { ProductCard } from "@/components/ecommerce/ProductCard";
 
 export interface ProductGridProps {
-    products: Product[];
-    onAddToCart: (product: Product) => void;
-    onCustomize?: (product: Product) => void;
+    products: CatalogProduct[];
+    selectedProductId?: string | null;
+    isPanelOpen?: boolean;
+    onSelectProduct: (product: CatalogProduct) => void;
 }
 
 export function ProductGrid({
     products,
-    onAddToCart,
-    onCustomize,
+    selectedProductId,
+    isPanelOpen = false,
+    onSelectProduct,
 }: ProductGridProps) {
     return (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div
+            className={`grid grid-cols-2 gap-3.5 sm:gap-5 ${
+                isPanelOpen ? "xl:grid-cols-3" : "md:grid-cols-3 xl:grid-cols-4"
+            }`}
+        >
             {products.map((product) => (
                 <ProductCard
                     key={product.id}
                     product={product}
-                    onAddToCart={onAddToCart}
-                    onCustomize={onCustomize}
+                    isSelected={selectedProductId === product.id}
+                    onSelect={onSelectProduct}
                 />
             ))}
         </div>

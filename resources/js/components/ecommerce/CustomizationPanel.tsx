@@ -1,0 +1,351 @@
+// src/components/ecommerce/CustomizationPanel.tsx
+import React, { useRef, useState } from "react";
+import { ArrowRight, Check, Minus, Plus, Upload, X } from "lucide-react";
+import {
+    defaultToppings,
+    formatRupiah,
+    type CatalogProduct,
+    type ToppingOption,
+} from "@/data/dummy";
+
+export interface CustomOrderPayload {
+    product: CatalogProduct;
+    selectedToppings: ToppingOption[];
+    enableCustomDesign: boolean;
+    referenceFile: File | null;
+    kitchenNote: string;
+    quantity: number;
+    subtotal: number;
+}
+
+interface CustomizationPanelProps {
+    product: CatalogProduct;
+    onAddToCart: (payload: CustomOrderPayload) => void;
+    onClose?: () => void;
+}
+
+const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+
+export function CustomizationPanel({
+    product,
+    onAddToCart,
+    onClose,
+}: CustomizationPanelProps) {
+    const [selectedToppingIds, setSelectedToppingIds] = useState<string[]>([
+        "top-kartu",
+    ]);
+    const [enableCustomDesign, setEnableCustomDesign] = useState(true);
+    const [referenceFile, setReferenceFile] = useState<File | null>(null);
+    const [fileError, setFileError] = useState<string | null>(null);
+    const [kitchenNote, setKitchenNote] = useState("");
+    const [quantity, setQuantity] = useState(1);
+
+    const fileInputRef = useRef<HTMLInputElement>(null);
+
+    const toggleTopping = (id: string) => {
+        setSelectedToppingIds((prev) =>
+            prev.includes(id)
+                ? prev.filter((item) => item !== id)
+                : [...prev, id],
+        );
+    };
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        setFileError(null);
+        if (!file) return;
+
+        if (file.size > MAX_FILE_SIZE_BYTES) {
+            setFileError("Ukuran berkas melebihi batas maksimal 5 MB.");
+            return;
+        }
+        setReferenceFile(file);
+    };
+
+    const selectedToppings = defaultToppings.filter((t) =>
+        selectedToppingIds.includes(t.id),
+    );
+    const toppingsTotal = selectedToppings.reduce((sum, t) => sum + t.price, 0);
+    const subtotal = (product.price + toppingsTotal) * quantity;
+
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        onAddToCart({
+            product,
+            selectedToppings,
+            enableCustomDesign,
+            referenceFile,
+            kitchenNote,
+            quantity,
+            subtotal,
+        });
+    };
+
+    return (
+        <form
+            id="panel-kustomisasi"
+            onSubmit={handleSubmit}
+            className="relative -mx-4 bg-[#FDF2F5] px-4 py-8 sm:mx-0 sm:rounded-3xl lg:sticky lg:top-24 lg:border lg:border-[#F9E3EB] lg:bg-white lg:p-6 lg:shadow-[0_2px_16px_rgba(217,27,92,0.04)]"
+        >
+            {/* Tombol Tutup Panel (Opsional agar user bisa batal memilih) */}
+            {onClose && (
+                <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Tutup panel kustomisasi"
+                    className="absolute top-6 right-5 flex h-7 w-7 items-center justify-center rounded-full text-[#9A9A9A] transition-colors hover:bg-[#FCE8EF] hover:text-[#D91B5C]"
+                >
+                    <X className="h-4 w-4" />
+                </button>
+            )}
+
+            {/* Header Panel */}
+            <p className="text-[11px] font-bold tracking-[0.08em] text-[#D91B5C] uppercase">
+                SENTUHAN PERSONAL
+            </p>
+
+            <h2 className="mt-2 text-[26px] leading-tight font-semibold tracking-tight text-[#1E1E1E]">
+                Buat jadi milikmu.
+            </h2>
+            <p className="mt-1 text-sm text-[#7A7275]">
+                Kustomisasi topping &amp; catatan
+            </p>
+
+            {/* Preview Produk Terpilih (Thumbnail + Judul + Ukuran) */}
+            <div className="mt-6 flex items-center gap-4 border-b border-[#FCE8EF] pb-6">
+                <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-2xl bg-[#F7F4F3]">
+                    <img
+                        src={product.image}
+                        alt={product.name}
+                        className="h-full w-full object-cover"
+                    />
+                </div>
+                <div className="min-w-0">
+                    <p className="truncate text-base font-semibold text-[#1E1E1E]">
+                        {product.name}
+                    </p>
+                    {product.sizeSpec && (
+                        <p className="mt-0.5 text-sm text-[#8A8A8E]">
+                            {product.sizeSpec}
+                        </p>
+                    )}
+                </div>
+            </div>
+
+            {/* Sub-section Custom Topping */}
+            <div className="mt-5">
+                <h3 className="text-sm font-semibold text-[#1E1E1E]">
+                    Custom Topping &amp; Catatan
+                </h3>
+                <p className="mt-0.5 text-[11px] text-[#9A9A9A]">
+                    Menu sudah dipilih. Saatnya berkreasi.
+                </p>
+
+                <p className="mt-2 text-[11px] leading-relaxed text-[#7A7275] lg:hidden">
+                    {product.detailedDescription || product.description}
+                </p>
+
+                {/* Daftar Checkbox Topping */}
+                <div className="mt-4 space-y-2.5">
+                    {defaultToppings.map((topping) => {
+                        const checked = selectedToppingIds.includes(topping.id);
+                        return (
+                            <label
+                                key={topping.id}
+                                className="flex cursor-pointer items-center justify-between py-1 select-none"
+                            >
+                                <span className="flex items-center gap-3">
+                                    <button
+                                        type="button"
+                                        role="checkbox"
+                                        aria-checked={checked}
+                                        onClick={() =>
+                                            toggleTopping(topping.id)
+                                        }
+                                        className={`flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors ${
+                                            checked
+                                                ? "border-[#D91B5C] bg-[#D91B5C] text-white"
+                                                : "border-[#E2E2E2] bg-white hover:border-[#D91B5C]/50"
+                                        }`}
+                                    >
+                                        {checked && (
+                                            <Check
+                                                className="h-3 w-3"
+                                                strokeWidth={3}
+                                            />
+                                        )}
+                                    </button>
+                                    <span className="text-xs font-medium text-[#1E1E1E]">
+                                        {topping.label}
+                                    </span>
+                                </span>
+
+                                <span className="text-xs text-[#8A8A8E]">
+                                    {topping.price > 0
+                                        ? `+${formatRupiah(topping.price)}`
+                                        : "Gratis"}
+                                </span>
+                            </label>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {/* Custom Character atau Design */}
+            <div className="mt-5">
+                <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-[#1E1E1E]">
+                        Custom Character atau Design (Opsional)
+                    </span>
+                    <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={enableCustomDesign}
+                        aria-label="Aktifkan custom design"
+                        onClick={() => setEnableCustomDesign((prev) => !prev)}
+                        className={`flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors ${
+                            enableCustomDesign
+                                ? "border-[#D91B5C] bg-[#D91B5C] text-white"
+                                : "border-[#E2E2E2] bg-white"
+                        }`}
+                    >
+                        {enableCustomDesign && (
+                            <Check className="h-3 w-3" strokeWidth={3} />
+                        )}
+                    </button>
+                </div>
+
+                {enableCustomDesign && (
+                    <div className="mt-3">
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.pdf"
+                            onChange={handleFileChange}
+                            className="hidden"
+                        />
+
+                        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#EFEFEF] bg-white p-3.5">
+                            <div className="flex min-w-0 items-center gap-3">
+                                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFF5F8] text-[#D91B5C]">
+                                    <Upload className="h-4 w-4" />
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="truncate text-xs font-semibold text-[#1E1E1E]">
+                                        {referenceFile
+                                            ? referenceFile.name
+                                            : "Unggah File Referensi"}
+                                    </p>
+                                    <p className="text-[10px] leading-tight text-[#9A9A9A]">
+                                        JPG, PNG, atau PDF · Maksimal 5 MB
+                                    </p>
+                                </div>
+                            </div>
+
+                            {referenceFile ? (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setReferenceFile(null);
+                                        if (fileInputRef.current)
+                                            fileInputRef.current.value = "";
+                                    }}
+                                    className="shrink-0 rounded-lg border border-[#EAEAEA] p-1.5 text-[#787880] hover:text-[#D91B5C]"
+                                    aria-label="Hapus berkas"
+                                >
+                                    <X className="h-3.5 w-3.5" />
+                                </button>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        fileInputRef.current?.click()
+                                    }
+                                    className="shrink-0 rounded-lg border border-[#EAEAEA] bg-white px-3 py-1.5 text-[11px] font-medium text-[#1E1E1E] transition-colors hover:bg-[#FAFAFA]"
+                                >
+                                    Pilih berkas
+                                </button>
+                            )}
+                        </div>
+
+                        {fileError && (
+                            <p className="mt-1.5 text-[11px] text-[#D91B5C]">
+                                {fileError}
+                            </p>
+                        )}
+                    </div>
+                )}
+            </div>
+
+            {/* Catatan untuk Dapur */}
+            <div className="mt-5">
+                <label
+                    htmlFor="kitchen-note"
+                    className="mb-2 block text-xs font-medium text-[#1E1E1E]"
+                >
+                    Catatan untuk dapur
+                </label>
+                <textarea
+                    id="kitchen-note"
+                    rows={3}
+                    value={kitchenNote}
+                    onChange={(e) => setKitchenNote(e.target.value)}
+                    placeholder='Tulisan "Happy birthday, Naya" dan krim tidak terlalu manis, ya.'
+                    className="w-full resize-none rounded-xl border border-[#EFEFEF] bg-white p-3 text-xs leading-relaxed text-[#1E1E1E] placeholder:text-[#A3A3A3] focus:border-[#D91B5C] focus:outline-none lg:bg-[#FAFAFA]"
+                />
+                <p className="mt-2.5 text-[10px] leading-relaxed text-[#9A9A9A]">
+                    Hanya topping yang dapat dikustom. Harga akhir dikonfirmasi
+                    oleh admin.
+                </p>
+            </div>
+
+            {/* Stepper Jumlah Kue */}
+            <div className="mt-4 flex items-center justify-between border-b border-[#EFEFEF] pb-5">
+                <span className="text-xs text-[#787880]">Jumlah kue</span>
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        aria-label="Kurangi jumlah kue"
+                        onClick={() =>
+                            setQuantity((prev) => Math.max(1, prev - 1))
+                        }
+                        className="flex h-7 w-7 items-center justify-center rounded-full border border-[#F6E2E9] bg-white text-[#D91B5C] transition-colors hover:bg-[#D91B5C] hover:text-white disabled:opacity-40"
+                        disabled={quantity <= 1}
+                    >
+                        <Minus className="h-3 w-3" strokeWidth={2.5} />
+                    </button>
+                    <span className="w-5 text-center text-xs font-semibold text-[#1E1E1E]">
+                        {quantity}
+                    </span>
+                    <button
+                        type="button"
+                        aria-label="Tambah jumlah kue"
+                        onClick={() => setQuantity((prev) => prev + 1)}
+                        className="flex h-7 w-7 items-center justify-center rounded-full border border-[#F6E2E9] bg-white text-[#D91B5C] transition-colors hover:bg-[#D91B5C] hover:text-white"
+                    >
+                        <Plus className="h-3 w-3" strokeWidth={2.5} />
+                    </button>
+                </div>
+            </div>
+
+            {/* Subtotal */}
+            <div className="flex items-baseline justify-between py-4">
+                <span className="text-xs text-[#8A8A8E]">
+                    Subtotal sementara
+                </span>
+                <span className="text-lg font-bold tracking-tight text-[#1E1E1E]">
+                    {formatRupiah(subtotal)}
+                </span>
+            </div>
+
+            {/* CTA Button */}
+            <button
+                type="submit"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#D91B5C] px-5 py-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-[#BE164F] active:scale-[0.99] lg:justify-start"
+            >
+                <span>Tambahkan ke keranjang</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+        </form>
+    );
+}
