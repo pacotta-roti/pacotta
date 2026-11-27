@@ -1,12 +1,12 @@
-// src/components/layout/Navbar.tsx
 import { Link, usePage } from "@inertiajs/react";
-import { Home, ShoppingCart, Package } from "lucide-react";
+import { ArrowLeft, Home, Package, ShoppingCart } from "lucide-react";
 
 export interface NavbarProps {
     cartItemCount?: number;
+    mobileBackHref?: string;
 }
 
-export function Navbar({ cartItemCount = 0 }: NavbarProps) {
+export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
     const { url } = usePage();
 
     const isActive = (path: string) => {
@@ -32,10 +32,8 @@ export function Navbar({ cartItemCount = 0 }: NavbarProps) {
 
     return (
         <>
-            {/* Top Navbar (Desktop & Mobile) */}
-            <header className="sticky top-0 z-40 border-b border-[#F2F2F2] bg-white/95 backdrop-blur">
+            <header className="sticky top-0 z-40 border-b border-[#F5ECEF] bg-white/95 backdrop-blur">
                 <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:h-[72px] lg:px-10">
-                    {/* Brand Wordmark */}
                     <Link
                         href="/"
                         className="text-2xl font-bold tracking-tight text-[#1E1E1E]"
@@ -43,7 +41,6 @@ export function Navbar({ cartItemCount = 0 }: NavbarProps) {
                         pacotta
                     </Link>
 
-                    {/* Desktop Center Navigation */}
                     <nav className="hidden items-center gap-10 md:flex">
                         {navItems.map((item) => {
                             const active = isActive(item.href);
@@ -63,22 +60,38 @@ export function Navbar({ cartItemCount = 0 }: NavbarProps) {
                         })}
                     </nav>
 
-                    {/* Right Cart Pill */}
-                    <Link
-                        href="/keranjang"
-                        className="inline-flex items-center gap-1.5 rounded-full text-xs font-medium text-[#1E1E1E] transition-colors md:border md:border-[#EBEBEB] md:bg-white md:px-4 md:py-2 md:hover:border-[#D91B5C]/40 md:hover:text-[#D91B5C]"
-                    >
-                        <span>Keranjang</span>
-                        <span className="text-[#9A9A9A]">·</span>
-                        <span>{cartItemCount}</span>
-                    </Link>
+                    {/* Kanan: Mobile "← Kembali" jika diset, Desktop tetap pill Keranjang */}
+                    <div className="flex items-center">
+                        {mobileBackHref && (
+                            <Link
+                                href={mobileBackHref}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A7275] transition-colors hover:text-[#1E1E1E] md:hidden"
+                            >
+                                <ArrowLeft className="h-3.5 w-3.5" />
+                                <span>Kembali</span>
+                            </Link>
+                        )}
+
+                        <Link
+                            href="/keranjang"
+                            className={`${
+                                mobileBackHref
+                                    ? "hidden md:inline-flex"
+                                    : "inline-flex"
+                            } items-center gap-1.5 rounded-full text-xs font-medium text-[#1E1E1E] transition-colors md:border md:border-[#F2E3E8] md:bg-white md:px-4 md:py-2 md:hover:border-[#D91B5C]/40 md:hover:text-[#D91B5C]`}
+                        >
+                            <span>Keranjang</span>
+                            <span className="text-[#9A9A9A]">·</span>
+                            <span>{cartItemCount}</span>
+                        </Link>
+                    </div>
                 </div>
             </header>
 
-            {/* Mobile Bottom Navigation Bar */}
+            {/* Mobile Bottom Navigation */}
             <nav
                 aria-label="Navigasi bawah"
-                className="fixed right-0 bottom-0 left-0 z-50 border-t border-[#EFEFEF] bg-white/95 backdrop-blur md:hidden"
+                className="fixed right-0 bottom-0 left-0 z-50 border-t border-[#F3ECEF] bg-white/95 backdrop-blur md:hidden"
             >
                 <div className="grid h-16 grid-cols-3 items-center">
                     {navItems.map((item) => {

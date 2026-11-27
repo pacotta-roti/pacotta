@@ -1,13 +1,22 @@
+// src/types/cart.ts
+import type { Product } from "./product";
+
+export type CartTopping = {
+    id: string;
+    label: string;
+    price: number;
+};
+
 export type CartItem = {
     id: string;
     productId: string;
     product: Product;
     quantity: number;
+    selected: boolean;
+    toppings: CartTopping[];
     selectedOptions: Record<string, string>;
     notes?: string;
 };
-
-import type { Product } from './product';
 
 export type Cart = {
     items: CartItem[];

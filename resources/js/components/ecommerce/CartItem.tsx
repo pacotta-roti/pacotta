@@ -1,89 +1,221 @@
-import type { CartItem } from '@/types';
-import { Button } from '@/components/ui/Button';
+// src/components/ecommerce/CartItem.tsx
+import { Check, Minus, Plus } from "lucide-react";
+import React, { useState } from "react";
+import { Checkbox } from "@/components/ui/Checkbox";
+import { defaultToppings, formatRupiah } from "@/data/dummy";
+import type { CartItem as CartItemType, CartTopping } from "@/types";
 
 export interface CartItemProps {
-    item: CartItem;
+    item: CartItemType;
+    onToggleSelect: (itemId: string) => void;
     onQuantityChange: (itemId: string, delta: number) => void;
+    onToppingsChange: (itemId: string, toppings: CartTopping[]) => void;
     onRemove: (itemId: string) => void;
 }
 
-export function CartItem({ item, onQuantityChange, onRemove }: CartItemProps) {
-    const itemTotal =
-        item.product.price * item.quantity +
-        Object.values(item.selectedOptions).reduce((sum, val) => {
-            const option = item.product.options?.find((o) =>
-                o.values.some((v) => v.label === val),
-            );
-            return sum + (option?.priceAdjustment ?? 0);
-        }, 0);
+export function CartItem({
+    item,
+    onToggleSelect,
+    onQuantityChange,
+    onToppingsChange,
+    onRemove,
+}: CartItemProps) {
+    const [isEditingToppings, setIsEditingToppings] = useState(false);
+
+    const additionalPerCake = item.toppings.reduce(
+        (sum, topping) => sum + topping.price,
+        0,
+    );
+    const itemSubtotal =
+        (item.product.price + additionalPerCake) * item.quantity;
+
+    const handleToggleTopping = (topping: CartTopping) => {
+        const exists = item.toppings.some((t) => t.id === topping.id);
+        const updated = exists
+            ? item.toppings.filter((t) => t.id !== topping.id)
+            : [...item.toppings, topping];
+        onToppingsChange(item.id, updated);
+    };
+
+    const toppingSummary = item.toppings.map((t) => t.label).join(" · ");
 
     return (
-        <div className="flex items-center gap-4 border-b border-[#D4C3B3] p-4 last:border-0">
-            <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-lg bg-[#F5E6D3]">
-                <img
-                    src={item.product.image}
-                    alt={item.product.name}
-                    className="absolute inset-0 h-full w-full object-cover"
+        <article
+            className={`rounded-2xl border bg-white p-5 transition-all duration-150 sm:p-6 ${
+                item.selected
+                    ? "border-[#F2BFD0] shadow-[0_4px_18px_rgba(217,27,92,0.06)]"
+                    : "border-[#F9E3EB] hover:border-[#F2D1DC]"
+            }`}
+        >
+            {/* Header Pilihan Checkout */}
+            <div className="mb-4 flex items-center justify-between">
+                <Checkbox
+                    id={`select-${item.id}`}
+                    checked={item.selected}
+                    onChange={() => onToggleSelect(item.id)}
+                    label="Pilih untuk checkout"
                 />
             </div>
-            <div className="min-w-0 flex-1">
-                <h4 className="truncate font-semibold text-[#1B1B18]">
-                    {item.product.name}
-                </h4>
-                {item.notes && (
-                    <p className="mt-1 text-xs text-[#706F6C]">
-                        Catatan: {item.notes}
+
+            {/* Info Produk */}
+            <div className="flex items-start gap-4">
+                <div className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-2xl bg-[#F7F4F3] sm:h-[76px] sm:w-[76px]">
+                    <img
+                        src={item.product.image}
+                        alt={item.product.name}
+                        className="h-full w-full object-cover"
+                    />
+                </div>
+
+                <div className="min-w-0 flex-1 pt-0.5">
+                    <h3 className="text-base font-semibold text-[#1E1E1E]">
+                        {item.product.name}
+                    </h3>
+                    {toppingSummary && (
+                        <p className="mt-1 text-xs text-[#7A7275]">
+                            {toppingSummary}
+                        </p>
+                    )}
+                    <p className="mt-1.5 hidden text-xs leading-relaxed text-[#9A9A9A] sm:block">
+                        {item.notes || item.product.description}
                     </p>
-                )}
-                <div className="mt-2 flex items-center gap-2 text-sm">
-                    <span className="font-medium text-[#8B4513]">
-                        Rp {item.product.price.toLocaleString('id-ID')}
+                </div>
+            </div>
+
+            {/* Deskripsi pada Mobile (full-width di bawah thumbnail sesuai mockup) */}
+            <p className="mt-3.5 text-xs leading-relaxed text-[#8A8A8E] sm:hidden">
+                {item.notes || item.product.description}
+            </p>
+
+            {/* Detail Harga & Stepper Jumlah */}
+            <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-3.5">
+                {/* Harga dasar / kue */}
+                <div className="flex items-baseline justify-between">
+                    <span className="text-xs text-[#8A8A8E]">
+                        Harga dasar / kue
                     </span>
-                    <div className="flex items-center gap-1">
-                        <Button
-                            variant="outline"
-                            size="sm"
+                    <span className="text-base font-medium text-[#1E1E1E] sm:text-sm">
+                        {formatRupiah(item.product.price)}
+                    </span>
+                </div>
+
+                {/* Additional / kue */}
+                <div className="flex items-baseline justify-between">
+                    <span className="text-xs text-[#8A8A8E]">
+                        Additional / kue
+                    </span>
+                    <span className="text-sm font-medium text-[#1E1E1E]">
+                        {formatRupiah(additionalPerCake)}
+                    </span>
+                </div>
+
+                {/* Jumlah */}
+                <div className="flex items-center justify-between">
+                    <span className="text-xs text-[#8A8A8E]">Jumlah</span>
+                    <div className="flex items-center gap-3.5">
+                        <button
+                            type="button"
+                            aria-label={`Kurangi jumlah ${item.product.name}`}
                             onClick={() => onQuantityChange(item.id, -1)}
-                            className="h-8 w-8 p-0"
+                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[#F6E2E9] bg-white text-[#D91B5C] transition-colors hover:border-[#D91B5C] hover:bg-[#D91B5C] hover:text-white"
                         >
-                            −
-                        </Button>
-                        <span className="w-8 text-center">{item.quantity}</span>
-                        <Button
-                            variant="outline"
-                            size="sm"
+                            <Minus className="h-3.5 w-3.5" strokeWidth={2.4} />
+                        </button>
+                        <span className="w-5 text-center text-sm font-medium text-[#1E1E1E]">
+                            {item.quantity}
+                        </span>
+                        <button
+                            type="button"
+                            aria-label={`Tambah jumlah ${item.product.name}`}
                             onClick={() => onQuantityChange(item.id, 1)}
-                            className="h-8 w-8 p-0"
+                            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[#F6E2E9] bg-white text-[#D91B5C] transition-colors hover:border-[#D91B5C] hover:bg-[#D91B5C] hover:text-white"
                         >
-                            +
-                        </Button>
+                            <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />
+                        </button>
                     </div>
-                    <span className="ml-2 font-medium text-[#1B1B18]">
-                        Rp {itemTotal.toLocaleString('id-ID')}
+                </div>
+
+                {/* Subtotal */}
+                <div className="flex items-baseline justify-between">
+                    <span className="text-xs text-[#8A8A8E]">Subtotal</span>
+                    <span className="text-base font-semibold text-[#1E1E1E]">
+                        {formatRupiah(itemSubtotal)}
                     </span>
                 </div>
             </div>
-            <button
-                onClick={() => onRemove(item.id)}
-                className="rounded-md p-1.5 text-[#706F6C] transition-colors hover:text-[#DC2626]"
-                aria-label="Hapus item"
-            >
-                <span className="sr-only">Hapus item</span>
-                <svg
-                    className="h-4 w-4"
-                    xmlns="http://www.w3.org/2000/svg"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
+
+            {/* Panel Inline Ubah Topping */}
+            {isEditingToppings && (
+                <div className="mt-4 rounded-xl border border-[#F7E5EC] bg-[#FFF9FB] p-3.5">
+                    <p className="mb-2.5 text-[11px] font-semibold tracking-wide text-[#7A7275] uppercase">
+                        Pilih topping tambahan
+                    </p>
+                    <div className="space-y-2">
+                        {defaultToppings.map((topping) => {
+                            const active = item.toppings.some(
+                                (t) => t.id === topping.id,
+                            );
+                            return (
+                                <button
+                                    key={topping.id}
+                                    type="button"
+                                    onClick={() => handleToggleTopping(topping)}
+                                    className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[#FDF2F5]"
+                                >
+                                    <span className="flex items-center gap-2.5">
+                                        <span
+                                            className={`flex h-4 w-4 items-center justify-center rounded border transition-colors ${
+                                                active
+                                                    ? "border-[#D91B5C] bg-[#D91B5C] text-white"
+                                                    : "border-[#DFCDD3] bg-white"
+                                            }`}
+                                        >
+                                            {active && (
+                                                <Check
+                                                    className="h-3 w-3"
+                                                    strokeWidth={3}
+                                                />
+                                            )}
+                                        </span>
+                                        <span className="text-xs font-medium text-[#1E1E1E]">
+                                            {topping.label}
+                                        </span>
+                                    </span>
+                                    <span className="text-xs text-[#8A8A8E]">
+                                        {topping.price > 0
+                                            ? `+${formatRupiah(topping.price)}`
+                                            : "Gratis"}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+
+            {/* Aksi Bawah Kartu */}
+            <div className="mt-4 flex items-center gap-8 border-t border-[#FAF0F3] pt-3.5 text-xs">
+                <button
+                    type="button"
+                    onClick={() => setIsEditingToppings((prev) => !prev)}
+                    className={`cursor-pointer font-medium transition-colors ${
+                        isEditingToppings
+                            ? "text-[#D91B5C]"
+                            : "text-[#8A8A8E] hover:text-[#1E1E1E]"
+                    }`}
                 >
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                    />
-                </svg>
-            </button>
-        </div>
+                    {isEditingToppings
+                        ? "Selesai ubah topping"
+                        : "Ubah topping"}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => onRemove(item.id)}
+                    className="cursor-pointer font-medium text-[#8A8A8E] transition-colors hover:text-[#D91B5C]"
+                >
+                    Hapus
+                </button>
+            </div>
+        </article>
     );
 }

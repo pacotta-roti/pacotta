@@ -131,10 +131,30 @@ export const dummyAdmin: User = {
     role: "admin",
 };
 export const dummyCart: Cart = {
-    items: [],
-    subtotal: 0,
-    total: 0,
-    itemCount: 0,
+    items: [
+        {
+            id: "cart-001",
+            productId: dummyProducts[0].id,
+            product: dummyProducts[0], // Strawberry Shortcake
+            quantity: 1,
+            selected: false,
+            toppings: [],
+            selectedOptions: {},
+        },
+        {
+            id: "cart-002",
+            productId: dummyProducts[2].id,
+            product: dummyProducts[2], // Vanilla Berry
+            quantity: 1,
+            selected: false,
+            toppings: [defaultToppings[0]], // Stroberi ekstra (+Rp15.000)
+            selectedOptions: {},
+            notes: "Vanilla lembut, sentuhan buah beri.",
+        },
+    ],
+    subtotal: 375000,
+    total: 375000,
+    itemCount: 2,
 };
 export const orderStatuses: OrderStatus[] = [
     "Dibuat",
