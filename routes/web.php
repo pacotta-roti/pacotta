@@ -62,4 +62,7 @@ Route::prefix('admin')
 
         // Pengaturan toko — kelola profil, jam operasional, dan informasi toko
         Route::inertia('/kelola-toko', 'admin/kelola-toko')->name('kelola-toko');
+
+        // Kelola menu
+        Route::inertia('/kelola-menu', 'admin/kelola-menu')->name('kelola-menu');
     });
