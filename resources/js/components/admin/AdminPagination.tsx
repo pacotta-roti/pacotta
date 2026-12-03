@@ -1,6 +1,6 @@
-import type { HTMLAttributes } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import type { HTMLAttributes } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export interface AdminPaginationProps extends HTMLAttributes<HTMLDivElement> {
     currentPage: number;
@@ -20,16 +20,16 @@ export function AdminPagination({
     return (
         <div
             className={cn(
-                'flex flex-col justify-between gap-4 sm:flex-row sm:items-center',
+                "flex flex-col justify-between gap-4 sm:flex-row sm:items-center",
                 className,
             )}
             {...props}
         >
             <div className="flex items-center gap-2 text-sm text-[#6B7280]">
-                Halaman{' '}
+                Halaman{" "}
                 <span className="font-medium text-[#111827]">
                     {currentPage}
-                </span>{' '}
+                </span>{" "}
                 dari {totalPages}
             </div>
             <div className="flex items-center gap-1">
@@ -37,10 +37,10 @@ export function AdminPagination({
                     onClick={() => onPageChange(Math.max(1, currentPage - 1))}
                     disabled={currentPage === 1}
                     className={cn(
-                        'flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm',
+                        "flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm",
                         currentPage === 1
-                            ? 'border-[#E5E7EB] text-[#9CA3AF]'
-                            : 'border-[#D4C3B3] text-[#111827] hover:bg-[#8B4513] hover:text-white',
+                            ? "border-[#E5E7EB] text-[#9CA3AF]"
+                            : "border-[#D4C3B3] text-[#111827] hover:bg-[#8B4513] hover:text-white",
                     )}
                 >
                     <ChevronLeft className="h-4 w-4" />
@@ -51,10 +51,10 @@ export function AdminPagination({
                     }
                     disabled={currentPage === totalPages}
                     className={cn(
-                        'flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm',
+                        "flex items-center gap-1 rounded-md border px-3 py-1.5 text-sm",
                         currentPage === totalPages
-                            ? 'border-[#E5E7EB] text-[#9CA3AF]'
-                            : 'border-[#D4C3B3] text-[#111827] hover:bg-[#8B4513] hover:text-white',
+                            ? "border-[#E5E7EB] text-[#9CA3AF]"
+                            : "border-[#D4C3B3] text-[#111827] hover:bg-[#8B4513] hover:text-white",
                     )}
                 >
                     <ChevronRight className="h-4 w-4" />

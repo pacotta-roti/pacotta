@@ -1,8 +1,8 @@
-import type { Order, OrderStatus } from '@/types';
-import { Modal } from '@/components/ui/Modal';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
-import { OrderStatusBadge } from '@/components/ecommerce/OrderStatusBadge';
+import type { Order, OrderStatus } from "@/types";
+import { Modal } from "@/components/ui/Modal";
+import { Badge } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { OrderStatusBadge } from "@/components/ecommerce/OrderStatusBadge";
 
 export interface AdminOrderDetailModalProps {
     order: Order | null;
@@ -15,11 +15,11 @@ const statusActions: Record<
     OrderStatus,
     { label: string; next: OrderStatus | null }[]
 > = {
-    Dibuat: [{ label: 'Terima Pesanan', next: 'Diterima' }],
-    Diterima: [{ label: 'Proses Pesanan', next: 'Diproses' }],
-    Diproses: [{ label: 'Kirim / Siap Diambil', next: 'Dikirim' }],
-    Dikirim: [{ label: 'Selesaikan', next: 'Selesai' }],
-    Diambil: [{ label: 'Selesaikan', next: 'Selesai' }],
+    Dibuat: [{ label: "Terima Pesanan", next: "Diterima" }],
+    Diterima: [{ label: "Proses Pesanan", next: "Diproses" }],
+    Diproses: [{ label: "Kirim / Siap Diambil", next: "Dikirim" }],
+    Dikirim: [{ label: "Selesaikan", next: "Selesai" }],
+    Diambil: [{ label: "Selesaikan", next: "Selesai" }],
     Selesai: [],
 };
 
@@ -89,14 +89,14 @@ export function AdminOrderDetailModal({
                         </p>
                         <Badge
                             variant={
-                                order.paymentStatus === 'paid'
-                                    ? 'success'
-                                    : 'warning'
+                                order.paymentStatus === "paid"
+                                    ? "success"
+                                    : "warning"
                             }
                         >
-                            {order.paymentStatus === 'paid'
-                                ? 'Dibayar'
-                                : 'Belum Dibayar'}
+                            {order.paymentStatus === "paid"
+                                ? "Dibayar"
+                                : "Belum Dibayar"}
                         </Badge>
                     </div>
                     <div>
@@ -114,13 +114,13 @@ export function AdminOrderDetailModal({
                     <div className="flex justify-between text-sm">
                         <span className="text-[#6B7280]">Total Pesanan</span>
                         <span className="font-bold text-[#8B4513]">
-                            Rp {order.total.toLocaleString('id-ID')}
+                            Rp {order.total.toLocaleString("id-ID")}
                         </span>
                     </div>
                     <div className="mt-1 flex justify-between text-sm">
                         <span className="text-[#6B7280]">Tanggal Pesanan</span>
                         <span className="text-[#111827]">
-                            {new Date(order.createdAt).toLocaleString('id-ID')}
+                            {new Date(order.createdAt).toLocaleString("id-ID")}
                         </span>
                     </div>
                 </div>
@@ -152,11 +152,11 @@ export function AdminOrderDetailModal({
                                 {action.label}
                             </Button>
                         ))}
-                        {order.status === 'Dibuat' && (
+                        {order.status === "Dibuat" && (
                             <Button
                                 variant="danger"
                                 onClick={() => {
-                                    onStatusChange(order.id, 'Selesai');
+                                    onStatusChange(order.id, "Selesai");
                                     onClose();
                                 }}
                             >

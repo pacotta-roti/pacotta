@@ -54,12 +54,12 @@ Route::prefix('admin')
     ->group(function () {
         // Login khusus admin
         Route::inertia('/login', 'admin/login')->name('login');
-        // Dashboard utama — ringkasan statistik dan daftar pesanan terbaru
-        Route::inertia('/', 'admin/index')->name('index');
+        // Alihkan ke halaman kelola toko (default)
+        Route::get('/', fn () => to_route('admin.kelola-toko'));
 
         // Manajemen pesanan — daftar dan pengelolaan seluruh pesanan masuk
-        Route::inertia('/pesanan', 'admin/pesanan')->name('pesanan');
+        Route::inertia('/daftar-pesanan', 'admin/daftar-pesanan')->name('daftar-pesanan');
 
         // Pengaturan toko — kelola profil, jam operasional, dan informasi toko
-        Route::inertia('/toko', 'admin/kelola-toko')->name('toko');
+        Route::inertia('/kelola-toko', 'admin/kelola-toko')->name('kelola-toko');
     });
