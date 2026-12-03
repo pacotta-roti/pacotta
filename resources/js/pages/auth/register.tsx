@@ -1,9 +1,9 @@
 // src/pages/auth/Register.tsx
-import { Head, Link, router } from "@inertiajs/react";
-import { ArrowRight } from "lucide-react";
-import React, { useState } from "react";
-import { AuthLayout } from "@/components/layout/AuthLayout";
-import { AuthInput } from "@/components/ui/AuthInput";
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { AuthLayout } from '@/components/layout/AuthLayout';
+import { AuthInput } from '@/components/ui/AuthInput';
 
 interface RegisterFormState {
     name: string;
@@ -23,11 +23,11 @@ interface RegisterFormErrors {
 
 export default function Register() {
     const [form, setForm] = useState<RegisterFormState>({
-        name: "",
-        phone: "",
-        email: "",
-        password: "",
-        passwordConfirmation: "",
+        name: '',
+        phone: '',
+        email: '',
+        password: '',
+        passwordConfirmation: '',
     });
     const [errors, setErrors] = useState<RegisterFormErrors>({});
 
@@ -45,32 +45,32 @@ export default function Register() {
         const nextErrors: RegisterFormErrors = {};
 
         if (!form.name.trim()) {
-            nextErrors.name = "Nama lengkap wajib diisi.";
+            nextErrors.name = 'Nama lengkap wajib diisi.';
         }
 
-        const cleanedPhone = form.phone.replace(/\D/g, "");
+        const cleanedPhone = form.phone.replace(/\D/g, '');
         if (!cleanedPhone) {
-            nextErrors.phone = "Nomor HP wajib diisi.";
+            nextErrors.phone = 'Nomor HP wajib diisi.';
         } else if (cleanedPhone.length < 9) {
-            nextErrors.phone = "Nomor HP tidak valid.";
+            nextErrors.phone = 'Nomor HP tidak valid.';
         }
 
         if (!form.email.trim()) {
-            nextErrors.email = "Email wajib diisi.";
+            nextErrors.email = 'Email wajib diisi.';
         } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-            nextErrors.email = "Format email tidak valid.";
+            nextErrors.email = 'Format email tidak valid.';
         }
 
         if (!form.password) {
-            nextErrors.password = "Sandi wajib diisi.";
+            nextErrors.password = 'Sandi wajib diisi.';
         } else if (form.password.length < 8) {
-            nextErrors.password = "Sandi minimal 8 karakter.";
+            nextErrors.password = 'Sandi minimal 8 karakter.';
         }
 
         if (!form.passwordConfirmation) {
-            nextErrors.passwordConfirmation = "Verifikasi sandi wajib diisi.";
+            nextErrors.passwordConfirmation = 'Verifikasi sandi wajib diisi.';
         } else if (form.password !== form.passwordConfirmation) {
-            nextErrors.passwordConfirmation = "Konfirmasi sandi tidak cocok.";
+            nextErrors.passwordConfirmation = 'Konfirmasi sandi tidak cocok.';
         }
 
         setErrors(nextErrors);
@@ -83,7 +83,7 @@ export default function Register() {
 
         // Ganti dengan Inertia useForm().post('/register') saat terhubung backend
         alert(`Akun ${form.name} berhasil dibuat (data dummy)`);
-        router.visit("/login");
+        router.visit('/login');
     };
 
     return (
@@ -117,7 +117,7 @@ export default function Register() {
                         autoComplete="name"
                         placeholder="Masukkan nama lengkap"
                         value={form.name}
-                        onChange={(e) => updateField("name", e.target.value)}
+                        onChange={(e) => updateField('name', e.target.value)}
                         error={errors.name}
                     />
 
@@ -128,7 +128,7 @@ export default function Register() {
                         autoComplete="tel"
                         placeholder="Contoh: 0812 3456 7890"
                         value={form.phone}
-                        onChange={(e) => updateField("phone", e.target.value)}
+                        onChange={(e) => updateField('phone', e.target.value)}
                         error={errors.phone}
                     />
 
@@ -139,7 +139,7 @@ export default function Register() {
                         autoComplete="email"
                         placeholder="nama@email.com"
                         value={form.email}
-                        onChange={(e) => updateField("email", e.target.value)}
+                        onChange={(e) => updateField('email', e.target.value)}
                         error={errors.email}
                     />
 
@@ -153,7 +153,7 @@ export default function Register() {
                         helperText="Jangan bagikan sandimu kepada siapa pun."
                         value={form.password}
                         onChange={(e) =>
-                            updateField("password", e.target.value)
+                            updateField('password', e.target.value)
                         }
                         error={errors.password}
                     />
@@ -167,7 +167,7 @@ export default function Register() {
                         showPasswordToggle
                         value={form.passwordConfirmation}
                         onChange={(e) =>
-                            updateField("passwordConfirmation", e.target.value)
+                            updateField('passwordConfirmation', e.target.value)
                         }
                         error={errors.passwordConfirmation}
                     />
@@ -181,7 +181,7 @@ export default function Register() {
                     </button>
 
                     <p className="pt-2 text-center text-xs text-[#7A7275]">
-                        Sudah punya akun?{" "}
+                        Sudah punya akun?{' '}
                         <Link
                             href="/login"
                             className="font-semibold text-[#D91B5C] transition-colors hover:text-[#B5144B]"

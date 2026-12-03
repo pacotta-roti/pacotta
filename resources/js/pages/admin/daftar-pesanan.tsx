@@ -3,10 +3,8 @@ import { Head } from '@inertiajs/react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { AdminLayout } from '@/components/layout/AdminLayout';
-import {
-    RejectOrderModal,
-    ShipOrderModal,
-} from '@/components/admin/AdminOrderModals';
+import { RejectOrderModal } from '@/components/popups/RejectOrderModal';
+import { ShipOrderModal } from '@/components/popups/ShipOrderModal';
 import {
     formatRpNoSpace,
     initialConfirmedOrders,
@@ -20,8 +18,9 @@ export default function DaftarPesanan() {
     const [shipModalOrder, setShipModalOrder] = useState<AdminOrder | null>(
         null,
     );
-    const [rejectModalOrder, setRejectModalOrder] =
-        useState<AdminOrder | null>(null);
+    const [rejectModalOrder, setRejectModalOrder] = useState<AdminOrder | null>(
+        null,
+    );
     const [toastMessage, setToastMessage] = useState<string | null>(null);
 
     const showToast = (msg: string) => {
@@ -32,7 +31,8 @@ export default function DaftarPesanan() {
     };
 
     const urgentOrders = useMemo(
-        () => orders.filter((o) => o.isUrgentShipment && o.status === 'Diproses'),
+        () =>
+            orders.filter((o) => o.isUrgentShipment && o.status === 'Diproses'),
         [orders],
     );
 
@@ -106,7 +106,9 @@ export default function DaftarPesanan() {
             ),
         );
         setShipModalOrder(null);
-        showToast('Link pengiriman Shopee tersimpan, status menjadi Dalam Pengiriman.');
+        showToast(
+            'Link pengiriman Shopee tersimpan, status menjadi Dalam Pengiriman.',
+        );
     };
 
     const kpiCards = [
@@ -244,8 +246,8 @@ export default function DaftarPesanan() {
                         Setiap pesanan, satu cerita.
                     </h1>
                     <p className="mt-1.5 text-sm text-[#7A7275]">
-                        Kelola pembayaran dan proses pembuatan pesanan yang sudah
-                        dikonfirmasi.
+                        Kelola pembayaran dan proses pembuatan pesanan yang
+                        sudah dikonfirmasi.
                     </p>
                     <p className="mt-3 text-[11px] text-[#9A9A9A]">
                         Ringkasan awal · 24 November 2026
@@ -287,8 +289,8 @@ export default function DaftarPesanan() {
                             Harus segera dikirim
                         </h2>
                         <p className="mt-0.5 text-xs text-[#8A8A8E]">
-                            Klik Kirim pesanan, lalu masukkan link jasa pengiriman
-                            Shopee pada pop-up.
+                            Klik Kirim pesanan, lalu masukkan link jasa
+                            pengiriman Shopee pada pop-up.
                         </p>
                     </div>
 
@@ -399,9 +401,9 @@ export default function DaftarPesanan() {
                                 >
                                     <div className="flex items-center justify-between text-[10px] text-[#8A8A8E]">
                                         <span>
-                                            ID &nbsp; Nama pembeli &nbsp; Tanggal
-                                            dikirim &nbsp; Total harga &nbsp;
-                                            Detail &nbsp; Aksi
+                                            ID &nbsp; Nama pembeli &nbsp;
+                                            Tanggal dikirim &nbsp; Total harga
+                                            &nbsp; Detail &nbsp; Aksi
                                         </span>
                                     </div>
 

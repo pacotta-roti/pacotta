@@ -1,10 +1,9 @@
-// src/components/admin/OrderDetailModal.tsx
-import React, { useEffect } from "react";
+import { PopupDialog } from '@/components/popups/PopupDialog';
 import {
     formatRpNoSpace,
     formatRupiah,
     type AdminOrder,
-} from "@/data/adminDummy";
+} from '@/data/adminDummy';
 
 export interface OrderDetailModalProps {
     order: AdminOrder | null;
@@ -12,15 +11,6 @@ export interface OrderDetailModalProps {
 }
 
 export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
-    useEffect(() => {
-        if (!order) return;
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-        document.addEventListener("keydown", handleKeyDown);
-        return () => document.removeEventListener("keydown", handleKeyDown);
-    }, [order, onClose]);
-
     if (!order) return null;
 
     const scheduleText = order.scheduleTimeSlot
@@ -31,7 +21,7 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
         order.shippingDisplay ??
         (order.shippingCost !== undefined
             ? formatRupiah(order.shippingCost)
-            : "Rp. 0");
+            : 'Rp. 0');
 
     const currentTotalText =
         order.currentTotalLabel ??
@@ -41,17 +31,13 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
         order.statusSubtitle ?? `Dibuat · ${order.createdDateGroup}`;
 
     return (
-        <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="order-detail-modal-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[1px]"
-            onClick={onClose}
+        <PopupDialog
+            isOpen={Boolean(order)}
+            onClose={onClose}
+            labelledBy="order-detail-modal-title"
+            maxWidthClassName="max-w-[540px]"
         >
-            <div
-                onClick={(e) => e.stopPropagation()}
-                className="max-h-[92vh] w-full max-w-[540px] overflow-y-auto rounded-[24px] border border-[#F5E3EA] bg-white p-6 shadow-xl sm:p-7"
-            >
+            <div className="max-h-[92vh] w-full overflow-y-auto rounded-[24px] border border-[#F5E3EA] bg-white p-6 shadow-xl sm:p-7">
                 {/* Header */}
                 <div className="flex items-start justify-between gap-4">
                     <div>
@@ -235,7 +221,7 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                             <img
                                 src={order.paymentProofUrl}
                                 alt={`Bukti pembayaran ${order.orderNumber}`}
-                                className="max-h-48 w-full object-contain bg-[#FFFAFC]"
+                                className="max-h-48 w-full bg-[#FFFAFC] object-contain"
                             />
                         </div>
                     ) : (
@@ -256,7 +242,7 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                     <span className="font-medium text-[#1E1E1E]">
                         {order.trackingLink ??
                             order.trackingLinkText ??
-                            "Diisi saat Kirim pesanan"}
+                            'Diisi saat Kirim pesanan'}
                     </span>
                 </div>
 
@@ -266,6 +252,6 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                     contoh.
                 </p>
             </div>
-        </div>
+        </PopupDialog>
     );
 }

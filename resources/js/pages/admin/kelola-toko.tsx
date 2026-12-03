@@ -3,11 +3,9 @@ import { Head } from "@inertiajs/react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
-import {
-    ConfirmFinalBillModal,
-    RejectOrderModal,
-} from "@/components/admin/AdminOrderModals";
-import { OrderDetailModal } from "@/components/admin/OrderDetailModal";
+import { ConfirmFinalBillModal } from "@/components/popups/ConfirmFinalBillModal";
+import { OrderDetailModal } from "@/components/popups/OrderDetailModal";
+import { RejectOrderModal } from "@/components/popups/RejectOrderModal";
 import {
     formatRpNoSpace,
     initialIncomingOrders,

@@ -1,6 +1,6 @@
 // src/components/layout/AuthLayout.tsx
-import { Link } from "@inertiajs/react";
-import React from "react";
+import { Link } from '@inertiajs/react';
+import React from 'react';
 
 export interface AuthLayoutProps {
     children: React.ReactNode;
@@ -13,14 +13,14 @@ export interface AuthLayoutProps {
 }
 
 const navItems = [
-    { label: "KATALOG", href: "/" },
-    { label: "KERANJANG", href: "/keranjang" },
-    { label: "LACAK PESANAN", href: "/lacak-pesanan" },
+    { label: 'KATALOG', href: '/' },
+    { label: 'KERANJANG', href: '/keranjang' },
+    { label: 'LACAK PESANAN', href: '/lacak-pesanan' },
 ];
 
 export function AuthLayout({
     children,
-    eyebrow = "AKUN KONSUMEN",
+    eyebrow = 'AKUN KONSUMEN',
     title,
     subtitle,
     heroTitle = (

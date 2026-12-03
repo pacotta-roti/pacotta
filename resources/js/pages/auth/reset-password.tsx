@@ -1,9 +1,9 @@
 // src/pages/auth/ResetPassword.tsx
-import { Head, Link, router } from "@inertiajs/react";
-import { ArrowRight } from "lucide-react";
-import React, { useState } from "react";
-import { AuthLayout } from "@/components/layout/AuthLayout";
-import { AuthInput } from "@/components/ui/AuthInput";
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { AuthLayout } from '@/components/layout/AuthLayout';
+import { AuthInput } from '@/components/ui/AuthInput';
 
 interface ResetPasswordProps {
     token?: string;
@@ -21,12 +21,12 @@ interface ResetFormErrors {
 }
 
 export default function ResetPassword({
-    token = "",
-    email = "",
+    token = '',
+    email = '',
 }: ResetPasswordProps) {
     const [form, setForm] = useState<ResetFormState>({
-        password: "",
-        passwordConfirmation: "",
+        password: '',
+        passwordConfirmation: '',
     });
     const [errors, setErrors] = useState<ResetFormErrors>({});
 
@@ -44,15 +44,15 @@ export default function ResetPassword({
         const nextErrors: ResetFormErrors = {};
 
         if (!form.password) {
-            nextErrors.password = "Password baru wajib diisi.";
+            nextErrors.password = 'Password baru wajib diisi.';
         } else if (form.password.length < 8) {
-            nextErrors.password = "Password minimal 8 karakter.";
+            nextErrors.password = 'Password minimal 8 karakter.';
         }
 
         if (!form.passwordConfirmation) {
-            nextErrors.passwordConfirmation = "Validasi password wajib diisi.";
+            nextErrors.passwordConfirmation = 'Validasi password wajib diisi.';
         } else if (form.password !== form.passwordConfirmation) {
-            nextErrors.passwordConfirmation = "Validasi password tidak cocok.";
+            nextErrors.passwordConfirmation = 'Validasi password tidak cocok.';
         }
 
         setErrors(nextErrors);
@@ -66,8 +66,8 @@ export default function ResetPassword({
         // Siap dikirim bersama `token` dan `email` via Inertia useForm().post('/reset-password')
         void token;
         void email;
-        alert("Password berhasil diperbarui (data dummy)");
-        router.visit("/login");
+        alert('Password berhasil diperbarui (data dummy)');
+        router.visit('/login');
     };
 
     return (
@@ -88,7 +88,7 @@ export default function ResetPassword({
                         placeholder="••••••••"
                         value={form.password}
                         onChange={(e) =>
-                            updateField("password", e.target.value)
+                            updateField('password', e.target.value)
                         }
                         error={errors.password}
                     />
@@ -101,7 +101,7 @@ export default function ResetPassword({
                         placeholder="••••••••"
                         value={form.passwordConfirmation}
                         onChange={(e) =>
-                            updateField("passwordConfirmation", e.target.value)
+                            updateField('passwordConfirmation', e.target.value)
                         }
                         error={errors.passwordConfirmation}
                     />
@@ -115,7 +115,7 @@ export default function ResetPassword({
                     </button>
 
                     <p className="pt-2 text-center text-xs text-[#7A7275]">
-                        Sudah ingat sandi?{" "}
+                        Sudah ingat sandi?{' '}
                         <Link
                             href="/login"
                             className="font-semibold text-[#D91B5C] transition-colors hover:text-[#B5144B]"

@@ -1,18 +1,18 @@
 // src/components/layout/AdminLayout.tsx
-import { Link, router, usePage } from "@inertiajs/react";
-import { CakeSlice, ClipboardList, Store } from "lucide-react";
-import React from "react";
+import { Link, router, usePage } from '@inertiajs/react';
+import { CakeSlice, ClipboardList, Store } from 'lucide-react';
+import React from 'react';
 
 export interface AdminLayoutProps {
     children: React.ReactNode;
-    activeSection: "kelola-toko" | "daftar-pesanan" | "kelola-menu";
+    activeSection: 'kelola-toko' | 'daftar-pesanan' | 'kelola-menu';
 }
 
 export function AdminLayout({ children, activeSection }: AdminLayoutProps) {
     const { url } = usePage();
 
     const menuItems: {
-        key: AdminLayoutProps["activeSection"];
+        key: AdminLayoutProps['activeSection'];
         label: string;
         mobileLabel: string;
         href: string;
@@ -22,38 +22,38 @@ export function AdminLayout({ children, activeSection }: AdminLayoutProps) {
         }>;
     }[] = [
         {
-            key: "kelola-toko",
-            label: "Kelola toko",
-            mobileLabel: "Toko",
-            href: "/admin/kelola-toko",
+            key: 'kelola-toko',
+            label: 'Kelola toko',
+            mobileLabel: 'Toko',
+            href: '/admin/kelola-toko',
             icon: Store,
         },
         {
-            key: "daftar-pesanan",
-            label: "Daftar pesanan",
-            mobileLabel: "Pesanan",
-            href: "/admin/daftar-pesanan",
+            key: 'daftar-pesanan',
+            label: 'Daftar pesanan',
+            mobileLabel: 'Pesanan',
+            href: '/admin/daftar-pesanan',
             icon: ClipboardList,
         },
         {
-            key: "kelola-menu",
-            label: "Kelola menu",
-            mobileLabel: "Menu",
-            href: "/admin/kelola-menu",
+            key: 'kelola-menu',
+            label: 'Kelola menu',
+            mobileLabel: 'Menu',
+            href: '/admin/kelola-menu',
             icon: CakeSlice,
         },
     ];
 
     const isItemActive = (item: (typeof menuItems)[number]) => {
-        if (url.includes("kelola-toko")) return item.key === "kelola-toko";
-        if (url.includes("daftar-pesanan"))
-            return item.key === "daftar-pesanan";
-        if (url.includes("kelola-menu")) return item.key === "kelola-menu";
+        if (url.includes('kelola-toko')) return item.key === 'kelola-toko';
+        if (url.includes('daftar-pesanan'))
+            return item.key === 'daftar-pesanan';
+        if (url.includes('kelola-menu')) return item.key === 'kelola-menu';
         return item.key === activeSection;
     };
 
     const handleLogout = () => {
-        router.visit("/admin/login");
+        router.visit('/admin/login');
     };
 
     return (
@@ -95,8 +95,8 @@ export function AdminLayout({ children, activeSection }: AdminLayoutProps) {
                                     href={item.href}
                                     className={`block rounded-xl px-3.5 py-2.5 text-xs font-medium transition-colors ${
                                         active
-                                            ? "bg-[#FDF2F5] font-semibold text-[#D91B5C]"
-                                            : "text-[#524E50] hover:bg-[#FAF6F7] hover:text-[#1E1E1E]"
+                                            ? 'bg-[#FDF2F5] font-semibold text-[#D91B5C]'
+                                            : 'text-[#524E50] hover:bg-[#FAF6F7] hover:text-[#1E1E1E]'
                                     }`}
                                 >
                                     {item.label}
@@ -160,8 +160,8 @@ export function AdminLayout({ children, activeSection }: AdminLayoutProps) {
                                 href={item.href}
                                 className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
                                     active
-                                        ? "font-semibold text-[#D91B5C]"
-                                        : "text-[#787880] hover:text-[#1E1E1E]"
+                                        ? 'font-semibold text-[#D91B5C]'
+                                        : 'text-[#787880] hover:text-[#1E1E1E]'
                                 }`}
                             >
                                 <Icon

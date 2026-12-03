@@ -1,14 +1,14 @@
 // src/pages/Pemesanan.tsx
-import { Head, Link, router } from "@inertiajs/react";
-import { ArrowLeft, Info } from "lucide-react";
-import React, { useMemo, useState } from "react";
-import AppLayout from "@/components/layout/AppLayout";
-import { OrderConfirmationModal } from "@/components/popups/OrderConfirmationModal";
-import { OrderSummaryCard } from "@/components/ecommerce/OrderSummaryCard";
-import { dummyCart, dummyStore, formatRupiah } from "@/data/dummy";
-import type { CartItem } from "@/types";
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowLeft, Info } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { OrderConfirmationModal } from '@/components/popups/OrderConfirmationModal';
+import { OrderSummaryCard } from '@/components/ecommerce/OrderSummaryCard';
+import { dummyCart, dummyStore, formatRupiah } from '@/data/dummy';
+import type { CartItem } from '@/types';
 
-type DeliveryOption = "delivery" | "pickup";
+type DeliveryOption = 'delivery' | 'pickup';
 
 interface OrderFormState {
     customerName: string;
@@ -32,14 +32,14 @@ interface PemesananProps {
 }
 
 const TIME_SLOTS = [
-    "10.00–12.00",
-    "12.00–14.00",
-    "14.00–16.00",
-    "16.00–18.00",
-    "18.00–20.00",
+    '10.00–12.00',
+    '12.00–14.00',
+    '14.00–16.00',
+    '16.00–18.00',
+    '18.00–20.00',
 ];
 
-const FORM_ID = "form-pemesanan-pacotta";
+const FORM_ID = 'form-pemesanan-pacotta';
 
 export default function Pemesanan({ cartItems }: PemesananProps) {
     // Fallback ke dummyCart.items saat belum tersambung backend
@@ -51,11 +51,11 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
     );
 
     const [form, setForm] = useState<OrderFormState>({
-        customerName: "",
-        customerPhone: "",
-        deliveryType: "delivery",
-        deliveryAddress: "",
-        scheduledDate: "",
+        customerName: '',
+        customerPhone: '',
+        deliveryType: 'delivery',
+        deliveryAddress: '',
+        scheduledDate: '',
         scheduledTimeSlot: TIME_SLOTS[0],
     });
 
@@ -76,29 +76,29 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
         const nextErrors: OrderFormErrors = {};
 
         if (!form.customerName.trim()) {
-            nextErrors.customerName = "Nama lengkap wajib diisi.";
+            nextErrors.customerName = 'Nama lengkap wajib diisi.';
         }
 
-        const cleanedPhone = form.customerPhone.replace(/\D/g, "");
+        const cleanedPhone = form.customerPhone.replace(/\D/g, '');
         if (!cleanedPhone) {
-            nextErrors.customerPhone = "Nomor WhatsApp wajib diisi.";
+            nextErrors.customerPhone = 'Nomor WhatsApp wajib diisi.';
         } else if (cleanedPhone.length < 9) {
-            nextErrors.customerPhone = "Nomor WhatsApp tidak valid.";
+            nextErrors.customerPhone = 'Nomor WhatsApp tidak valid.';
         }
 
-        if (form.deliveryType === "delivery" && !form.deliveryAddress.trim()) {
-            nextErrors.deliveryAddress = "Alamat pengiriman wajib diisi.";
+        if (form.deliveryType === 'delivery' && !form.deliveryAddress.trim()) {
+            nextErrors.deliveryAddress = 'Alamat pengiriman wajib diisi.';
         }
 
         if (!form.scheduledDate) {
             nextErrors.scheduledDate =
-                form.deliveryType === "delivery"
-                    ? "Tanggal pengiriman wajib diisi."
-                    : "Tanggal diambil wajib diisi.";
+                form.deliveryType === 'delivery'
+                    ? 'Tanggal pengiriman wajib diisi.'
+                    : 'Tanggal diambil wajib diisi.';
         }
 
         if (!form.scheduledTimeSlot) {
-            nextErrors.scheduledTimeSlot = "Slot jam wajib dipilih.";
+            nextErrors.scheduledTimeSlot = 'Slot jam wajib dipilih.';
         }
 
         setErrors(nextErrors);
@@ -115,65 +115,65 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
     };
 
     const formattedSchedule = useMemo(() => {
-        if (!form.scheduledDate) return "-";
+        if (!form.scheduledDate) return '-';
         const dateObj = new Date(`${form.scheduledDate}T00:00:00`);
         const dateText = Number.isNaN(dateObj.getTime())
             ? form.scheduledDate
-            : new Intl.DateTimeFormat("id-ID", {
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
+            : new Intl.DateTimeFormat('id-ID', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
               }).format(dateObj);
         return `${dateText} · ${form.scheduledTimeSlot}`;
     }, [form.scheduledDate, form.scheduledTimeSlot]);
 
     const whatsappUrl = useMemo(() => {
         const normalizedStorePhone = dummyStore.phone
-            .replace(/\D/g, "")
-            .replace(/^0/, "62");
+            .replace(/\D/g, '')
+            .replace(/^0/, '62');
 
         const itemLines = items
             .map((item, idx) => {
                 const toppingText =
                     item.toppings.length > 0
-                        ? ` (${item.toppings.map((t) => t.label).join(", ")})`
-                        : "";
+                        ? ` (${item.toppings.map((t) => t.label).join(', ')})`
+                        : '';
                 const perCake =
                     item.product.price +
                     item.toppings.reduce((s, t) => s + t.price, 0);
                 return `${idx + 1}. ${item.product.name}${toppingText} x${item.quantity} — ${formatRupiah(perCake * item.quantity)}`;
             })
-            .join("\n");
+            .join('\n');
 
         const methodLabel =
-            form.deliveryType === "delivery"
+            form.deliveryType === 'delivery'
                 ? `Delivery (${form.deliveryAddress})`
-                : "Pick-up di dapur pacotta";
+                : 'Pick-up di dapur pacotta';
 
         const scheduleLabel =
-            form.deliveryType === "delivery"
-                ? "Tanggal pengiriman"
-                : "Tanggal diambil";
+            form.deliveryType === 'delivery'
+                ? 'Tanggal pengiriman'
+                : 'Tanggal diambil';
 
         const message = [
-            "Halo admin pacotta, saya ingin mengonfirmasi kustomisasi pesanan:",
-            "",
+            'Halo admin pacotta, saya ingin mengonfirmasi kustomisasi pesanan:',
+            '',
             `Nama: ${form.customerName}`,
             `No. WA: ${form.customerPhone}`,
             `Penerimaan: ${methodLabel}`,
             `${scheduleLabel}: ${formattedSchedule}`,
-            "",
-            "Daftar Kue:",
+            '',
+            'Daftar Kue:',
             itemLines,
-        ].join("\n");
+        ].join('\n');
 
         return `https://wa.me/${normalizedStorePhone}?text=${encodeURIComponent(message)}`;
     }, [form, items, formattedSchedule]);
 
     const dateLabel =
-        form.deliveryType === "delivery"
-            ? "Tanggal pengiriman"
-            : "Tanggal diambil";
+        form.deliveryType === 'delivery'
+            ? 'Tanggal pengiriman'
+            : 'Tanggal diambil';
 
     return (
         <AppLayout
@@ -250,7 +250,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                         htmlFor="customer-name"
                                         className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
                                     >
-                                        Nama lengkap{" "}
+                                        Nama lengkap{' '}
                                         <span className="text-[#D91B5C]">
                                             *
                                         </span>
@@ -263,14 +263,14 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                         value={form.customerName}
                                         onChange={(e) =>
                                             updateField(
-                                                "customerName",
+                                                'customerName',
                                                 e.target.value,
                                             )
                                         }
                                         className={`w-full rounded-2xl border bg-white px-4 py-3 text-sm text-[#1E1E1E] placeholder:text-[#A39B9E] focus:outline-none ${
                                             errors.customerName
-                                                ? "border-[#D91B5C] ring-2 ring-[#D91B5C]/15"
-                                                : "border-[#F7E5EC] focus:border-[#D91B5C]"
+                                                ? 'border-[#D91B5C] ring-2 ring-[#D91B5C]/15'
+                                                : 'border-[#F7E5EC] focus:border-[#D91B5C]'
                                         }`}
                                     />
                                     {errors.customerName && (
@@ -285,7 +285,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                         htmlFor="customer-phone"
                                         className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
                                     >
-                                        Nomor WhatsApp{" "}
+                                        Nomor WhatsApp{' '}
                                         <span className="text-[#D91B5C]">
                                             *
                                         </span>
@@ -298,14 +298,14 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                         value={form.customerPhone}
                                         onChange={(e) =>
                                             updateField(
-                                                "customerPhone",
+                                                'customerPhone',
                                                 e.target.value,
                                             )
                                         }
                                         className={`w-full rounded-2xl border bg-white px-4 py-3 text-sm text-[#1E1E1E] placeholder:text-[#A39B9E] focus:outline-none ${
                                             errors.customerPhone
-                                                ? "border-[#D91B5C] ring-2 ring-[#D91B5C]/15"
-                                                : "border-[#F7E5EC] focus:border-[#D91B5C]"
+                                                ? 'border-[#D91B5C] ring-2 ring-[#D91B5C]/15'
+                                                : 'border-[#F7E5EC] focus:border-[#D91B5C]'
                                         }`}
                                     />
                                     {errors.customerPhone && (
@@ -354,10 +354,10 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                 {(
                                     [
                                         {
-                                            value: "delivery",
-                                            label: "Delivery",
+                                            value: 'delivery',
+                                            label: 'Delivery',
                                         },
-                                        { value: "pickup", label: "Pick-up" },
+                                        { value: 'pickup', label: 'Pick-up' },
                                     ] as const
                                 ).map((option) => {
                                     const active =
@@ -370,21 +370,21 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                             aria-checked={active}
                                             onClick={() =>
                                                 updateField(
-                                                    "deliveryType",
+                                                    'deliveryType',
                                                     option.value,
                                                 )
                                             }
                                             className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold transition-all ${
                                                 active
-                                                    ? "bg-white text-[#D91B5C] shadow-[0_2px_8px_rgba(217,27,92,0.08)]"
-                                                    : "text-[#7A7275] hover:text-[#1E1E1E]"
+                                                    ? 'bg-white text-[#D91B5C] shadow-[0_2px_8px_rgba(217,27,92,0.08)]'
+                                                    : 'text-[#7A7275] hover:text-[#1E1E1E]'
                                             }`}
                                         >
                                             <span
                                                 className={`h-2.5 w-2.5 rounded-full transition-colors ${
                                                     active
-                                                        ? "bg-[#D91B5C]"
-                                                        : "border border-[#B3A7AB] bg-transparent"
+                                                        ? 'bg-[#D91B5C]'
+                                                        : 'border border-[#B3A7AB] bg-transparent'
                                                 }`}
                                             />
                                             <span>{option.label}</span>
@@ -394,13 +394,13 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                             </div>
 
                             {/* Alamat Pengiriman (khusus Delivery) */}
-                            {form.deliveryType === "delivery" && (
+                            {form.deliveryType === 'delivery' && (
                                 <div className="mt-5">
                                     <label
                                         htmlFor="delivery-address"
                                         className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
                                     >
-                                        Alamat pengiriman{" "}
+                                        Alamat pengiriman{' '}
                                         <span className="text-[#D91B5C]">
                                             *
                                         </span>
@@ -412,14 +412,14 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                         value={form.deliveryAddress}
                                         onChange={(e) =>
                                             updateField(
-                                                "deliveryAddress",
+                                                'deliveryAddress',
                                                 e.target.value,
                                             )
                                         }
                                         className={`w-full resize-none rounded-2xl border bg-white px-4 py-3 text-sm leading-relaxed text-[#1E1E1E] placeholder:text-[#A39B9E] focus:outline-none ${
                                             errors.deliveryAddress
-                                                ? "border-[#D91B5C] ring-2 ring-[#D91B5C]/15"
-                                                : "border-[#F7E5EC] focus:border-[#D91B5C]"
+                                                ? 'border-[#D91B5C] ring-2 ring-[#D91B5C]/15'
+                                                : 'border-[#F7E5EC] focus:border-[#D91B5C]'
                                         }`}
                                     />
                                     {errors.deliveryAddress && (
@@ -434,9 +434,9 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                             <div className="mt-4 flex items-center gap-2.5 rounded-2xl bg-[#FDF2F5] px-4 py-3 text-xs font-medium text-[#D91B5C]">
                                 <Info className="h-4 w-4 shrink-0" />
                                 <span>
-                                    {form.deliveryType === "delivery"
-                                        ? "Ongkir dihitung manual via Shopee Instan"
-                                        : "Pesanan diambil langsung di dapur pacotta sesuai jadwal"}
+                                    {form.deliveryType === 'delivery'
+                                        ? 'Ongkir dihitung manual via Shopee Instan'
+                                        : 'Pesanan diambil langsung di dapur pacotta sesuai jadwal'}
                                 </span>
                             </div>
 
@@ -446,7 +446,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                     htmlFor="scheduled-date"
                                     className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
                                 >
-                                    {dateLabel}{" "}
+                                    {dateLabel}{' '}
                                     <span className="text-[#D91B5C]">*</span>
                                 </label>
 
@@ -454,8 +454,8 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                     className={`flex flex-col divide-y divide-[#F7E5EC] overflow-hidden rounded-2xl border bg-white sm:flex-row sm:items-center sm:divide-x sm:divide-y-0 ${
                                         errors.scheduledDate ||
                                         errors.scheduledTimeSlot
-                                            ? "border-[#D91B5C] ring-2 ring-[#D91B5C]/15"
-                                            : "border-[#F7E5EC] focus-within:border-[#D91B5C]"
+                                            ? 'border-[#D91B5C] ring-2 ring-[#D91B5C]/15'
+                                            : 'border-[#F7E5EC] focus-within:border-[#D91B5C]'
                                     }`}
                                 >
                                     <input
@@ -464,7 +464,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                         value={form.scheduledDate}
                                         onChange={(e) =>
                                             updateField(
-                                                "scheduledDate",
+                                                'scheduledDate',
                                                 e.target.value,
                                             )
                                         }
@@ -476,7 +476,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                         value={form.scheduledTimeSlot}
                                         onChange={(e) =>
                                             updateField(
-                                                "scheduledTimeSlot",
+                                                'scheduledTimeSlot',
                                                 e.target.value,
                                             )
                                         }
@@ -525,7 +525,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                 onClose={() => setIsConfirmModalOpen(false)}
                 onGoToTracking={() => {
                     setIsConfirmModalOpen(false);
-                    router.visit("/lacak-pesanan");
+                    router.visit('/lacak-pesanan');
                 }}
             />
         </AppLayout>

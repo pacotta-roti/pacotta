@@ -1,7 +1,7 @@
 // src/pages/admin/Login.tsx
-import { Head, router } from "@inertiajs/react";
-import { ArrowRight } from "lucide-react";
-import React, { useState } from "react";
+import { Head, router } from '@inertiajs/react';
+import { ArrowRight } from 'lucide-react';
+import React, { useState } from 'react';
 
 interface AdminLoginFormState {
     identifier: string;
@@ -15,15 +15,15 @@ interface AdminLoginProps {
 
 /** Kredensial dummy untuk simulasi frontend sebelum tersambung ke backend */
 const DUMMY_ADMIN_CREDENTIALS = {
-    email: "admin@pacotta.id",
-    username: "admin",
-    password: "password123",
+    email: 'admin@pacotta.id',
+    username: 'admin',
+    password: 'password123',
 } as const;
 
 export default function AdminLogin({ authError }: AdminLoginProps) {
     const [form, setForm] = useState<AdminLoginFormState>({
-        identifier: "",
-        password: "",
+        identifier: '',
+        password: '',
     });
     const [showPassword, setShowPassword] = useState(false);
     const [loginFailed, setLoginFailed] = useState<boolean>(Boolean(authError));
@@ -59,7 +59,7 @@ export default function AdminLogin({ authError }: AdminLoginProps) {
         setLoginFailed(false);
         setIsSubmitting(false);
         // Ganti dengan Inertia useForm().post('/admin/login') saat backend siap
-        router.visit("/admin/dashboard");
+        router.visit('/admin/dashboard');
     };
 
     const currentYear = new Date().getFullYear();
@@ -167,14 +167,14 @@ export default function AdminLogin({ authError }: AdminLoginProps) {
                                         aria-invalid={loginFailed}
                                         onChange={(e) =>
                                             handleFieldChange(
-                                                "identifier",
+                                                'identifier',
                                                 e.target.value,
                                             )
                                         }
                                         className={`w-full rounded-xl border bg-white px-4 py-3 text-sm text-[#1E1E1E] transition-colors placeholder:text-[#9E9498] focus:outline-none ${
                                             loginFailed
-                                                ? "border-[#D91B5C]/50 focus:border-[#D91B5C]"
-                                                : "border-[#EDE6E8] focus:border-[#D91B5C]"
+                                                ? 'border-[#D91B5C]/50 focus:border-[#D91B5C]'
+                                                : 'border-[#EDE6E8] focus:border-[#D91B5C]'
                                         }`}
                                     />
                                 </div>
@@ -192,8 +192,8 @@ export default function AdminLogin({ authError }: AdminLoginProps) {
                                             id="admin-password"
                                             type={
                                                 showPassword
-                                                    ? "text"
-                                                    : "password"
+                                                    ? 'text'
+                                                    : 'password'
                                             }
                                             autoComplete="current-password"
                                             placeholder="••••••••••••"
@@ -201,14 +201,14 @@ export default function AdminLogin({ authError }: AdminLoginProps) {
                                             aria-invalid={loginFailed}
                                             onChange={(e) =>
                                                 handleFieldChange(
-                                                    "password",
+                                                    'password',
                                                     e.target.value,
                                                 )
                                             }
                                             className={`w-full rounded-xl border bg-white py-3 pr-20 pl-4 text-sm text-[#1E1E1E] transition-colors placeholder:text-[#9E9498] focus:outline-none ${
                                                 loginFailed
-                                                    ? "border-[#D91B5C]/50 focus:border-[#D91B5C]"
-                                                    : "border-[#EDE6E8] focus:border-[#D91B5C]"
+                                                    ? 'border-[#D91B5C]/50 focus:border-[#D91B5C]'
+                                                    : 'border-[#EDE6E8] focus:border-[#D91B5C]'
                                             }`}
                                         />
                                         <button
@@ -219,8 +219,8 @@ export default function AdminLogin({ authError }: AdminLoginProps) {
                                             className="absolute top-1/2 right-4 -translate-y-1/2 cursor-pointer text-xs font-medium text-[#7A7275] transition-colors hover:text-[#1E1E1E]"
                                         >
                                             {showPassword
-                                                ? "Sembunyi"
-                                                : "Lihat"}
+                                                ? 'Sembunyi'
+                                                : 'Lihat'}
                                         </button>
                                     </div>
                                 </div>
@@ -234,8 +234,8 @@ export default function AdminLogin({ authError }: AdminLoginProps) {
                                     >
                                         <span>
                                             {isSubmitting
-                                                ? "Memproses..."
-                                                : "Masuk"}
+                                                ? 'Memproses...'
+                                                : 'Masuk'}
                                         </span>
                                         <ArrowRight className="h-3.5 w-3.5" />
                                     </button>

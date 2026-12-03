@@ -1,86 +1,88 @@
 import type { OrderStatus } from '@/types';
-import { cn } from '@/lib/utils';
 
-const statuses: OrderStatus[] = [
-    'Dibuat',
-    'Diterima',
-    'Diproses',
-    'Dikirim',
-    'Diambil',
-    'Selesai',
-];
-
-const statusLabels: Record<OrderStatus, string> = {
-    Dibuat: 'Pesanan Dibuat',
-    Diterima: 'Pesanan Diterima',
-    Diproses: 'Sedang Diproses',
-    Dikirim: 'Sedang Dikirim',
-    Diambil: 'Siap Diambil',
-    Selesai: 'Pesanan Selesai',
-};
-
-interface OrderTimelineProps {
-    currentStatus: OrderStatus;
-    completedAt?: Record<OrderStatus, string>;
+export interface OrderTimelineStep {
+    step: number;
+    label: string;
+    statusKey: string;
 }
 
-export function OrderTimeline({
-    currentStatus,
-    completedAt,
-}: OrderTimelineProps) {
-    const currentIndex = statuses.indexOf(currentStatus);
+export interface OrderTimelineProps {
+    currentStatus: OrderStatus;
+}
+
+export function OrderTimeline({ currentStatus }: OrderTimelineProps) {
+    const isDikirimOrDiambil =
+        currentStatus === 'Dikirim' || currentStatus === 'Diambil';
+
+    const steps: OrderTimelineStep[] = [
+        { step: 1, label: 'Dibuat', statusKey: 'Dibuat' },
+        { step: 2, label: 'Diterima', statusKey: 'Diterima' },
+        { step: 3, label: 'Diproses', statusKey: 'Diproses' },
+        {
+            step: 4,
+            label:
+                isDikirimOrDiambil || currentStatus === 'Selesai'
+                    ? 'Dikirim / diambil'
+                    : 'Dikirim / Siap Diambil',
+            statusKey: isDikirimOrDiambil ? currentStatus : 'Dikirim',
+        },
+        { step: 5, label: 'Selesai', statusKey: 'Selesai' },
+    ];
+
+    const activeStepIndex = steps.findIndex(
+        (s) => s.statusKey.toLowerCase() === currentStatus.toLowerCase(),
+    );
 
     return (
-        <div className="relative">
-            <div className="absolute top-4 bottom-4 left-3 w-px bg-[#D4C3B3]" />
+        <div className="mt-6 rounded-2xl border border-[#F3E8EC] bg-white px-4 py-7 sm:px-12 sm:py-8">
+            <div className="relative flex items-start justify-between">
+                <div className="absolute top-4 right-[10%] left-[10%] h-[2px] bg-[#FCE7F3]">
+                    <div
+                        className="h-full bg-[#E11D48] transition-all duration-300"
+                        style={{
+                            width: `${Math.max(0, activeStepIndex) * 25}%`,
+                        }}
+                    />
+                </div>
 
-            <div className="relative flex flex-col gap-4 px-3">
-                {statuses.map((status, index) => {
-                    const isCompleted = index <= currentIndex;
-                    const isCurrent = index === currentIndex;
-
+                {steps.map((item, idx) => {
+                    const isDone = idx <= activeStepIndex;
+                    const isCurrent = idx === activeStepIndex;
                     return (
-                        <div key={status} className="flex items-center gap-3">
-                            <div
-                                className={cn(
-                                    'relative flex h-6 w-6 items-center justify-center rounded-full border-2',
-                                    isCompleted
-                                        ? 'bg-[#8B4513]'
-                                        : 'bg-[#D4C3B3]',
-                                    isCurrent ? 'ring-2 ring-[#8B4513]' : '',
-                                )}
-                            >
-                                {isCompleted ? (
+                        <div
+                            key={item.step}
+                            className="relative z-10 flex w-1/5 flex-col items-center text-center"
+                        >
+                            {isDone ? (
+                                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E11D48] text-white shadow-xs">
                                     <svg
-                                        className="h-3 w-3 text-white"
-                                        fill="none"
+                                        className="h-4 w-4"
                                         viewBox="0 0 24 24"
+                                        fill="none"
                                         stroke="currentColor"
+                                        strokeWidth="3"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
                                     >
-                                        <path
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            strokeWidth={3}
-                                            d="M5 13l4 4L19 7"
-                                        />
+                                        <polyline points="20 6 9 17 4 12" />
                                     </svg>
-                                ) : null}
-                            </div>
-                            <div
-                                className={cn(
-                                    'text-sm',
-                                    isCompleted
-                                        ? 'font-medium text-[#8B4513]'
-                                        : 'text-[#706F6C]',
-                                )}
-                            >
-                                {statusLabels[status]}
-                            </div>
-                            {isCompleted && completedAt?.[status] && (
-                                <span className="text-xs text-[#706F6C]">
-                                    {completedAt[status]}
-                                </span>
+                                </div>
+                            ) : (
+                                <div className="flex h-8 w-8 items-center justify-center rounded-full border border-[#FCE7F3] bg-[#FFF5F7] text-xs font-semibold text-[#706F6C]">
+                                    {item.step}
+                                </div>
                             )}
+                            <span
+                                className={`mt-3 text-[10px] leading-tight sm:text-xs ${
+                                    isCurrent
+                                        ? 'font-bold text-[#E11D48]'
+                                        : idx === 1
+                                          ? 'font-bold text-[#1B1B18] sm:font-medium sm:text-[#706F6C]'
+                                          : 'font-medium text-[#706F6C]'
+                                }`}
+                            >
+                                {item.label}
+                            </span>
                         </div>
                     );
                 })}

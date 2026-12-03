@@ -1,5 +1,5 @@
 // src/types/cart.ts
-import type { Product } from "./product";
+import type { Product } from './product';
 
 export type CartTopping = {
     id: string;

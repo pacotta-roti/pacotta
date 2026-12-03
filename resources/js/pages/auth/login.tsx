@@ -1,9 +1,9 @@
 // src/pages/auth/Login.tsx
-import { Head, Link, router } from "@inertiajs/react";
-import { ArrowRight } from "lucide-react";
-import React, { useState } from "react";
-import { AuthLayout } from "@/components/layout/AuthLayout";
-import { AuthInput } from "@/components/ui/AuthInput";
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { AuthLayout } from '@/components/layout/AuthLayout';
+import { AuthInput } from '@/components/ui/AuthInput';
 
 interface LoginFormState {
     email: string;
@@ -17,8 +17,8 @@ interface LoginFormErrors {
 
 export default function Login() {
     const [form, setForm] = useState<LoginFormState>({
-        email: "",
-        password: "",
+        email: '',
+        password: '',
     });
     const [errors, setErrors] = useState<LoginFormErrors>({});
 
@@ -35,13 +35,13 @@ export default function Login() {
     const validate = (): boolean => {
         const nextErrors: LoginFormErrors = {};
         if (!form.email.trim()) {
-            nextErrors.email = "Email wajib diisi.";
+            nextErrors.email = 'Email wajib diisi.';
         } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-            nextErrors.email = "Format email tidak valid.";
+            nextErrors.email = 'Format email tidak valid.';
         }
 
         if (!form.password) {
-            nextErrors.password = "Sandi wajib diisi.";
+            nextErrors.password = 'Sandi wajib diisi.';
         }
 
         setErrors(nextErrors);
@@ -54,7 +54,7 @@ export default function Login() {
 
         // Ganti dengan Inertia useForm().post('/login') saat terhubung backend
         alert(`Berhasil masuk sebagai ${form.email} (data dummy)`);
-        router.visit("/");
+        router.visit('/');
     };
 
     return (
@@ -79,7 +79,7 @@ export default function Login() {
                         autoComplete="email"
                         placeholder="nama@email.com"
                         value={form.email}
-                        onChange={(e) => updateField("email", e.target.value)}
+                        onChange={(e) => updateField('email', e.target.value)}
                         error={errors.email}
                     />
 
@@ -93,7 +93,7 @@ export default function Login() {
                             showPasswordToggle
                             value={form.password}
                             onChange={(e) =>
-                                updateField("password", e.target.value)
+                                updateField('password', e.target.value)
                             }
                             error={errors.password}
                         />
@@ -117,7 +117,7 @@ export default function Login() {
                     </button>
 
                     <p className="pt-2 text-center text-xs text-[#7A7275]">
-                        Belum punya akun?{" "}
+                        Belum punya akun?{' '}
                         <Link
                             href="/register"
                             className="font-semibold text-[#D91B5C] transition-colors hover:text-[#B5144B]"

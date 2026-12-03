@@ -1,12 +1,12 @@
 // src/pages/auth/ForgotPassword.tsx
-import { Head, Link } from "@inertiajs/react";
-import { ArrowRight } from "lucide-react";
-import React, { useState } from "react";
-import { AuthLayout } from "@/components/layout/AuthLayout";
-import { AuthInput } from "@/components/ui/AuthInput";
+import { Head, Link } from '@inertiajs/react';
+import { ArrowRight } from 'lucide-react';
+import React, { useState } from 'react';
+import { AuthLayout } from '@/components/layout/AuthLayout';
+import { AuthInput } from '@/components/ui/AuthInput';
 
 export default function ForgotPassword() {
-    const [email, setEmail] = useState("");
+    const [email, setEmail] = useState('');
     const [error, setError] = useState<string | undefined>(undefined);
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -15,11 +15,11 @@ export default function ForgotPassword() {
         setStatusMessage(null);
 
         if (!email.trim()) {
-            setError("Email wajib diisi.");
+            setError('Email wajib diisi.');
             return;
         }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-            setError("Format email tidak valid.");
+            setError('Format email tidak valid.');
             return;
         }
 
@@ -69,7 +69,7 @@ export default function ForgotPassword() {
                     </button>
 
                     <p className="pt-1 text-center text-xs text-[#7A7275]">
-                        Sudah ingat sandi?{" "}
+                        Sudah ingat sandi?{' '}
                         <Link
                             href="/login"
                             className="font-semibold text-[#D91B5C] transition-colors hover:text-[#B5144B]"
