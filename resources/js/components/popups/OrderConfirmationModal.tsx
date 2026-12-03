@@ -1,6 +1,5 @@
-// src/components/popups/OrderConfirmationModal.tsx
-import { X } from "lucide-react";
-import React, { useEffect } from "react";
+import { X } from 'lucide-react';
+import { PopupDialog } from '@/components/popups/PopupDialog';
 
 export interface OrderConfirmationModalProps {
     isOpen: boolean;
@@ -15,36 +14,14 @@ export function OrderConfirmationModal({
     onClose,
     onGoToTracking,
 }: OrderConfirmationModalProps) {
-    useEffect(() => {
-        if (!isOpen) return;
-
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onClose();
-        };
-
-        document.addEventListener("keydown", handleKeyDown);
-        document.body.style.overflow = "hidden";
-
-        return () => {
-            document.removeEventListener("keydown", handleKeyDown);
-            document.body.style.overflow = "";
-        };
-    }, [isOpen, onClose]);
-
-    if (!isOpen) return null;
-
     return (
-        <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="order-confirm-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
-            onClick={onClose}
+        <PopupDialog
+            isOpen={isOpen}
+            onClose={onClose}
+            labelledBy="order-confirm-title"
+            maxWidthClassName="max-w-[400px]"
         >
-            <div
-                onClick={(e) => e.stopPropagation()}
-                className="relative flex w-full max-w-[400px] flex-col justify-between rounded-3xl bg-white px-6 pt-16 pb-7 shadow-2xl sm:min-h-[420px] sm:px-8"
-            >
+            <div className="relative flex w-full flex-col justify-between rounded-3xl bg-white px-6 pt-16 pb-7 shadow-2xl sm:min-h-[420px] sm:px-8">
                 {/* Tombol Tutup Bulat Pink */}
                 <button
                     type="button"
@@ -86,6 +63,6 @@ export function OrderConfirmationModal({
                     </a>
                 </div>
             </div>
-        </div>
+        </PopupDialog>
     );
 }

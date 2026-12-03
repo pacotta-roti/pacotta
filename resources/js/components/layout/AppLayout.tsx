@@ -1,15 +1,15 @@
-import type { ComponentPropsWithoutRef } from "react";
-import { Navbar } from "@/components/layout/Navbar";
-import { Footer } from "@/components/layout/Footer";
+import type { ComponentPropsWithoutRef } from 'react';
+import { Navbar } from '@/components/layout/Navbar';
+import { Footer } from '@/components/layout/Footer';
 
-type AppLayoutProps = ComponentPropsWithoutRef<"div"> & {
+type AppLayoutProps = ComponentPropsWithoutRef<'div'> & {
     children: React.ReactNode;
     cartItemCount?: number;
     mobileBackHref?: string;
     hideFooter?: boolean;
 };
 
-export default function AppLayout({
+export function AppLayout({
     children,
     cartItemCount = 0,
     mobileBackHref,

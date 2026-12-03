@@ -1,11 +1,11 @@
 // src/components/ecommerce/OrderSummaryCard.tsx
-import { ArrowRight } from "lucide-react";
-import { formatRupiah } from "@/data/dummy";
-import type { CartItem } from "@/types";
+import { ArrowRight } from 'lucide-react';
+import { formatRupiah } from '@/data/dummy';
+import type { CartItem } from '@/types';
 
 export interface OrderSummaryCardProps {
     items: CartItem[];
-    deliveryType: "delivery" | "pickup";
+    deliveryType: 'delivery' | 'pickup';
     formId: string;
 }
 
@@ -57,7 +57,7 @@ export function OrderSummaryCard({
                 </div>
 
                 {/* Daftar Item Scrollable */}
-                <div className="mt-5 max-h-[250px] space-y-4 overflow-y-auto pr-1 [scrollbar-color:#EBCBD6_transparent] [scrollbar-width:thin]">
+                <div className="mt-5 max-h-[250px] [scrollbar-width:thin] [scrollbar-color:#EBCBD6_transparent] space-y-4 overflow-y-auto pr-1">
                     {items.length > 0 ? (
                         items.map((item) => {
                             const additionalPerCake = item.toppings.reduce(
@@ -69,7 +69,7 @@ export function OrderSummaryCard({
                                 item.quantity;
                             const toppingLabel = item.toppings
                                 .map((t) => t.label)
-                                .join(", ");
+                                .join(', ');
 
                             return (
                                 <div
@@ -86,7 +86,7 @@ export function OrderSummaryCard({
                                             />
                                         </div>
                                         <span className="mt-1.5 text-[11px] text-[#7A7275]">
-                                            Jumlah{" "}
+                                            Jumlah{' '}
                                             <strong className="font-semibold text-[#1E1E1E]">
                                                 {item.quantity}
                                             </strong>
@@ -162,9 +162,9 @@ export function OrderSummaryCard({
                     <div className="flex items-baseline justify-between border-t border-[#F3DCE4] pt-4 text-sm lg:border-t-0 lg:pt-0 lg:text-xs">
                         <span className="text-[#7A7275]">Ongkir</span>
                         <span className="text-xs text-[#7A7275]">
-                            {deliveryType === "pickup"
-                                ? "Gratis (Pick-up)"
-                                : "Menunggu admin"}
+                            {deliveryType === 'pickup'
+                                ? 'Gratis (Pick-up)'
+                                : 'Menunggu admin'}
                         </span>
                     </div>
                 </div>
@@ -196,8 +196,8 @@ export function OrderSummaryCard({
                     disabled={isEmpty}
                     className={`mt-6 hidden w-full items-center justify-between rounded-2xl px-5 py-3.5 text-xs font-semibold transition-all lg:flex ${
                         isEmpty
-                            ? "cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]"
-                            : "cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]"
+                            ? 'cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]'
+                            : 'cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]'
                     }`}
                 >
                     <span>Konfirmasi Pesanan</span>
@@ -218,8 +218,8 @@ export function OrderSummaryCard({
                     disabled={isEmpty}
                     className={`mt-4 flex w-full items-center justify-between rounded-2xl px-5 py-4 text-sm font-semibold transition-all ${
                         isEmpty
-                            ? "cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]"
-                            : "cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]"
+                            ? 'cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]'
+                            : 'cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]'
                     }`}
                 >
                     <span>Konfirmasi Pesanan</span>

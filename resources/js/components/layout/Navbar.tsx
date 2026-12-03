@@ -1,5 +1,6 @@
-import { Link, usePage } from "@inertiajs/react";
-import { ArrowLeft, Home, Package, ShoppingCart } from "lucide-react";
+// src/components/layout/Navbar.tsx
+import { Link, usePage } from '@inertiajs/react';
+import { ArrowLeft, Home, Package, ShoppingCart } from 'lucide-react';
 
 export interface NavbarProps {
     cartItemCount?: number;
@@ -9,27 +10,26 @@ export interface NavbarProps {
 export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
     const { url } = usePage();
 
-    // Di dalam src/components/layout/Navbar.tsx
     const isActive = (path: string) => {
-        if (path === "/") return url === "/" || url.startsWith("/katalog");
-        if (path === "/keranjang") {
-            return url.startsWith("/keranjang") || url.startsWith("/pemesanan");
+        if (path === '/') return url === '/' || url.startsWith('/katalog');
+        if (path === '/keranjang') {
+            return url.startsWith('/keranjang') || url.startsWith('/pemesanan');
         }
         return url.startsWith(path);
     };
 
     const navItems = [
-        { label: "KATALOG", mobileLabel: "Beranda", href: "/", icon: Home },
+        { label: 'KATALOG', mobileLabel: 'Beranda', href: '/', icon: Home },
         {
-            label: "KERANJANG",
-            mobileLabel: "Keranjang",
-            href: "/keranjang",
+            label: 'KERANJANG',
+            mobileLabel: 'Keranjang',
+            href: '/keranjang',
             icon: ShoppingCart,
         },
         {
-            label: "LACAK PESANAN",
-            mobileLabel: "Lacak",
-            href: "/lacak-pesanan",
+            label: 'LACAK PESANAN',
+            mobileLabel: 'Lacak',
+            href: '/lacak-pesanan',
             icon: Package,
         },
     ];
@@ -37,7 +37,8 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
     return (
         <>
             <header className="sticky top-0 z-40 border-b border-[#F5ECEF] bg-white/95 backdrop-blur">
-                <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:h-[72px] lg:px-10">
+                <div className="relative mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:h-[72px] lg:px-10">
+                    {/* Brand Wordmark */}
                     <Link
                         href="/"
                         className="text-2xl font-bold tracking-tight text-[#1E1E1E]"
@@ -45,7 +46,8 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                         pacotta
                     </Link>
 
-                    <nav className="hidden items-center gap-10 md:flex">
+                    {/* Desktop Navigation (Presisi di tengah) */}
+                    <nav className="hidden items-center gap-10 md:absolute md:left-1/2 md:flex md:-translate-x-1/2">
                         {navItems.map((item) => {
                             const active = isActive(item.href);
                             return (
@@ -54,8 +56,8 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                                     href={item.href}
                                     className={`text-[11px] font-semibold tracking-[0.08em] uppercase transition-colors ${
                                         active
-                                            ? "text-[#D91B5C]"
-                                            : "text-[#8A8A8E] hover:text-[#1E1E1E]"
+                                            ? 'text-[#D91B5C]'
+                                            : 'text-[#8A8A8E] hover:text-[#1E1E1E]'
                                     }`}
                                 >
                                     {item.label}
@@ -64,31 +66,16 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                         })}
                     </nav>
 
-                    {/* Kanan: Mobile "← Kembali" jika diset, Desktop tetap pill Keranjang */}
-                    <div className="flex items-center">
-                        {mobileBackHref && (
-                            <Link
-                                href={mobileBackHref}
-                                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A7275] transition-colors hover:text-[#1E1E1E] md:hidden"
-                            >
-                                <ArrowLeft className="h-3.5 w-3.5" />
-                                <span>Kembali</span>
-                            </Link>
-                        )}
-
+                    {/* Mobile Back Link (hanya muncul jika mobileBackHref diisi) */}
+                    {mobileBackHref && (
                         <Link
-                            href="/keranjang"
-                            className={`${
-                                mobileBackHref
-                                    ? "hidden md:inline-flex"
-                                    : "inline-flex"
-                            } items-center gap-1.5 rounded-full text-xs font-medium text-[#1E1E1E] transition-colors md:border md:border-[#F2E3E8] md:bg-white md:px-4 md:py-2 md:hover:border-[#D91B5C]/40 md:hover:text-[#D91B5C]`}
+                            href={mobileBackHref}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A7275] transition-colors hover:text-[#1E1E1E] md:hidden"
                         >
-                            <span>Keranjang</span>
-                            <span className="text-[#9A9A9A]">·</span>
-                            <span>{cartItemCount}</span>
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            <span>Kembali</span>
                         </Link>
-                    </div>
+                    )}
                 </div>
             </header>
 
@@ -107,8 +94,8 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                                 href={item.href}
                                 className={`flex flex-col items-center justify-center gap-1 py-1 text-[11px] font-medium transition-colors ${
                                     active
-                                        ? "text-[#D91B5C]"
-                                        : "text-[#787880] hover:text-[#1E1E1E]"
+                                        ? 'text-[#D91B5C]'
+                                        : 'text-[#787880] hover:text-[#1E1E1E]'
                                 }`}
                             >
                                 <div className="relative">
@@ -116,7 +103,7 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                                         className="h-5 w-5"
                                         strokeWidth={active ? 2.2 : 1.8}
                                     />
-                                    {item.href === "/keranjang" &&
+                                    {item.href === '/keranjang' &&
                                         cartItemCount > 0 && (
                                             <span className="absolute -top-1.5 -right-2 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#D91B5C] px-1 text-[9px] font-bold text-white">
                                                 {cartItemCount}

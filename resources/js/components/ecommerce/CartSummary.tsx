@@ -1,7 +1,7 @@
 // src/components/ecommerce/CartSummary.tsx
-import { Link } from "@inertiajs/react";
-import { ArrowRight, Plus } from "lucide-react";
-import { formatRupiah } from "@/data/dummy";
+import { Link } from '@inertiajs/react';
+import { ArrowRight, Plus } from 'lucide-react';
+import { formatRupiah } from '@/data/dummy';
 
 export interface CartSummaryProps {
     selectedCakeCount: number;
@@ -122,14 +122,14 @@ export function CartSummary({
                         onClick={onCheckout}
                         className={`mt-6 hidden w-full items-center justify-between rounded-2xl px-5 py-3.5 text-xs font-semibold transition-all lg:flex ${
                             canCheckout
-                                ? "cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]"
-                                : "cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]"
+                                ? 'cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]'
+                                : 'cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]'
                         }`}
                     >
                         <span>
                             {canCheckout
                                 ? `Checkout (${selectedCakeCount} kue)`
-                                : "Pilih kue untuk checkout"}
+                                : 'Pilih kue untuk checkout'}
                         </span>
                         {canCheckout && <ArrowRight className="h-4 w-4" />}
                     </button>
@@ -149,14 +149,14 @@ export function CartSummary({
                     onClick={onCheckout}
                     className={`mt-4 flex w-full items-center justify-between rounded-2xl px-5 py-4 text-sm font-semibold transition-all ${
                         canCheckout
-                            ? "cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]"
-                            : "cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]"
+                            ? 'cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]'
+                            : 'cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]'
                     }`}
                 >
                     <span>
                         {canCheckout
                             ? `Checkout (${selectedCakeCount} kue)`
-                            : "Pilih kue untuk checkout"}
+                            : 'Pilih kue untuk checkout'}
                     </span>
                     <ArrowRight className="h-4 w-4" />
                 </button>

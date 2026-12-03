@@ -1,9 +1,9 @@
 // src/components/ecommerce/CartItem.tsx
-import { Check, Minus, Plus } from "lucide-react";
-import React, { useState } from "react";
-import { Checkbox } from "@/components/ui/Checkbox";
-import { defaultToppings, formatRupiah } from "@/data/dummy";
-import type { CartItem as CartItemType, CartTopping } from "@/types";
+import { Check, Minus, Plus } from 'lucide-react';
+import React, { useState } from 'react';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { defaultToppings, formatRupiah } from '@/data/dummy';
+import type { CartItem as CartItemType, CartTopping } from '@/types';
 
 export interface CartItemProps {
     item: CartItemType;
@@ -37,14 +37,14 @@ export function CartItem({
         onToppingsChange(item.id, updated);
     };
 
-    const toppingSummary = item.toppings.map((t) => t.label).join(" · ");
+    const toppingSummary = item.toppings.map((t) => t.label).join(' · ');
 
     return (
         <article
             className={`rounded-2xl border bg-white p-5 transition-all duration-150 sm:p-6 ${
                 item.selected
-                    ? "border-[#F2BFD0] shadow-[0_4px_18px_rgba(217,27,92,0.06)]"
-                    : "border-[#F9E3EB] hover:border-[#F2D1DC]"
+                    ? 'border-[#F2BFD0] shadow-[0_4px_18px_rgba(217,27,92,0.06)]'
+                    : 'border-[#F9E3EB] hover:border-[#F2D1DC]'
             }`}
         >
             {/* Header Pilihan Checkout */}
@@ -166,8 +166,8 @@ export function CartItem({
                                         <span
                                             className={`flex h-4 w-4 items-center justify-center rounded border transition-colors ${
                                                 active
-                                                    ? "border-[#D91B5C] bg-[#D91B5C] text-white"
-                                                    : "border-[#DFCDD3] bg-white"
+                                                    ? 'border-[#D91B5C] bg-[#D91B5C] text-white'
+                                                    : 'border-[#DFCDD3] bg-white'
                                             }`}
                                         >
                                             {active && (
@@ -184,7 +184,7 @@ export function CartItem({
                                     <span className="text-xs text-[#8A8A8E]">
                                         {topping.price > 0
                                             ? `+${formatRupiah(topping.price)}`
-                                            : "Gratis"}
+                                            : 'Gratis'}
                                     </span>
                                 </button>
                             );
@@ -200,13 +200,13 @@ export function CartItem({
                     onClick={() => setIsEditingToppings((prev) => !prev)}
                     className={`cursor-pointer font-medium transition-colors ${
                         isEditingToppings
-                            ? "text-[#D91B5C]"
-                            : "text-[#8A8A8E] hover:text-[#1E1E1E]"
+                            ? 'text-[#D91B5C]'
+                            : 'text-[#8A8A8E] hover:text-[#1E1E1E]'
                     }`}
                 >
                     {isEditingToppings
-                        ? "Selesai ubah topping"
-                        : "Ubah topping"}
+                        ? 'Selesai ubah topping'
+                        : 'Ubah topping'}
                 </button>
                 <button
                     type="button"

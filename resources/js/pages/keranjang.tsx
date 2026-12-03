@@ -1,13 +1,13 @@
 // src/pages/Keranjang.tsx
-import { Head, Link, router } from "@inertiajs/react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import React, { useMemo, useState } from "react";
-import AppLayout from "@/components/layout/AppLayout";
-import { CartItem } from "@/components/ecommerce/CartItem";
-import { CartSummary } from "@/components/ecommerce/CartSummary";
-import { Checkbox } from "@/components/ui/Checkbox";
-import { dummyCart } from "@/data/dummy";
-import type { Cart, CartItem as CartItemType, CartTopping } from "@/types";
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { CartItem } from '@/components/ecommerce/CartItem';
+import { CartSummary } from '@/components/ecommerce/CartSummary';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { dummyCart } from '@/data/dummy';
+import type { Cart, CartItem as CartItemType, CartTopping } from '@/types';
 
 function recalculateCart(items: CartItemType[]): Cart {
     const subtotal = items.reduce((sum, item) => {
@@ -123,7 +123,7 @@ export default function Keranjang() {
 
     const handleCheckout = () => {
         if (selectedCakeCount === 0) return;
-        router.visit("/pemesanan");
+        router.visit('/pemesanan');
     };
 
     return (
@@ -180,7 +180,7 @@ export default function Keranjang() {
                                     label="Pilih semua"
                                 />
                                 <span className="text-xs text-[#7A7275]">
-                                    {selectedItems.length} dari{" "}
+                                    {selectedItems.length} dari{' '}
                                     {cart.items.length} item dipilih
                                 </span>
                             </div>

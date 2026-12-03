@@ -7,40 +7,62 @@ use Illuminate\Support\Facades\Route;
 | Web Routes (Inertia.js)
 |--------------------------------------------------------------------------
 |
-| Semua route di bawah ini menggunakan Inertia.js untuk rendering halaman
-| React (TypeScript) melalui server-side routing Laravel.
+| File ini mendaftarkan seluruh route web yang dirender menggunakan
+| Inertia.js ke halaman React (TypeScript) di direktori `resources/js/pages/`.
 |
-| Data yang dikirim ke halaman bersifat dummy statis (belum terhubung
-| database). Digunakan untuk verifikasi frontend terhadap desain ui-design.
+| Catatan:
+| Saat ini seluruh route masih menggunakan `Route::inertia()` dengan data
+| statis (dummy) untuk keperluan verifikasi UI. Nantinya route ini dapat
+| dihubungkan ke Controller dan ditambahkan middleware autentikasi.
+|
 */
 
-// ============================================================================
-// Halaman Utama (Guest)
-// Katalog sekarang berada di root path "/" (sebagai halaman utama customer)
-// ============================================================================
-Route::inertia('/', 'katalog')->name('katalog');
+/*
+|--------------------------------------------------------------------------
+| Autentikasi (Guest)
+|--------------------------------------------------------------------------
+| Halaman terkait akses akun pengguna (login, registrasi, dan pemulihan sandi).
+| Direktori halaman: resources/js/pages/auth/
+*/
+Route::inertia('/login', 'auth/login')->name('login');
+Route::inertia('/register', 'auth/register')->name('register');
+Route::inertia('/lupa-password', 'auth/forgot-password')->name('password.request');
+Route::inertia('/reset-password', 'auth/reset-password')->name('password.reset');
 
-// ============================================================================
-// Halaman Customer (Frontend Utama)
-// ============================================================================
-Route::inertia('/keranjang', 'keranjang')->name('keranjang');
-Route::inertia('/pemesanan', 'pemesanan')->name('pemesanan');
-Route::inertia('/lacak-pesanan', 'lacak-pesanan')->name('lacak-pesanan');
+/*
+|--------------------------------------------------------------------------
+| Storefront & Alur Belanja Customer
+|--------------------------------------------------------------------------
+| Halaman utama yang diakses oleh pelanggan untuk melihat produk hingga
+| melacak status pesanan.
+*/
+Route::inertia('/', 'katalog')->name('katalog');                  // Halaman utama (katalog produk)
+Route::inertia('/keranjang', 'keranjang')->name('keranjang');     // Daftar item di keranjang belanja
+Route::inertia('/pemesanan', 'pemesanan')->name('pemesanan');     // Form checkout & konfirmasi pesanan
+Route::inertia('/lacak-pesanan', 'lacak-pesanan')->name('lacak-pesanan'); // Pelacakan status pesanan
 
-// ============================================================================
-// Halaman Admin
-// Semua route admin berada di bawah prefix /admin dan menggunakan layout AdminLayout.
-// File halaman admin terletak di resources/js/pages/admin/
-// ============================================================================
-Route::prefix('admin')->name('admin.')->group(function () {
+/*
+|--------------------------------------------------------------------------
+| Panel Admin
+|--------------------------------------------------------------------------
+| Seluruh halaman manajemen toko menggunakan prefix URL `/admin`, prefix
+| nama route `admin.`, dan layout `AdminLayout`.
+| Direktori halaman: resources/js/pages/admin/
+*/
+Route::prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        // Login khusus admin
+        Route::inertia('/login', 'admin/login')->name('login');
+        // Alihkan ke halaman kelola toko (default)
+        Route::get('/', fn () => to_route('admin.kelola-toko'));
 
-    // Dashboard admin — ringkasan statistik dan pesanan terbaru
-    Route::inertia('/', 'admin/index')->name('index');
+        // Manajemen pesanan — daftar dan pengelolaan seluruh pesanan masuk
+        Route::inertia('/daftar-pesanan', 'admin/daftar-pesanan')->name('daftar-pesanan');
 
-    // Daftar pesanan — manajemen semua pesanan masuk
-    Route::inertia('/pesanan', 'admin/pesanan')->name('pesanan');
+        // Pengaturan toko — kelola profil, jam operasional, dan informasi toko
+        Route::inertia('/kelola-toko', 'admin/kelola-toko')->name('kelola-toko');
 
-    // Kelola toko — pengaturan profil dan informasi toko
-    Route::inertia('/toko', 'admin/kelola-toko')->name('toko');
-
-});
+        // Kelola menu
+        Route::inertia('/kelola-menu', 'admin/kelola-menu')->name('kelola-menu');
+    });

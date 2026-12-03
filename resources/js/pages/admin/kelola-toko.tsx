@@ -1,477 +1,321 @@
+// src/pages/admin/index.tsx (Halaman kelola toko)
 import { Head } from "@inertiajs/react";
-import React from "react";
-import AdminLayout from "@/components/layout/AdminLayout";
+import { Check, ChevronDown, Search, X } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { AdminLayout } from "@/components/layout/AdminLayout";
+import { ConfirmFinalBillModal } from "@/components/popups/ConfirmFinalBillModal";
+import { OrderDetailModal } from "@/components/popups/OrderDetailModal";
+import { RejectOrderModal } from "@/components/popups/RejectOrderModal";
 import {
-    DetailPesanan,
-    type DetailPesananData,
-} from "@/components/popup/DetailPesanan";
-import {
-    KonfirmasiPesanan,
-    type PopupOrderSummary,
-} from "@/components/popup/KonfirmasiPesanan";
-import { TolakPesanan } from "@/components/popup/TolakPesanan";
+    formatRpNoSpace,
+    initialIncomingOrders,
+    initialPaymentProofs,
+    type AdminOrder,
+    type PaymentProofReview,
+} from "@/data/adminDummy";
 
-interface IncomingOrderRecord {
-    id: string;
-    orderNumber: string;
-    customerName: string;
-    customerPhone: string;
-    address: string;
-    deliveryMethod: string;
-    deliveryDate: string;
-    deliveryTime: string;
-    createdDate: string;
-    status: string;
-    subtotal: number;
-    shippingFee: number;
-    mobileItems: {
-        name: string;
-        description: string;
-        note: string;
-        price: number;
-        qty: number;
-        image: string;
-    }[];
-    detailItems: {
-        name: string;
-        sizeOrVariant: string;
-        toppingOrDetail: string;
-        customNote?: string;
-        price: number;
-        qty: number;
-    }[];
-    customReference?: {
-        title: string;
-        description: string;
-        subDescription?: string;
-        fileName: string;
-        imageUrl: string;
-    };
-}
-
-const INITIAL_ORDERS: IncomingOrderRecord[] = [
-    {
-        id: "ord-1",
-        orderNumber: "PC-261124-018",
-        customerName: "Naya Putri",
-        customerPhone: "0812 0000 0018",
-        address: "Alamat belum tercantum",
-        deliveryMethod: "Delivery",
-        deliveryDate: "30 Nov 2080",
-        deliveryTime: "",
-        createdDate: "24 November 2026",
-        status: "Menunggu konfirmasi",
-        subtotal: 210000,
-        shippingFee: 15000,
-        mobileItems: [
-            {
-                name: "BBC Cake",
-                description: "Sponge cake lembut dengan krim putih & stroberi.",
-                note: "Topping: stroberi segar",
-                price: 150000,
-                qty: 1,
-                image: "/images/strawberry-shortcake.png",
-            },
-            {
-                name: "Cookies",
-                description: "1 box / 6 pcs chocolate chip cookies.",
-                note: "Tanpa custom",
-                price: 60000,
-                qty: 1,
-                image: "/images/chocolate-ganache.png",
-            },
-        ],
-        detailItems: [
-            {
-                name: "BBC Cake",
-                sizeOrVariant: "16 cm",
-                toppingOrDetail: "Topping: stroberi segar",
-                customNote:
-                    "Custom: krim putih, dekorasi stroberi, tanpa tulisan.",
-                price: 150000,
-                qty: 1,
-            },
-            {
-                name: "Cookies",
-                sizeOrVariant: "1 box / 6 pcs",
-                toppingOrDetail: "Varian: chocolate chip · Tanpa custom",
-                price: 60000,
-                qty: 1,
-            },
-        ],
-        customReference: {
-            title: "Gambar custom · Kue 1",
-            description: "Referensi dekorasi krim putih dan stroberi.",
-            subDescription: "Tanpa karakter atau tulisan tambahan.",
-            fileName: "referensi-dekorasi.jpg",
-            imageUrl: "/images/strawberry-shortcake.png",
-        },
-    },
-    {
-        id: "ord-2",
-        orderNumber: "PC-261124-019",
-        customerName: "Aulia Putri",
-        customerPhone: "0812 3456 7890",
-        address: "Jl. Ketintang Baru No. 18, Surabaya",
-        deliveryMethod: "Delivery",
-        deliveryDate: "27 Nov 2026",
-        deliveryTime: "10.00–12.00",
-        createdDate: "24 November 2026",
-        status: "Menunggu konfirmasi",
-        subtotal: 430000,
-        shippingFee: 20000,
-        mobileItems: [
-            {
-                name: "Strawberry Shortcake",
-                description: "Sponge vanilla, krim ringan & stroberi.",
-                note: "Stroberi ekstra",
-                price: 200000,
-                qty: 2,
-                image: "/images/strawberry-shortcake.png",
-            },
-            {
-                name: "Cookie n berry",
-                description:
-                    "Fudgy OG d10cm, tutty frutty cream, Nextar Noir biscuits, Nextar Noir crumbs and strawberry",
-                note: "Kartu ucapan",
-                price: 30000,
-                qty: 1,
-                image: "/images/chocolate-ganache.png",
-            },
-        ],
-        detailItems: [
-            {
-                name: "Strawberry Shortcake",
-                sizeOrVariant: "16 cm",
-                toppingOrDetail: "Topping: stroberi ekstra",
-                customNote: "Sponge vanilla, krim ringan & stroberi.",
-                price: 200000,
-                qty: 2,
-            },
-            {
-                name: "Cookie n berry",
-                sizeOrVariant: "10 cm",
-                toppingOrDetail: "Catatan: Kartu ucapan",
-                price: 30000,
-                qty: 1,
-            },
-        ],
-    },
-];
-
-export default function AdminKelolaToko() {
-    const [orders, setOrders] =
-        React.useState<IncomingOrderRecord[]>(INITIAL_ORDERS);
-    const [searchQuery, setSearchQuery] = React.useState("");
-    const [statusFilter, setStatusFilter] = React.useState(
+export default function KelolaToko() {
+    const [incomingOrders, setIncomingOrders] = useState<AdminOrder[]>(
+        initialIncomingOrders,
+    );
+    const [completedCount, setCompletedCount] = useState<number>(26);
+    const [searchQuery, setSearchQuery] = useState<string>("");
+    const [statusFilter, setStatusFilter] = useState<string>(
         "Menunggu konfirmasi",
     );
-    const [mobileTab, setMobileTab] = React.useState<"review" | "payment">(
-        "review",
+    const [selectedOrderId, setSelectedOrderId] = useState<string>(
+        initialIncomingOrders[1]?.id ?? initialIncomingOrders[0]?.id ?? "",
     );
-    const [selectedMobileOrderId, setSelectedMobileOrderId] =
-        React.useState<string>("ord-2");
+    const [detailModalOrder, setDetailModalOrder] = useState<AdminOrder | null>(
+        null,
+    );
+    const [confirmModalOrder, setConfirmModalOrder] =
+        useState<AdminOrder | null>(null);
+    const [rejectModalOrder, setRejectModalOrder] = useState<AdminOrder | null>(
+        null,
+    );
+    const [mobileTab, setMobileTab] = useState<"review" | "proof">("review");
+    const [proofs, setProofs] =
+        useState<PaymentProofReview[]>(initialPaymentProofs);
+    const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-    // State untuk 3 komponen pop-up
-    const [konfirmasiOrder, setKonfirmasiOrder] =
-        React.useState<PopupOrderSummary | null>(null);
-    const [tolakOrder, setTolakOrder] =
-        React.useState<PopupOrderSummary | null>(null);
-    const [detailOrder, setDetailOrder] =
-        React.useState<DetailPesananData | null>(null);
-
-    const filteredOrders = orders.filter((item) => {
-        const matchesQuery =
-            item.customerName
-                .toLowerCase()
-                .includes(searchQuery.toLowerCase()) ||
-            item.orderNumber.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesStatus =
-            statusFilter === "Semua" || item.status === statusFilter;
-        return matchesQuery && matchesStatus;
-    });
-
-    const activeMobileOrder =
-        filteredOrders.find((o) => o.id === selectedMobileOrderId) ??
-        filteredOrders[0] ??
-        null;
-
-    const openKonfirmasiPopup = (order: IncomingOrderRecord) => {
-        setKonfirmasiOrder({
-            id: order.id,
-            orderNumber: order.orderNumber,
-            customerName: order.customerName,
-            subtotal: order.subtotal,
-        });
+    const showToast = (msg: string) => {
+        setToastMessage(msg);
+        window.setTimeout(() => {
+            setToastMessage((prev) => (prev === msg ? null : prev));
+        }, 3500);
     };
 
-    const openTolakPopup = (order: IncomingOrderRecord) => {
-        setTolakOrder({
-            id: order.id,
-            orderNumber: order.orderNumber,
-            customerName: order.customerName,
-            subtotal: order.subtotal,
+    const filteredOrders = useMemo(() => {
+        return incomingOrders.filter((order) => {
+            const q = searchQuery.trim().toLowerCase();
+            const matchesSearch =
+                !q ||
+                order.customerName.toLowerCase().includes(q) ||
+                order.orderNumber.toLowerCase().includes(q);
+            const matchesStatus =
+                statusFilter === "Semua status" ||
+                order.status === statusFilter;
+            return matchesSearch && matchesStatus;
         });
-    };
+    }, [incomingOrders, searchQuery, statusFilter]);
 
-    const openDetailPopup = (order: IncomingOrderRecord) => {
-        setDetailOrder({
-            id: order.id,
-            orderNumber: order.orderNumber,
-            status: "Dibuat",
-            createdDate: order.createdDate,
-            customerName: order.customerName,
-            customerPhone: order.customerPhone,
-            deliveryMethod: order.deliveryMethod,
-            deliverySchedule: order.deliveryTime
-                ? `${order.deliveryDate} · ${order.deliveryTime}`
-                : order.deliveryDate,
-            deliveryAddress: order.address,
-            items: order.detailItems,
-            customReference: order.customReference,
-            subtotal: order.subtotal,
-            shippingFee: order.shippingFee,
-            currentTotal: order.subtotal,
-            paymentProofUrl: null,
-            shippingLink: null,
-        });
-    };
-
-    const handleConfirmOrder = ({
-        orderId,
-        totalBill,
-    }: {
-        orderId: string;
-        shippingFee: number;
-        customFee: number;
-        totalBill: number;
-    }) => {
-        setOrders((prev) => prev.filter((item) => item.id !== orderId));
-        setKonfirmasiOrder(null);
-        alert(
-            `Pesanan disetujui dengan total tagihan Rp${totalBill.toLocaleString("id-ID")} dan diteruskan ke Daftar pesanan.`,
+    const activeMobileOrder = useMemo(() => {
+        return (
+            incomingOrders.find((o) => o.id === selectedOrderId) ??
+            incomingOrders[0] ??
+            null
         );
+    }, [incomingOrders, selectedOrderId]);
+
+    const handleConfirmBill = (
+        orderId: string,
+        shippingCost: number,
+        customCost: number,
+    ) => {
+        const target = incomingOrders.find((o) => o.id === orderId);
+        setIncomingOrders((prev) => prev.filter((o) => o.id !== orderId));
+        setConfirmModalOrder(null);
+        if (target) {
+            const total = target.subtotal + shippingCost + customCost;
+            showToast(
+                `${target.orderNumber} dikonfirmasi (${formatRpNoSpace(total)}) dan diteruskan ke Daftar pesanan.`,
+            );
+        }
     };
 
-    const handleRejectOrder = ({
-        orderId,
-        reason,
-    }: {
-        orderId: string;
-        reason: string;
-    }) => {
-        setOrders((prev) => prev.filter((item) => item.id !== orderId));
-        setTolakOrder(null);
-        alert(`Pesanan ditolak dengan alasan: "${reason}"`);
+    const handleRejectOrder = (orderId: string, reason: string) => {
+        const target = incomingOrders.find((o) => o.id === orderId);
+        setIncomingOrders((prev) => prev.filter((o) => o.id !== orderId));
+        setRejectModalOrder(null);
+        if (target) {
+            showToast(`Pesanan ${target.orderNumber} ditolak (${reason}).`);
+        }
     };
+
+    const handleProofDecision = (
+        proofId: string,
+        decision: "valid" | "reupload",
+    ) => {
+        const target = proofs.find((p) => p.id === proofId);
+        setProofs((prev) => prev.filter((p) => p.id !== proofId));
+        if (decision === "valid") {
+            setCompletedCount((c) => c + 1);
+        }
+        if (target) {
+            showToast(
+                decision === "valid"
+                    ? `Bukti bayar ${target.orderNumber} ditandai valid.`
+                    : `Permintaan unggah ulang dikirim untuk ${target.orderNumber}.`,
+            );
+        }
+    };
+
+    const mobileQueueOrders = incomingOrders.slice(0, 3);
 
     return (
-        <AdminLayout>
-            <Head title="Kelola Toko - Ruang Penjual" />
+        <AdminLayout activeSection="kelola-toko">
+            <Head title="Kelola Toko — pacotta" />
 
-            {/* ================= DESKTOP VIEW ================= */}
+            {toastMessage && (
+                <div className="mb-4 rounded-2xl border border-[#F3DCE4] bg-[#FDF2F5] px-4 py-3 text-xs font-medium text-[#D91B5C]">
+                    {toastMessage}
+                </div>
+            )}
+
+            {/* ==================== DESKTOP VIEW ==================== */}
             <div className="hidden lg:block">
-                <div className="flex items-start justify-between">
+                {/* Page Header */}
+                <div className="flex items-start justify-between gap-4">
                     <div>
-                        <p className="text-[11px] font-bold tracking-wider text-[#E11D48] uppercase">
+                        <p className="text-[10px] font-bold tracking-[0.1em] text-[#D91B5C] uppercase">
                             TOKO / PESANAN MASUK
                         </p>
-                        <h1 className="mt-1 text-3xl font-bold text-[#1B1B18]">
+                        <h1 className="mt-2 text-[32px] font-bold tracking-tight text-[#1E1E1E]">
                             Kelola toko
                         </h1>
-                        <p className="mt-1 text-xs text-[#706F6C]">
+                        <p className="mt-1 text-sm text-[#7A7275]">
                             Tinjau detail, tentukan ongkir, lalu konfirmasi
                             pesanan pelangganmu.
                         </p>
                     </div>
-                    <span className="rounded-full border border-[#F3E8EC] bg-white px-4 py-1.5 text-xs font-medium text-[#706F6C]">
+
+                    <div className="rounded-xl border border-[#F5ECEF] bg-white px-4 py-2 text-xs text-[#7A7275]">
                         24 November 2026
-                    </span>
+                    </div>
                 </div>
 
-                {/* Summary Cards */}
-                <div className="mt-6 grid grid-cols-2 gap-4">
-                    <div className="rounded-2xl border border-[#F3E8EC] bg-white p-6">
-                        <p className="text-xs text-[#706F6C]">Pesanan masuk</p>
-                        <p className="mt-2 text-3xl font-bold text-[#1B1B18]">
-                            {orders.length}
+                {/* KPI Summary Cards */}
+                <div className="mt-6 grid grid-cols-2 gap-6">
+                    <div className="rounded-[20px] border border-[#F5ECEF] bg-white px-6 py-5">
+                        <p className="text-xs font-medium text-[#7A7275]">
+                            Pesanan masuk
                         </p>
-                        <p className="mt-1.5 text-xs font-medium text-[#E11D48]">
+                        <p className="mt-2.5 text-[34px] leading-none font-bold text-[#1E1E1E]">
+                            {incomingOrders.length}
+                        </p>
+                        <p className="mt-3 text-[11px] font-medium text-[#D91B5C]">
                             Menunggu konfirmasi penjual
                         </p>
                     </div>
-                    <div className="rounded-2xl border border-[#F3E8EC] bg-white p-6">
-                        <p className="text-xs text-[#706F6C]">
+
+                    <div className="rounded-[20px] border border-[#F5ECEF] bg-white px-6 py-5">
+                        <p className="text-xs font-medium text-[#7A7275]">
                             Pesanan selesai
                         </p>
-                        <p className="mt-2 text-3xl font-bold text-[#1B1B18]">
-                            26
+                        <p className="mt-2.5 text-[34px] leading-none font-bold text-[#1E1E1E]">
+                            {completedCount}
                         </p>
-                        <p className="mt-1.5 text-xs font-medium text-[#10B981]">
+                        <p className="mt-3 text-[11px] font-medium text-[#16A34A]">
                             Cerita manis sudah tersampaikan
                         </p>
                     </div>
                 </div>
 
                 {/* Section Pesanan Masuk */}
-                <div className="mt-8">
-                    <div className="flex items-end justify-between">
+                <section className="mt-8">
+                    <div className="flex items-baseline justify-between">
                         <div>
-                            <h2 className="text-lg font-bold text-[#1B1B18]">
+                            <h2 className="text-xl font-bold text-[#1E1E1E]">
                                 Pesanan masuk
                             </h2>
-                            <p className="mt-0.5 text-xs text-[#706F6C]">
+                            <p className="mt-0.5 text-xs text-[#8A8A8E]">
                                 Pesanan yang disetujui akan diteruskan ke Daftar
                                 pesanan.
                             </p>
                         </div>
-                        <span className="text-xs text-[#706F6C]">
+
+                        <span className="text-xs text-[#8A8A8E]">
                             {filteredOrders.length} pesanan perlu ditinjau
                         </span>
                     </div>
 
-                    {/* Search & Filter */}
-                    <div className="mt-4 flex gap-3">
-                        <input
-                            type="text"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Cari nama pembeli atau ID pesanan..."
-                            className="flex-1 rounded-xl border border-[#F3E8EC] bg-white px-4 py-2.5 text-xs text-[#1B1B18] placeholder-[#A1A09C] focus:border-[#E11D48] focus:outline-none"
-                        />
-                        <select
-                            value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                            className="w-56 rounded-xl border border-[#F3E8EC] bg-white px-4 py-2.5 text-xs font-medium text-[#1B1B18] focus:border-[#E11D48] focus:outline-none"
-                        >
-                            <option value="Menunggu konfirmasi">
-                                Menunggu konfirmasi
-                            </option>
-                            <option value="Semua">Semua status</option>
-                        </select>
+                    {/* Search & Status Filter */}
+                    <div className="mt-4 flex items-center gap-4">
+                        <div className="relative flex-1">
+                            <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#A39B9E]" />
+                            <input
+                                type="text"
+                                placeholder="Cari nama pembeli atau ID pesanan..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="w-full rounded-xl border border-[#F5ECEF] bg-white py-3 pr-4 pl-10 text-xs text-[#1E1E1E] placeholder:text-[#A39B9E] focus:border-[#D91B5C] focus:outline-none"
+                            />
+                        </div>
+
+                        <div className="relative w-[220px] shrink-0">
+                            <select
+                                aria-label="Filter status pesanan"
+                                value={statusFilter}
+                                onChange={(e) =>
+                                    setStatusFilter(e.target.value)
+                                }
+                                className="w-full appearance-none rounded-xl border border-[#F5ECEF] bg-white px-4 py-3 pr-9 text-xs text-[#524E50] focus:border-[#D91B5C] focus:outline-none"
+                            >
+                                <option value="Menunggu konfirmasi">
+                                    Menunggu konfirmasi
+                                </option>
+                                <option value="Semua status">
+                                    Semua status
+                                </option>
+                            </select>
+                            <ChevronDown className="pointer-events-none absolute top-1/2 right-3.5 h-3.5 w-3.5 -translate-y-1/2 text-[#8A8A8E]" />
+                        </div>
                     </div>
 
-                    {/* Table */}
-                    <div className="mt-4 overflow-hidden rounded-2xl border border-[#F3E8EC] bg-white">
-                        <table className="w-full text-left text-xs">
-                            <thead className="bg-[#FDF2F5] text-[#706F6C]">
-                                <tr>
-                                    <th className="px-5 py-3.5 font-semibold">
-                                        ID
-                                    </th>
-                                    <th className="px-5 py-3.5 font-semibold">
+                    {/* Tabel Pesanan Masuk */}
+                    <div className="mt-4 overflow-hidden rounded-[20px] border border-[#F6ECEF] bg-white">
+                        <table className="w-full border-collapse text-left">
+                            <thead>
+                                <tr className="bg-[#FDF4F7] text-[11px] font-medium text-[#7A7275]">
+                                    <th className="px-5 py-3.5">ID</th>
+                                    <th className="px-5 py-3.5">
                                         Nama pembeli
                                     </th>
-                                    <th className="px-5 py-3.5 font-semibold">
+                                    <th className="px-5 py-3.5">
                                         Alamat pembeli
                                     </th>
-                                    <th className="px-5 py-3.5 font-semibold">
-                                        Tgl kirim
-                                    </th>
-                                    <th className="px-5 py-3.5 font-semibold">
-                                        Detail
-                                    </th>
-                                    <th className="px-5 py-3.5 font-semibold">
+                                    <th className="px-5 py-3.5">Tgl kirim</th>
+                                    <th className="px-5 py-3.5">Detail</th>
+                                    <th className="px-5 py-3.5 text-right">
                                         Aksi
                                     </th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-[#F3E8EC]">
+
+                            <tbody className="divide-y divide-[#F7EEF1] text-xs">
                                 {filteredOrders.length > 0 ? (
                                     filteredOrders.map((order) => (
                                         <tr
                                             key={order.id}
-                                            className="transition hover:bg-[#FFF9FA]"
+                                            className="align-middle transition-colors hover:bg-[#FFFAFC]"
                                         >
-                                            <td className="px-5 py-4 font-semibold text-[#1B1B18]">
+                                            <td className="px-5 py-5 font-semibold whitespace-nowrap text-[#1E1E1E]">
                                                 {order.orderNumber}
                                             </td>
-                                            <td className="px-5 py-4">
-                                                <p className="font-semibold text-[#1B1B18]">
+                                            <td className="px-5 py-5">
+                                                <p className="font-semibold text-[#1E1E1E]">
                                                     {order.customerName}
                                                 </p>
-                                                <p className="mt-0.5 text-[11px] text-[#706F6C]">
+                                                <p className="mt-0.5 text-[11px] text-[#9A9A9A]">
                                                     {order.status}
                                                 </p>
                                             </td>
-                                            <td className="px-5 py-4 text-[#706F6C]">
+                                            <td className="px-5 py-5 text-[#6E6A6C]">
                                                 {order.address}
                                             </td>
-                                            <td className="px-5 py-4 text-[#706F6C]">
-                                                <p>{order.deliveryDate}</p>
-                                                {order.deliveryTime && (
-                                                    <p className="mt-0.5 text-[11px]">
-                                                        {order.deliveryTime}
+                                            <td className="px-5 py-5 text-[#6E6A6C]">
+                                                <p>{order.scheduleDateLabel}</p>
+                                                {order.scheduleTimeSlot && (
+                                                    <p className="mt-0.5 text-[11px] text-[#8A8A8E]">
+                                                        {order.scheduleTimeSlot}
                                                     </p>
                                                 )}
                                             </td>
-                                            <td className="px-5 py-4">
+                                            <td className="px-5 py-5">
                                                 <button
                                                     type="button"
                                                     onClick={() =>
-                                                        openDetailPopup(order)
+                                                        setDetailModalOrder(
+                                                            order,
+                                                        )
                                                     }
-                                                    className="rounded-lg border border-[#F3E8EC] bg-white px-3.5 py-1.5 text-xs font-medium text-[#1B1B18] transition hover:bg-[#FDF2F5]"
+                                                    className="cursor-pointer rounded-lg border border-[#F5E3EA] bg-white px-3.5 py-2 text-[11px] font-medium text-[#D91B5C] transition-colors hover:bg-[#FDF2F5]"
                                                 >
                                                     Lihat detail
                                                 </button>
                                             </td>
-                                            <td className="px-5 py-4">
-                                                <div className="flex items-center gap-2">
+                                            <td className="px-5 py-5 text-right">
+                                                <div className="inline-flex items-center gap-2">
                                                     <button
                                                         type="button"
+                                                        aria-label={`Konfirmasi ${order.orderNumber}`}
                                                         onClick={() =>
-                                                            openKonfirmasiPopup(
+                                                            setConfirmModalOrder(
                                                                 order,
                                                             )
                                                         }
-                                                        title="Setujui pesanan"
-                                                        className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E11D48] text-white transition hover:bg-[#BE123C]"
+                                                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg bg-[#D91B5C] text-white transition-colors hover:bg-[#BE164F]"
                                                     >
-                                                        <svg
-                                                            className="h-3.5 w-3.5"
-                                                            viewBox="0 0 24 24"
-                                                            fill="none"
-                                                            stroke="currentColor"
-                                                            strokeWidth="2.8"
-                                                            strokeLinecap="round"
-                                                            strokeLinejoin="round"
-                                                        >
-                                                            <polyline points="20 6 9 17 4 12" />
-                                                        </svg>
+                                                        <Check
+                                                            className="h-4 w-4"
+                                                            strokeWidth={2.5}
+                                                        />
                                                     </button>
                                                     <button
                                                         type="button"
+                                                        aria-label={`Tolak ${order.orderNumber}`}
                                                         onClick={() =>
-                                                            openTolakPopup(
+                                                            setRejectModalOrder(
                                                                 order,
                                                             )
                                                         }
-                                                        title="Tolak pesanan"
-                                                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#F3E8EC] bg-white text-[#706F6C] transition hover:bg-[#FDF2F5] hover:text-[#E11D48]"
+                                                        className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-[#EFE6E9] bg-white text-[#524E50] transition-colors hover:border-[#D91B5C]/40 hover:text-[#D91B5C]"
                                                     >
-                                                        <svg
-                                                            className="h-3.5 w-3.5"
-                                                            viewBox="0 0 24 24"
-                                                            fill="none"
-                                                            stroke="currentColor"
-                                                            strokeWidth="2.4"
-                                                            strokeLinecap="round"
-                                                            strokeLinejoin="round"
-                                                        >
-                                                            <line
-                                                                x1="18"
-                                                                y1="6"
-                                                                x2="6"
-                                                                y2="18"
-                                                            />
-                                                            <line
-                                                                x1="6"
-                                                                y1="6"
-                                                                x2="18"
-                                                                y2="18"
-                                                            />
-                                                        </svg>
+                                                        <X
+                                                            className="h-4 w-4"
+                                                            strokeWidth={2.2}
+                                                        />
                                                     </button>
                                                 </div>
                                             </td>
@@ -481,9 +325,9 @@ export default function AdminKelolaToko() {
                                     <tr>
                                         <td
                                             colSpan={6}
-                                            className="px-5 py-8 text-center text-xs text-[#706F6C]"
+                                            className="px-5 py-10 text-center text-xs text-[#8A8A8E]"
                                         >
-                                            Tidak ada pesanan masuk yang sesuai.
+                                            Tidak ada pesanan masuk yang cocok.
                                         </td>
                                     </tr>
                                 )}
@@ -491,118 +335,139 @@ export default function AdminKelolaToko() {
                         </table>
                     </div>
 
-                    {/* Pagination Info */}
-                    <div className="mt-4 flex items-center justify-between text-xs text-[#706F6C]">
+                    {/* Footer Tabel & Paginasi */}
+                    <div className="mt-4 flex items-center justify-between text-xs text-[#8A8A8E]">
                         <span>
                             Menampilkan 1–{filteredOrders.length} dari{" "}
-                            {filteredOrders.length} pesanan masuk
+                            {incomingOrders.length} pesanan masuk
                         </span>
                         <div className="flex items-center gap-3">
                             <span>← Sebelumnya</span>
-                            <span className="font-bold text-[#1B1B18]">1</span>
+                            <span className="font-semibold text-[#1E1E1E]">
+                                1
+                            </span>
                             <span>Berikutnya →</span>
                         </div>
                     </div>
 
-                    {/* Helper Info Box */}
-                    <div className="mt-6 rounded-2xl bg-[#FFF8F5] px-5 py-4 text-xs">
-                        <p className="font-semibold text-[#1B1B18]">
+                    {/* Panduan Alur Bawah */}
+                    <div className="mt-6 rounded-[20px] border border-[#F6ECEF] bg-white px-6 py-5">
+                        <h3 className="text-xs font-semibold text-[#1E1E1E]">
                             Dari pesanan masuk ke dapur Pacotta
-                        </p>
-                        <p className="mt-1 text-[#706F6C]">
-                            Checklist → tentukan ongkir & total tagihan →
+                        </h3>
+                        <p className="mt-2 text-xs leading-relaxed text-[#7A7275]">
+                            Checklist → tentukan ongkir &amp; total tagihan →
                             konfirmasi → Daftar pesanan.
                             <br />
                             Cancel → tambahkan alasan penolakan untuk pembeli.
                         </p>
                     </div>
-                </div>
+                </section>
             </div>
 
-            {/* ================= MOBILE VIEW ================= */}
-            <div className="block space-y-5 lg:hidden">
-                <div>
-                    <p className="text-xs text-[#706F6C]">
-                        Senin, 23 November 2026
-                    </p>
-                    <h1 className="mt-1 text-3xl font-bold text-[#1B1B18]">
-                        Pesanan masuk
-                    </h1>
+            {/* ==================== MOBILE VIEW ==================== */}
+            <div className="lg:hidden">
+                {/* Header Mobile */}
+                <div className="border-b border-[#F5ECEF] pb-4">
+                    <div className="flex items-center justify-between">
+                        <span className="text-2xl font-bold tracking-tight text-[#1E1E1E]">
+                            pacotta
+                        </span>
+                        <span className="text-[10px] font-bold tracking-[0.1em] text-[#D91B5C] uppercase">
+                            RUANG PENJUAL
+                        </span>
+                    </div>
                 </div>
 
-                {/* Mobile Tabs */}
-                <div className="grid grid-cols-2 rounded-2xl bg-[#FDF2F5] p-1.5 text-xs">
+                <p className="mt-5 text-xs text-[#7A7275]">
+                    Senin, 23 November 2026
+                </p>
+                <h1 className="mt-1 text-[28px] font-bold tracking-tight text-[#1E1E1E]">
+                    Pesanan masuk
+                </h1>
+
+                {/* Tab Segmented: Perlu ditinjau / Bukti bayar */}
+                <div className="mt-4 grid grid-cols-2 rounded-2xl bg-[#FDF2F5] p-1 text-xs font-semibold">
                     <button
                         type="button"
                         onClick={() => setMobileTab("review")}
-                        className={`rounded-xl py-2.5 font-semibold transition ${
+                        className={`cursor-pointer rounded-xl py-2.5 text-center transition-colors ${
                             mobileTab === "review"
-                                ? "bg-white text-[#E11D48] shadow-2xs"
-                                : "text-[#706F6C]"
+                                ? "bg-white text-[#D91B5C] shadow-xs"
+                                : "text-[#7A7275]"
                         }`}
                     >
-                        Perlu ditinjau{" "}
-                        <span className="ml-1">
-                            {String(orders.length).padStart(2, "0")}
-                        </span>
+                        Perlu ditinjau 08
                     </button>
                     <button
                         type="button"
-                        onClick={() => setMobileTab("payment")}
-                        className={`rounded-xl py-2.5 font-semibold transition ${
-                            mobileTab === "payment"
-                                ? "bg-white text-[#E11D48] shadow-2xs"
-                                : "text-[#706F6C]"
+                        onClick={() => setMobileTab("proof")}
+                        className={`cursor-pointer rounded-xl py-2.5 text-center transition-colors ${
+                            mobileTab === "proof"
+                                ? "bg-white text-[#D91B5C] shadow-xs"
+                                : "text-[#7A7275]"
                         }`}
                     >
-                        Bukti bayar <span className="ml-1">03</span>
+                        Bukti bayar 03
                     </button>
                 </div>
 
-                {/* Mobile Order List */}
-                <div className="overflow-hidden rounded-2xl border border-[#F3E8EC] bg-white">
-                    <div className="flex justify-between border-b border-[#F3E8EC] px-4 py-3 text-[10px] font-bold tracking-wider text-[#706F6C] uppercase">
+                {/* Daftar Ringkas Antrean (PELANGGAN / PESANAN — TOTAL) */}
+                <div className="mt-4 overflow-hidden rounded-[22px] border border-[#F5E3EA] bg-white">
+                    <div className="flex items-center justify-between border-b border-[#F8EEF1] px-4 py-3 text-[10px] font-semibold tracking-wider text-[#8A8A8E] uppercase">
                         <span>PELANGGAN / PESANAN</span>
                         <span>TOTAL</span>
                     </div>
-                    <div className="divide-y divide-[#F3E8EC]">
-                        {filteredOrders.map((order) => {
-                            const isSelected =
+
+                    <div className="divide-y divide-[#F8EEF1]">
+                        {mobileQueueOrders.map((order, idx) => {
+                            const isHighlighted =
                                 activeMobileOrder?.id === order.id;
+                            const displayCode =
+                                idx === 1
+                                    ? "#PC-0241"
+                                    : idx === 2
+                                      ? "#PC-0240"
+                                      : order.orderNumber;
+                            const subStatus =
+                                idx === 1
+                                    ? "Dibuat"
+                                    : idx === 2
+                                      ? "Diterima"
+                                      : "Diproses";
+
                             return (
                                 <button
                                     key={order.id}
                                     type="button"
-                                    onClick={() =>
-                                        setSelectedMobileOrderId(order.id)
-                                    }
-                                    className={`flex w-full items-center justify-between px-4 py-3.5 text-left transition ${
-                                        isSelected ? "bg-[#FDF2F5]" : "bg-white"
+                                    onClick={() => setSelectedOrderId(order.id)}
+                                    className={`flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-left transition-colors ${
+                                        isHighlighted
+                                            ? "bg-[#FDF2F5]"
+                                            : "bg-white hover:bg-[#FFFAFC]"
                                     }`}
                                 >
                                     <div>
                                         <p
-                                            className={`text-sm font-bold ${
-                                                isSelected
-                                                    ? "text-[#E11D48]"
-                                                    : "text-[#1B1B18]"
+                                            className={`text-xs font-bold ${
+                                                isHighlighted
+                                                    ? "text-[#D91B5C]"
+                                                    : "text-[#1E1E1E]"
                                             }`}
                                         >
-                                            #{order.orderNumber}
+                                            {displayCode}
                                         </p>
-                                        <p className="mt-0.5 text-xs text-[#706F6C]">
+                                        <p className="mt-0.5 text-xs text-[#7A7275]">
                                             {order.customerName}
                                         </p>
                                     </div>
+
                                     <div className="text-right">
-                                        <p className="text-sm font-bold text-[#1B1B18]">
-                                            Rp
-                                            {order.subtotal.toLocaleString(
-                                                "id-ID",
-                                            )}
+                                        <p className="text-xs font-bold text-[#1E1E1E]">
+                                            {formatRpNoSpace(order.total)}
                                         </p>
-                                        <p className="mt-0.5 text-xs text-[#706F6C]">
-                                            Dibuat
+                                        <p className="mt-0.5 text-[11px] text-[#8A8A8E]">
+                                            {subStatus}
                                         </p>
                                     </div>
                                 </button>
@@ -611,147 +476,217 @@ export default function AdminKelolaToko() {
                     </div>
                 </div>
 
-                {/* Mobile Review Card */}
+                {/* Kartu Tinjau Pesanan Aktif */}
                 {activeMobileOrder && (
-                    <div className="rounded-2xl border border-[#F3E8EC] bg-white p-5">
-                        <p className="text-[10px] font-bold tracking-wider text-[#E11D48] uppercase">
+                    <section className="mt-5 rounded-[24px] border border-[#F5E3EA] bg-white p-5">
+                        <p className="text-[10px] font-bold tracking-[0.1em] text-[#D91B5C] uppercase">
                             TINJAU PESANAN
                         </p>
-                        <h2 className="mt-1 text-2xl font-bold text-[#1B1B18]">
-                            #{activeMobileOrder.orderNumber}
+
+                        <h2 className="mt-2 text-[28px] leading-tight font-bold text-[#1E1E1E]">
+                            #PC-0241
                         </h2>
-                        <p className="mt-0.5 text-xs text-[#706F6C]">
+                        <p className="mt-1 text-xs text-[#8A8A8E]">
                             Dibuat · Menunggu review
                         </p>
 
-                        <div className="mt-4 border-t border-[#F3E8EC] pt-4">
-                            <p className="text-sm font-bold text-[#1B1B18]">
+                        <div className="mt-5 border-t border-[#F8EEF1] pt-4">
+                            <p className="text-sm font-bold text-[#1E1E1E]">
                                 {activeMobileOrder.customerName}
                             </p>
                             <a
-                                href={`https://wa.me/${activeMobileOrder.customerPhone.replace(/\s+/g, "").replace(/^0/, "62")}`}
+                                href={`https://wa.me/${activeMobileOrder.customerPhone.replace(/^0/, "62")}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="mt-1 inline-block text-xs font-medium text-[#E11D48]"
+                                className="mt-1 inline-block text-xs font-medium text-[#D91B5C]"
                             >
                                 {activeMobileOrder.customerPhone} · WhatsApp ↗
                             </a>
-                            <p className="mt-2 text-xs leading-relaxed text-[#706F6C]">
-                                Delivery · {activeMobileOrder.deliveryDate}
-                                {activeMobileOrder.deliveryTime &&
-                                    `, ${activeMobileOrder.deliveryTime}`}
+                            <p className="mt-2 text-xs leading-relaxed text-[#7A7275]">
+                                {activeMobileOrder.deliveryType} · 27 Nov,
+                                10.00–12.00
                                 <br />
                                 {activeMobileOrder.address}
                             </p>
                         </div>
 
-                        <div className="mt-4 border-t border-[#F3E8EC] pt-4">
-                            <h3 className="text-base font-bold text-[#1B1B18]">
+                        <div className="mt-5 border-t border-[#F8EEF1] pt-4">
+                            <h3 className="text-sm font-bold text-[#1E1E1E]">
                                 Seluruh kue dalam pesanan
                             </h3>
-                            <p className="mt-0.5 text-xs text-[#706F6C]">
+                            <p className="mt-0.5 text-[11px] text-[#8A8A8E]">
                                 Bahan dan topping tersimpan per item
                             </p>
 
                             <div className="mt-4 space-y-5">
-                                {activeMobileOrder.mobileItems.map(
-                                    (cake, idx) => (
-                                        <div
-                                            key={idx}
-                                            className="flex items-start gap-3.5"
-                                        >
-                                            <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#FDF2F5]">
-                                                <img
-                                                    src={cake.image}
-                                                    alt={cake.name}
-                                                    className="h-full w-full object-cover"
-                                                />
-                                            </div>
-                                            <div className="flex-1">
-                                                <p className="text-sm font-bold text-[#1B1B18]">
-                                                    {cake.name}
+                                {activeMobileOrder.items.map((item) => (
+                                    <div key={item.id}>
+                                        <div className="flex items-start gap-3.5">
+                                            <img
+                                                src={item.image}
+                                                alt={item.name}
+                                                className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                                            />
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-sm font-bold text-[#1E1E1E]">
+                                                    {item.name}
                                                 </p>
-                                                <p className="mt-0.5 text-[11px] leading-snug text-[#706F6C]">
-                                                    {cake.description}
+                                                <p className="mt-0.5 text-xs leading-relaxed text-[#8A8A8E]">
+                                                    {item.description}
                                                 </p>
-                                                <p className="mt-2 text-[11px] text-[#706F6C]">
-                                                    {cake.note} ·
-                                                </p>
-                                                <div className="mt-1.5 flex items-center justify-between text-xs">
-                                                    <span className="text-[#706F6C]">
-                                                        Harga / kue
-                                                    </span>
-                                                    <span className="font-semibold text-[#1B1B18]">
-                                                        Rp{cake.price}
-                                                    </span>
-                                                </div>
-                                                <div className="mt-1 flex items-center justify-between text-xs">
-                                                    <span className="text-[#706F6C]">
-                                                        Jumlah{" "}
-                                                        <strong className="ml-2 text-[#1B1B18]">
-                                                            {cake.qty}
-                                                        </strong>
-                                                    </span>
-                                                    <span className="text-[#706F6C]">
-                                                        Subtotal{" "}
-                                                        <strong className="ml-1 text-sm text-[#1B1B18]">
-                                                            Rp
-                                                            {cake.price *
-                                                                cake.qty}
-                                                        </strong>
-                                                    </span>
-                                                </div>
                                             </div>
                                         </div>
-                                    ),
-                                )}
+
+                                        {item.toppingsText && (
+                                            <p className="mt-3 text-xs text-[#7A7275]">
+                                                {item.toppingsText} ·
+                                            </p>
+                                        )}
+
+                                        <div className="mt-2.5 flex items-baseline justify-between text-xs">
+                                            <span className="text-[#8A8A8E]">
+                                                Harga / kue
+                                            </span>
+                                            <span className="font-semibold text-[#1E1E1E]">
+                                                {formatRpNoSpace(
+                                                    item.unitPrice,
+                                                )}
+                                            </span>
+                                        </div>
+
+                                        <div className="mt-2.5 flex items-baseline justify-between text-xs">
+                                            <span>
+                                                <span className="text-[#8A8A8E]">
+                                                    Jumlah
+                                                </span>{" "}
+                                                <strong className="ml-3 font-bold text-[#1E1E1E]">
+                                                    {item.quantity}
+                                                </strong>
+                                            </span>
+                                            <span>
+                                                <span className="mr-3 text-[#8A8A8E]">
+                                                    Subtotal
+                                                </span>
+                                                <strong className="text-sm font-bold text-[#1E1E1E]">
+                                                    {formatRpNoSpace(
+                                                        item.unitPrice *
+                                                            item.quantity,
+                                                    )}
+                                                </strong>
+                                            </span>
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
                         </div>
 
-                        {/* Mobile Action Buttons */}
-                        <div className="mt-6 flex gap-3">
+                        {/* Tombol Aksi Tolak & Setujui pesanan */}
+                        <div className="mt-6 grid grid-cols-12 gap-3">
                             <button
                                 type="button"
                                 onClick={() =>
-                                    openTolakPopup(activeMobileOrder)
+                                    setRejectModalOrder(activeMobileOrder)
                                 }
-                                className="w-1/3 rounded-xl border border-[#F3E8EC] bg-white py-3 text-xs font-semibold text-[#1B1B18] transition hover:bg-[#FDF2F5]"
+                                className="col-span-4 cursor-pointer rounded-xl border border-[#F3DCE4] bg-white py-3 text-xs font-semibold text-[#1E1E1E] transition-colors hover:bg-[#FDF2F5]"
                             >
                                 Tolak
                             </button>
                             <button
                                 type="button"
                                 onClick={() =>
-                                    openKonfirmasiPopup(activeMobileOrder)
+                                    setConfirmModalOrder(activeMobileOrder)
                                 }
-                                className="flex-1 rounded-xl bg-[#E11D48] py-3 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
+                                className="col-span-8 cursor-pointer rounded-xl bg-[#D91B5C] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#BE164F]"
                             >
                                 Setujui pesanan
                             </button>
                         </div>
-                    </div>
+                    </section>
+                )}
+
+                {/* Kartu Bukti Bayar Perlu Dicek */}
+                {proofs.length > 0 && (
+                    <section className="mt-5 rounded-[24px] bg-[#FDF2F5] p-5">
+                        <h2 className="text-lg font-bold text-[#1E1E1E]">
+                            Bukti bayar perlu dicek
+                        </h2>
+                        <p className="mt-0.5 text-xs text-[#7A7275]">
+                            {proofs[0].orderNumber} · {proofs[0].customerName} ·{" "}
+                            {proofs[0].statusLabel}
+                        </p>
+
+                        <div className="mt-4 flex items-center gap-4 rounded-2xl border border-[#F5E3EA] bg-white p-4">
+                            <div className="shrink-0">
+                                <p className="text-[10px] font-bold text-[#D91B5C] uppercase">
+                                    BUKTI
+                                </p>
+                                <p className="text-[9px] font-semibold text-[#9A9A9A] uppercase">
+                                    TRANSFER
+                                </p>
+                            </div>
+                            <div className="min-w-0">
+                                <p className="truncate text-sm font-bold text-[#1E1E1E]">
+                                    {proofs[0].fileName}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-[#8A8A8E]">
+                                    {proofs[0].fileMeta}
+                                </p>
+                            </div>
+                        </div>
+
+                        <p className="mt-3.5 text-xs leading-relaxed text-[#7A7275]">
+                            Tagihan {formatRpNoSpace(proofs[0].billAmount)}
+                            <br />
+                            Cocokkan nominal &amp; rekening tujuan.
+                        </p>
+
+                        <div className="mt-4 grid grid-cols-2 gap-3">
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    handleProofDecision(proofs[0].id, "valid")
+                                }
+                                className="cursor-pointer rounded-xl bg-[#D91B5C] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#BE164F]"
+                            >
+                                Bukti valid
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    handleProofDecision(
+                                        proofs[0].id,
+                                        "reupload",
+                                    )
+                                }
+                                className="cursor-pointer rounded-xl border border-[#F3DCE4] bg-white py-3 text-xs font-semibold text-[#1E1E1E] transition-colors hover:bg-[#FFF9FB]"
+                            >
+                                Unggah ulang
+                            </button>
+                        </div>
+                    </section>
                 )}
             </div>
 
-            {/* 3 Komponen Pop-Up dari components/popups/ */}
-            <KonfirmasiPesanan
-                isOpen={Boolean(konfirmasiOrder)}
-                order={konfirmasiOrder}
-                onClose={() => setKonfirmasiOrder(null)}
-                onConfirm={handleConfirmOrder}
+            {/* Modal Detail Pesanan */}
+            {detailModalOrder && (
+                <OrderDetailModal
+                    order={detailModalOrder}
+                    onClose={() => setDetailModalOrder(null)}
+                />
+            )}
+
+            {/* Modal Tentukan Tagihan Akhir */}
+            <ConfirmFinalBillModal
+                order={confirmModalOrder}
+                onClose={() => setConfirmModalOrder(null)}
+                onConfirm={handleConfirmBill}
             />
 
-            <TolakPesanan
-                isOpen={Boolean(tolakOrder)}
-                order={tolakOrder}
-                onClose={() => setTolakOrder(null)}
-                onConfirm={handleRejectOrder}
-            />
-
-            <DetailPesanan
-                isOpen={Boolean(detailOrder)}
-                order={detailOrder}
-                onClose={() => setDetailOrder(null)}
+            {/* Modal Tambah Alasan Penolakan */}
+            <RejectOrderModal
+                order={rejectModalOrder}
+                onClose={() => setRejectModalOrder(null)}
+                onReject={handleRejectOrder}
             />
         </AdminLayout>
     );
