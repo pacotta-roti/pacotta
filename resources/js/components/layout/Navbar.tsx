@@ -1,3 +1,4 @@
+// src/components/layout/Navbar.tsx
 import { Link, usePage } from "@inertiajs/react";
 import { ArrowLeft, Home, Package, ShoppingCart } from "lucide-react";
 
@@ -9,7 +10,6 @@ export interface NavbarProps {
 export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
     const { url } = usePage();
 
-    // Di dalam src/components/layout/Navbar.tsx
     const isActive = (path: string) => {
         if (path === "/") return url === "/" || url.startsWith("/katalog");
         if (path === "/keranjang") {
@@ -37,7 +37,8 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
     return (
         <>
             <header className="sticky top-0 z-40 border-b border-[#F5ECEF] bg-white/95 backdrop-blur">
-                <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:h-[72px] lg:px-10">
+                <div className="relative mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:h-[72px] lg:px-10">
+                    {/* Brand Wordmark */}
                     <Link
                         href="/"
                         className="text-2xl font-bold tracking-tight text-[#1E1E1E]"
@@ -45,7 +46,8 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                         pacotta
                     </Link>
 
-                    <nav className="hidden items-center gap-10 md:flex">
+                    {/* Desktop Navigation (Presisi di tengah) */}
+                    <nav className="hidden items-center gap-10 md:absolute md:left-1/2 md:flex md:-translate-x-1/2">
                         {navItems.map((item) => {
                             const active = isActive(item.href);
                             return (
@@ -64,31 +66,16 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                         })}
                     </nav>
 
-                    {/* Kanan: Mobile "← Kembali" jika diset, Desktop tetap pill Keranjang */}
-                    <div className="flex items-center">
-                        {mobileBackHref && (
-                            <Link
-                                href={mobileBackHref}
-                                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A7275] transition-colors hover:text-[#1E1E1E] md:hidden"
-                            >
-                                <ArrowLeft className="h-3.5 w-3.5" />
-                                <span>Kembali</span>
-                            </Link>
-                        )}
-
+                    {/* Mobile Back Link (hanya muncul jika mobileBackHref diisi) */}
+                    {mobileBackHref && (
                         <Link
-                            href="/keranjang"
-                            className={`${
-                                mobileBackHref
-                                    ? "hidden md:inline-flex"
-                                    : "inline-flex"
-                            } items-center gap-1.5 rounded-full text-xs font-medium text-[#1E1E1E] transition-colors md:border md:border-[#F2E3E8] md:bg-white md:px-4 md:py-2 md:hover:border-[#D91B5C]/40 md:hover:text-[#D91B5C]`}
+                            href={mobileBackHref}
+                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A7275] transition-colors hover:text-[#1E1E1E] md:hidden"
                         >
-                            <span>Keranjang</span>
-                            <span className="text-[#9A9A9A]">·</span>
-                            <span>{cartItemCount}</span>
+                            <ArrowLeft className="h-3.5 w-3.5" />
+                            <span>Kembali</span>
                         </Link>
-                    </div>
+                    )}
                 </div>
             </header>
 
