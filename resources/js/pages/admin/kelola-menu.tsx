@@ -1,47 +1,109 @@
 // js/pages/admin/kelola-menu.tsx
-import { Head } from "@inertiajs/react";
+import { Head, router } from "@inertiajs/react";
 import { Check, ChevronDown, ChevronUp, Search } from "lucide-react";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { AdminLayout } from "@/components/layout/AdminLayout";
 import { DeleteMenuModal } from "@/components/popups/DeleteMenuModal";
 import {
     ADMIN_MENU_CATEGORIES,
     formatRpNoSpace,
-    initialAdminMenus,
     type AdminMenuCategory,
     type AdminMenuItem,
 } from "@/data/adminDummy";
+import { destroy, store, toggle, update } from "@/routes/admin/kelola-menu";
 
 type EditorMode = "closed" | "add" | "edit";
+
+interface BackendAdditionalItem {
+    additional_id: number;
+    kode: string;
+    nama_item: string;
+    harga_default: string | number;
+    aktif: boolean;
+}
+
+interface BackendMenu {
+    menu_id: number;
+    nama_menu: string;
+    deskripsi: string | null;
+    harga_dasar: string | number;
+    gambar_menu: string | null;
+    kategori: string | null;
+    tersedia: boolean;
+    additional_items?: BackendAdditionalItem[];
+}
+
+interface KelolaMenuProps {
+    menus?: BackendMenu[];
+    additionalItems?: BackendAdditionalItem[];
+    filters?: {
+        search?: string;
+        kategori?: string;
+    };
+}
 
 interface MenuFormState {
     name: string;
     description: string;
     priceInput: string;
-    category: AdminMenuCategory;
+    category: AdminMenuCategory | "";
     image: string;
 }
+
+const DEFAULT_MENU_IMAGE = "/images/strawberry-shortcake.png";
 
 const EMPTY_FORM: MenuFormState = {
     name: "",
     description: "",
     priceInput: "0",
-    category: "Basque Burnt Cheesake",
-    image: "/images/strawberry-shortcake.png",
+    category: "",
+    image: "",
 };
 
-export default function KelolaMenu() {
-    const [menus, setMenus] = useState<AdminMenuItem[]>(initialAdminMenus);
-    const [searchQuery, setSearchQuery] = useState("");
+function resolveMenuImage(gambarMenu: string | null): string {
+    if (!gambarMenu) return DEFAULT_MENU_IMAGE;
+    if (
+        gambarMenu.startsWith("/") ||
+        gambarMenu.startsWith("http://") ||
+        gambarMenu.startsWith("https://")
+    ) {
+        return gambarMenu;
+    }
+    return `/storage/${gambarMenu.replace(/^\/+/, "")}`;
+}
+
+export default function KelolaMenu({
+    menus: menusProp = [],
+    filters,
+}: KelolaMenuProps) {
+    const menus = useMemo<AdminMenuItem[]>(
+        () =>
+            menusProp.map((item) => ({
+                id: String(item.menu_id),
+                name: item.nama_menu,
+                category: (item.kategori ||
+                    "Basque Burnt Cheesecake") as AdminMenuCategory,
+                price: Number(item.harga_dasar) || 0,
+                description: item.deskripsi ?? "",
+                image: resolveMenuImage(item.gambar_menu),
+                isArchived: !item.tersedia,
+                isRecommended: Boolean(item.tersedia),
+            })),
+        [menusProp],
+    );
+
+    const [searchQuery, setSearchQuery] = useState(filters?.search ?? "");
     const [selectedCategoryFilter, setSelectedCategoryFilter] =
-        useState<string>("Semua kategori");
+        useState<string>(filters?.kategori || "Semua kategori");
     const [activeTab, setActiveTab] = useState<"all" | "archived">("all");
 
     const [editorMode, setEditorMode] = useState<EditorMode>("closed");
     const [editingMenuId, setEditingMenuId] = useState<string | null>(null);
     const [form, setForm] = useState<MenuFormState>(EMPTY_FORM);
-    const [isFormCategoryOpen, setIsFormCategoryOpen] = useState(true);
+    const [selectedFile, setSelectedFile] = useState<File | null>(null);
+    const [isFormCategoryOpen, setIsFormCategoryOpen] = useState(false);
     const [formError, setFormError] = useState<string | null>(null);
+    const [isSubmitting, setIsSubmitting] = useState(false);
 
     const [menuToDelete, setMenuToDelete] = useState<AdminMenuItem | null>(
         null,
@@ -67,7 +129,7 @@ export default function KelolaMenu() {
     );
 
     const filterCategoryOptions = useMemo(() => {
-        const set = new Set<string>(["Cheesecake", "Roll", "Mini"]);
+        const set = new Set<string>(ADMIN_MENU_CATEGORIES);
         menus.forEach((m) => set.add(m.category));
         return Array.from(set);
     }, [menus]);
@@ -94,7 +156,11 @@ export default function KelolaMenu() {
         setEditorMode("add");
         setEditingMenuId(null);
         setForm(EMPTY_FORM);
-        setIsFormCategoryOpen(true);
+        setSelectedFile(null);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+        }
+        setIsFormCategoryOpen(false);
         setFormError(null);
     };
 
@@ -108,13 +174,21 @@ export default function KelolaMenu() {
             category: menu.category,
             image: menu.image,
         });
-        setIsFormCategoryOpen(true);
+        setSelectedFile(null);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+        }
+        setIsFormCategoryOpen(false);
         setFormError(null);
     };
 
     const closeEditorPanel = () => {
         setEditorMode("closed");
         setEditingMenuId(null);
+        setSelectedFile(null);
+        if (fileInputRef.current) {
+            fileInputRef.current.value = "";
+        }
         setFormError(null);
     };
 
@@ -132,6 +206,7 @@ export default function KelolaMenu() {
         }
 
         setFormError(null);
+        setSelectedFile(file);
         const objectUrl = URL.createObjectURL(file);
         setForm((prev) => ({ ...prev, image: objectUrl }));
     };
@@ -143,86 +218,129 @@ export default function KelolaMenu() {
 
     const handleSaveMenu = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        if (isSubmitting) return;
+
         const trimmedName = form.name.trim();
         if (!trimmedName) {
             setFormError("Nama menu wajib diisi.");
             return;
         }
 
+        if (!form.category) {
+            setFormError("Kategori kue wajib dipilih.");
+            return;
+        }
+
         const price = parsePrice(form.priceInput);
         setFormError(null);
 
+        const payload: Record<string, unknown> = {
+            nama_menu: trimmedName,
+            deskripsi: form.description.trim(),
+            harga_dasar: price,
+            kategori: form.category,
+        };
+
+        if (selectedFile) {
+            payload.gambar_menu = selectedFile;
+        }
+
         if (editorMode === "add") {
-            const newMenu: AdminMenuItem = {
-                id: `menu-${Date.now()}`,
-                name: trimmedName,
-                category: form.category,
-                price,
-                description: form.description.trim(),
-                image: form.image || "/images/strawberry-shortcake.png",
-                isArchived: false,
-                isRecommended: true,
-            };
-            setMenus((prev) => [newMenu, ...prev]);
-            setEditorMode("closed");
-            showToast(`Menu "${trimmedName}" ditambahkan ke daftar.`);
+            payload.tersedia = 1;
+            setIsSubmitting(true);
+            router.post(store.url(), payload as never, {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: () => {
+                    setEditorMode("closed");
+                    setSelectedFile(null);
+                    showToast(`Menu "${trimmedName}" ditambahkan ke daftar.`);
+                },
+                onError: (errors) => {
+                    const firstError = Object.values(errors)[0];
+                    setFormError(
+                        typeof firstError === "string"
+                            ? firstError
+                            : "Gagal menyimpan menu.",
+                    );
+                },
+                onFinish: () => setIsSubmitting(false),
+            });
             return;
         }
 
         if (editorMode === "edit" && editingMenuId) {
-            setMenus((prev) =>
-                prev.map((item) =>
-                    item.id === editingMenuId
-                        ? {
-                              ...item,
-                              name: trimmedName,
-                              category: form.category,
-                              price,
-                              description: form.description.trim(),
-                              image: form.image,
-                          }
-                        : item,
-                ),
+            const existingMenu = menusProp.find(
+                (item) => String(item.menu_id) === editingMenuId,
             );
-            setEditorMode("closed");
-            setEditingMenuId(null);
-            showToast(`Perubahan pada "${trimmedName}" disimpan.`);
+            payload.tersedia = existingMenu?.tersedia ? 1 : 0;
+            if (existingMenu?.additional_items?.length) {
+                payload.additional_ids = existingMenu.additional_items.map(
+                    (item) => item.additional_id,
+                );
+            }
+
+            setIsSubmitting(true);
+            router.post(update.url(Number(editingMenuId)), payload as never, {
+                forceFormData: true,
+                preserveScroll: true,
+                onSuccess: () => {
+                    setEditorMode("closed");
+                    setEditingMenuId(null);
+                    setSelectedFile(null);
+                    showToast(`Perubahan pada "${trimmedName}" disimpan.`);
+                },
+                onError: (errors) => {
+                    const firstError = Object.values(errors)[0];
+                    setFormError(
+                        typeof firstError === "string"
+                            ? firstError
+                            : "Gagal memperbarui menu.",
+                    );
+                },
+                onFinish: () => setIsSubmitting(false),
+            });
         }
     };
 
     const handleToggleArchive = (menuId: string) => {
-        let targetName = "";
-        let nextArchived = false;
+        const target = menus.find((m) => m.id === menuId);
+        const nextArchived = target ? !target.isArchived : false;
 
-        setMenus((prev) =>
-            prev.map((item) => {
-                if (item.id !== menuId) return item;
-                targetName = item.name;
-                nextArchived = !item.isArchived;
-                return { ...item, isArchived: nextArchived };
-            }),
+        router.patch(
+            toggle.url(Number(menuId)),
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    if (target) {
+                        showToast(
+                            nextArchived
+                                ? `"${target.name}" dipindahkan ke Arsip.`
+                                : `"${target.name}" dipulihkan ke menu aktif.`,
+                        );
+                    }
+                },
+            },
         );
-
-        if (targetName) {
-            showToast(
-                nextArchived
-                    ? `"${targetName}" dipindahkan ke Arsip.`
-                    : `"${targetName}" dipulihkan ke menu aktif.`,
-            );
-        }
     };
 
     const handleDeleteConfirmed = (menuId: string) => {
         const target = menus.find((m) => m.id === menuId);
-        setMenus((prev) => prev.filter((m) => m.id !== menuId));
-        if (editingMenuId === menuId) {
-            setEditorMode("closed");
-            setEditingMenuId(null);
-        }
-        setMenuToDelete(null);
-        if (target) {
-            showToast(`Menu "${target.name}" telah dihapus.`);
-        }
+
+        router.delete(destroy.url(Number(menuId)), {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (editingMenuId === menuId) {
+                    setEditorMode("closed");
+                    setEditingMenuId(null);
+                }
+                setMenuToDelete(null);
+                if (target) {
+                    showToast(`Menu "${target.name}" telah dihapus.`);
+                }
+            },
+        });
     };
 
     const isEditorOpen = editorMode !== "closed";
@@ -230,6 +348,36 @@ export default function KelolaMenu() {
         editorMode === "edit"
             ? form.name.trim() || "Ubah menu"
             : "Tambah menu baru";
+
+    useEffect(() => {
+        if (!isEditorOpen) return;
+
+        const handlePointerDownOutside = (e: MouseEvent) => {
+            const target = e.target as HTMLElement | null;
+            if (!target) return;
+            if (
+                target.closest(
+                    '[data-editor-panel], [data-menu-card], [data-editor-trigger], [role="dialog"]',
+                )
+            ) {
+                return;
+            }
+            closeEditorPanel();
+        };
+
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape" && !menuToDelete) {
+                closeEditorPanel();
+            }
+        };
+
+        document.addEventListener("mousedown", handlePointerDownOutside);
+        document.addEventListener("keydown", handleKeyDown);
+        return () => {
+            document.removeEventListener("mousedown", handlePointerDownOutside);
+            document.removeEventListener("keydown", handleKeyDown);
+        };
+    }, [isEditorOpen, menuToDelete]);
 
     return (
         <AdminLayout activeSection="kelola-menu">
@@ -295,11 +443,11 @@ export default function KelolaMenu() {
                             Kategori
                         </p>
                         <p className="mt-2 text-[28px] leading-none font-bold text-[#1E1E1E]">
-                            3
+                            {ADMIN_MENU_CATEGORIES.length}
                         </p>
                     </div>
                     <span className="text-[11px] text-[#8A8A8E]">
-                        Cheesecake, Roll, Mini
+                        Cheesecake, Cookies, Brownies, Cake
                     </span>
                 </div>
             </div>
@@ -319,6 +467,7 @@ export default function KelolaMenu() {
 
                         <button
                             type="button"
+                            data-editor-trigger
                             onClick={openAddPanel}
                             className={`cursor-pointer rounded-xl px-4 py-2.5 text-xs font-semibold transition-colors ${
                                 editorMode === "add"
@@ -406,7 +555,9 @@ export default function KelolaMenu() {
                             return (
                                 <article
                                     key={menu.id}
-                                    className={`overflow-hidden rounded-[20px] border bg-white transition-all ${
+                                    data-menu-card
+                                    onClick={() => openEditPanel(menu)}
+                                    className={`cursor-pointer overflow-hidden rounded-[20px] border bg-white transition-all ${
                                         isEditingThis
                                             ? "border-[#D91B5C] ring-2 ring-[#D91B5C]/20"
                                             : "border-[#F5ECEF]"
@@ -440,9 +591,10 @@ export default function KelolaMenu() {
                                             <div className="flex items-center gap-2">
                                                 <button
                                                     type="button"
-                                                    onClick={() =>
-                                                        openEditPanel(menu)
-                                                    }
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        openEditPanel(menu);
+                                                    }}
                                                     className={`cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                                                         isEditingThis
                                                             ? "border-[#D91B5C] bg-[#FDF2F5] text-[#D91B5C]"
@@ -454,11 +606,12 @@ export default function KelolaMenu() {
 
                                                 <button
                                                     type="button"
-                                                    onClick={() =>
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
                                                         handleToggleArchive(
                                                             menu.id,
-                                                        )
-                                                    }
+                                                        );
+                                                    }}
                                                     className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#6E6A6C] transition-colors hover:bg-[#FAF6F7] hover:text-[#1E1E1E]"
                                                 >
                                                     {menu.isArchived
@@ -469,9 +622,10 @@ export default function KelolaMenu() {
 
                                             <button
                                                 type="button"
-                                                onClick={() =>
-                                                    setMenuToDelete(menu)
-                                                }
+                                                onClick={(e) => {
+                                                    e.stopPropagation();
+                                                    setMenuToDelete(menu);
+                                                }}
                                                 className="cursor-pointer rounded-lg px-2 py-1.5 text-xs font-medium text-[#D91B5C] transition-colors hover:bg-[#FDF2F5]"
                                             >
                                                 Hapus
@@ -493,9 +647,17 @@ export default function KelolaMenu() {
                     </div>
                 </section>
 
-                {/* Kolom Kanan: Panel Form Tambah / Ubah Menu */}
+                {/* Kolom Kanan: Panel Form Tambah / Ubah Menu (Floating Popup di Mobile, Side Panel di Desktop) */}
                 {isEditorOpen && (
-                    <aside className="rounded-[24px] border border-[#F5E3EA] bg-white p-6 shadow-xs xl:sticky xl:top-22 xl:col-span-5">
+                    <div
+                        className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[1px] xl:static xl:inset-auto xl:z-auto xl:col-span-5 xl:block xl:bg-transparent xl:p-0 xl:backdrop-blur-none"
+                        onClick={closeEditorPanel}
+                    >
+                        <aside
+                            data-editor-panel
+                            onClick={(e) => e.stopPropagation()}
+                            className="max-h-[90vh] w-full max-w-[480px] overflow-y-auto rounded-[24px] border border-[#F5E3EA] bg-white p-6 shadow-xl xl:sticky xl:top-22 xl:max-h-none xl:w-auto xl:max-w-none xl:overflow-visible xl:shadow-xs"
+                        >
                         <h2 className="text-xl font-bold text-[#1E1E1E]">
                             {editorTitle}
                         </h2>
@@ -519,7 +681,7 @@ export default function KelolaMenu() {
                                     JPG atau PNG · Maksimal 5 MB
                                 </p>
 
-                                {editorMode === "edit" && form.image && (
+                                {form.image && (
                                     <div className="mt-3 overflow-hidden rounded-2xl border border-[#F5ECEF] bg-[#F7EFF1]">
                                         <img
                                             src={form.image}
@@ -654,7 +816,15 @@ export default function KelolaMenu() {
                                     }
                                     className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#F3DCE4] bg-white px-3.5 py-2.5 text-xs text-[#1E1E1E]"
                                 >
-                                    <span>{form.category}</span>
+                                    <span
+                                        className={
+                                            form.category
+                                                ? "text-[#1E1E1E]"
+                                                : "text-[#A39B9E]"
+                                        }
+                                    >
+                                        {form.category || "Pilih kategori kue"}
+                                    </span>
                                     {isFormCategoryOpen ? (
                                         <ChevronUp className="h-4 w-4 text-[#8A8A8E]" />
                                     ) : (
@@ -672,12 +842,15 @@ export default function KelolaMenu() {
                                                     <button
                                                         key={category}
                                                         type="button"
-                                                        onClick={() =>
+                                                        onClick={() => {
                                                             setForm((prev) => ({
                                                                 ...prev,
                                                                 category,
-                                                            }))
-                                                        }
+                                                            }));
+                                                            setIsFormCategoryOpen(
+                                                                false,
+                                                            );
+                                                        }}
                                                         className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-left text-xs transition-colors ${
                                                             selected
                                                                 ? "bg-[#FDF2F5] font-medium text-[#1E1E1E]"
@@ -722,7 +895,8 @@ export default function KelolaMenu() {
                                 </button>
                             </div>
                         </form>
-                    </aside>
+                        </aside>
+                    </div>
                 )}
             </div>
 

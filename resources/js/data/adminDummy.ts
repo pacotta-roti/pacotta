@@ -2,21 +2,18 @@
 import { formatRupiah } from "@/data/dummy";
 
 export type AdminMenuCategory =
-    | "Basque Burnt Cheesake"
+    | "Basque Burnt Cheesecake"
     | "Cookies"
-    | "Cookie Cake"
     | "Fudgy Brownies"
+    | "Cookie Cake"
     | "Fudgy Cake"
-    | "BBC Cake"
-    | "Cheesecake"
-    | "Roll"
-    | "Mini";
+    | "BBC Cake";
 
 export const ADMIN_MENU_CATEGORIES: AdminMenuCategory[] = [
-    "Basque Burnt Cheesake",
+    "Basque Burnt Cheesecake",
     "Cookies",
-    "Cookie Cake",
     "Fudgy Brownies",
+    "Cookie Cake",
     "Fudgy Cake",
     "BBC Cake",
 ];
@@ -36,7 +33,7 @@ export const initialAdminMenus: AdminMenuItem[] = [
     {
         id: "menu-01",
         name: "Strawberry Cheesecake",
-        category: "Cheesecake",
+        category: "Basque Burnt Cheesecake",
         price: 45000,
         description: "Cheesecake lembut dengan topping stroberi segar.",
         image: "/images/strawberry-shortcake.png",
@@ -46,7 +43,7 @@ export const initialAdminMenus: AdminMenuItem[] = [
     {
         id: "menu-02",
         name: "Original Cheesecake",
-        category: "Cheesecake",
+        category: "Basque Burnt Cheesecake",
         price: 40000,
         description: "Enak banget coy",
         image: "/images/vanilla-berry.png",
@@ -56,7 +53,7 @@ export const initialAdminMenus: AdminMenuItem[] = [
     {
         id: "menu-03",
         name: "Vanilla Cream Roll",
-        category: "Roll",
+        category: "Fudgy Cake",
         price: 65000,
         description: "Sponge roll lembut dengan isian krim vanila.",
         image: "/images/vanilla-berry.png",
@@ -66,7 +63,7 @@ export const initialAdminMenus: AdminMenuItem[] = [
     {
         id: "menu-04",
         name: "Strawberry Cream Roll",
-        category: "Roll",
+        category: "Cookie Cake",
         price: 70000,
         description: "Cake roll segar dengan krim vanila dan stroberi.",
         image: "/images/strawberry-shortcake.png",
@@ -76,7 +73,7 @@ export const initialAdminMenus: AdminMenuItem[] = [
     {
         id: "menu-05",
         name: "Mini Berry Cheesecake",
-        category: "Mini",
+        category: "Cookies",
         price: 25000,
         description: "Ukuran mini praktis dengan topping buah beri.",
         image: "/images/chocolate-ganache.png",
@@ -86,7 +83,7 @@ export const initialAdminMenus: AdminMenuItem[] = [
     {
         id: "menu-06",
         name: "Mini Cheesecake Box",
-        category: "Mini",
+        category: "BBC Cake",
         price: 95000,
         description: "Paket box mini cheesecake untuk berbagai momen.",
         image: "/images/strawberry-shortcake.png",
