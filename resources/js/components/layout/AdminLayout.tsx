@@ -53,7 +53,7 @@ export function AdminLayout({ children, activeSection }: AdminLayoutProps) {
     };
 
     const handleLogout = () => {
-        router.visit('/admin/login');
+        router.post('/admin/logout');
     };
 
     return (

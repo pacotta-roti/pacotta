@@ -1,65 +1,23 @@
 // src/pages/admin/Login.tsx
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
 import React, { useState } from 'react';
 
-interface AdminLoginFormState {
-    identifier: string;
-    password: string;
-}
-
-interface AdminLoginProps {
-    /** Opsional: menerima pesan error langsung dari validasi backend Laravel/Inertia */
-    authError?: string;
-}
-
-/** Kredensial dummy untuk simulasi frontend sebelum tersambung ke backend */
-const DUMMY_ADMIN_CREDENTIALS = {
-    email: 'admin@pacotta.id',
-    username: 'admin',
-    password: 'password123',
-} as const;
-
-export default function AdminLogin({ authError }: AdminLoginProps) {
-    const [form, setForm] = useState<AdminLoginFormState>({
-        identifier: '',
+export default function AdminLogin() {
+    const { data, setData, post, processing, errors, reset } = useForm({
+        email: '',
         password: '',
     });
     const [showPassword, setShowPassword] = useState(false);
-    const [loginFailed, setLoginFailed] = useState<boolean>(Boolean(authError));
-    const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const handleFieldChange = <K extends keyof AdminLoginFormState>(
-        field: K,
-        value: AdminLoginFormState[K],
-    ) => {
-        setForm((prev) => ({ ...prev, [field]: value }));
-        if (loginFailed) {
-            setLoginFailed(false);
-        }
-    };
+    const loginFailed = Boolean(errors.email || errors.password);
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setIsSubmitting(true);
 
-        const normalizedIdentifier = form.identifier.trim().toLowerCase();
-        const isValidIdentifier =
-            normalizedIdentifier === DUMMY_ADMIN_CREDENTIALS.email ||
-            normalizedIdentifier === DUMMY_ADMIN_CREDENTIALS.username;
-        const isValidPassword =
-            form.password === DUMMY_ADMIN_CREDENTIALS.password;
-
-        if (!isValidIdentifier || !isValidPassword) {
-            setLoginFailed(true);
-            setIsSubmitting(false);
-            return;
-        }
-
-        setLoginFailed(false);
-        setIsSubmitting(false);
-        // Ganti dengan Inertia useForm().post('/admin/login') saat backend siap
-        router.visit('/admin/dashboard');
+        post('/admin/login', {
+            onFinish: () => reset('password'),
+        });
     };
 
     const currentYear = new Date().getFullYear();
@@ -150,26 +108,23 @@ export default function AdminLogin({ authError }: AdminLoginProps) {
                                 noValidate
                                 className="mt-8 space-y-5"
                             >
-                                {/* Username / Email */}
+                                {/* Email */}
                                 <div>
                                     <label
                                         htmlFor="admin-identifier"
                                         className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
                                     >
-                                        Username/Email
+                                        Email
                                     </label>
                                     <input
                                         id="admin-identifier"
-                                        type="text"
-                                        autoComplete="username"
+                                        type="email"
+                                        autoComplete="email"
                                         placeholder="admin@pacotta.id"
-                                        value={form.identifier}
+                                        value={data.email}
                                         aria-invalid={loginFailed}
                                         onChange={(e) =>
-                                            handleFieldChange(
-                                                'identifier',
-                                                e.target.value,
-                                            )
+                                            setData('email', e.target.value)
                                         }
                                         className={`w-full rounded-xl border bg-white px-4 py-3 text-sm text-[#1E1E1E] transition-colors placeholder:text-[#9E9498] focus:outline-none ${
                                             loginFailed
@@ -197,10 +152,10 @@ export default function AdminLogin({ authError }: AdminLoginProps) {
                                             }
                                             autoComplete="current-password"
                                             placeholder="••••••••••••"
-                                            value={form.password}
+                                            value={data.password}
                                             aria-invalid={loginFailed}
                                             onChange={(e) =>
-                                                handleFieldChange(
+                                                setData(
                                                     'password',
                                                     e.target.value,
                                                 )
@@ -223,17 +178,25 @@ export default function AdminLogin({ authError }: AdminLoginProps) {
                                                 : 'Lihat'}
                                         </button>
                                     </div>
+                                    <div className="mt-2.5 text-right">
+                                        <Link
+                                            href="/admin/lupa-password"
+                                            className="text-xs font-semibold text-[#D91B5C] transition-colors hover:text-[#B5144B]"
+                                        >
+                                            Lupa password?
+                                        </Link>
+                                    </div>
                                 </div>
 
                                 {/* Submit Button */}
                                 <div className="pt-1">
                                     <button
                                         type="submit"
-                                        disabled={isSubmitting}
+                                        disabled={processing}
                                         className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D91B5C] px-5 py-3.5 text-xs font-semibold text-white shadow-sm transition-all hover:bg-[#BE164F] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                                     >
                                         <span>
-                                            {isSubmitting
+                                            {processing
                                                 ? 'Memproses...'
                                                 : 'Masuk'}
                                         </span>
@@ -257,17 +220,9 @@ export default function AdminLogin({ authError }: AdminLoginProps) {
                                         Login gagal
                                     </p>
                                     <p className="mt-1.5 text-xs leading-relaxed text-[#B52B56]">
-                                        {authError ? (
-                                            authError
-                                        ) : (
-                                            <>
-                                                Username/email atau password
-                                                tidak sesuai.
-                                                <br />
-                                                Periksa kembali, lalu coba masuk
-                                                lagi.
-                                            </>
-                                        )}
+                                        {errors.email ??
+                                            errors.password ??
+                                            'Email atau password admin tidak sesuai. Periksa kembali, lalu coba masuk lagi.'}
                                     </p>
                                 </div>
                             )}

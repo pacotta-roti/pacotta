@@ -1,60 +1,26 @@
 // src/pages/auth/Login.tsx
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
-import React, { useState } from 'react';
+import React from 'react';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { AuthInput } from '@/components/ui/AuthInput';
 
-interface LoginFormState {
-    email: string;
-    password: string;
-}
-
-interface LoginFormErrors {
-    email?: string;
-    password?: string;
-}
-
 export default function Login() {
-    const [form, setForm] = useState<LoginFormState>({
+    const { flash } = usePage<{
+        flash?: { success?: string | null };
+    }>().props;
+
+    const { data, setData, post, processing, errors, reset } = useForm({
         email: '',
         password: '',
     });
-    const [errors, setErrors] = useState<LoginFormErrors>({});
-
-    const updateField = <K extends keyof LoginFormState>(
-        field: K,
-        value: LoginFormState[K],
-    ) => {
-        setForm((prev) => ({ ...prev, [field]: value }));
-        if (errors[field]) {
-            setErrors((prev) => ({ ...prev, [field]: undefined }));
-        }
-    };
-
-    const validate = (): boolean => {
-        const nextErrors: LoginFormErrors = {};
-        if (!form.email.trim()) {
-            nextErrors.email = 'Email wajib diisi.';
-        } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-            nextErrors.email = 'Format email tidak valid.';
-        }
-
-        if (!form.password) {
-            nextErrors.password = 'Sandi wajib diisi.';
-        }
-
-        setErrors(nextErrors);
-        return Object.keys(nextErrors).length === 0;
-    };
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (!validate()) return;
 
-        // Ganti dengan Inertia useForm().post('/login') saat terhubung backend
-        alert(`Berhasil masuk sebagai ${form.email} (data dummy)`);
-        router.visit('/');
+        post('/login', {
+            onFinish: () => reset('password'),
+        });
     };
 
     return (
@@ -72,14 +38,20 @@ export default function Login() {
                 showMobilePromoCard
             >
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                    {flash?.success && (
+                        <div className="rounded-2xl bg-[#FDF2F5] px-4 py-3 text-xs leading-relaxed font-medium text-[#D91B5C]">
+                            {flash.success}
+                        </div>
+                    )}
+
                     <AuthInput
                         id="login-email"
                         label="Email"
                         type="email"
                         autoComplete="email"
                         placeholder="nama@email.com"
-                        value={form.email}
-                        onChange={(e) => updateField('email', e.target.value)}
+                        value={data.email}
+                        onChange={(e) => setData('email', e.target.value)}
                         error={errors.email}
                     />
 
@@ -91,9 +63,9 @@ export default function Login() {
                             autoComplete="current-password"
                             placeholder="Masukkan sandi"
                             showPasswordToggle
-                            value={form.password}
+                            value={data.password}
                             onChange={(e) =>
-                                updateField('password', e.target.value)
+                                setData('password', e.target.value)
                             }
                             error={errors.password}
                         />
@@ -110,9 +82,10 @@ export default function Login() {
 
                     <button
                         type="submit"
-                        className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#D91B5C] px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#BE164F] active:scale-[0.99]"
+                        disabled={processing}
+                        className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#D91B5C] px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#BE164F] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                        <span>Masuk</span>
+                        <span>{processing ? 'Memproses...' : 'Masuk'}</span>
                         <ArrowRight className="h-4 w-4" />
                     </button>
 

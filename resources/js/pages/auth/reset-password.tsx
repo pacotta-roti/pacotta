@@ -1,73 +1,36 @@
 // src/pages/auth/ResetPassword.tsx
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
-import React, { useState } from 'react';
+import React from 'react';
 import { AuthLayout } from '@/components/layout/AuthLayout';
 import { AuthInput } from '@/components/ui/AuthInput';
 
 interface ResetPasswordProps {
     token?: string;
     email?: string;
-}
-
-interface ResetFormState {
-    password: string;
-    passwordConfirmation: string;
-}
-
-interface ResetFormErrors {
-    password?: string;
-    passwordConfirmation?: string;
+    portal?: 'pembeli' | 'admin';
 }
 
 export default function ResetPassword({
     token = '',
     email = '',
+    portal = 'pembeli',
 }: ResetPasswordProps) {
-    const [form, setForm] = useState<ResetFormState>({
+    const { data, setData, post, processing, errors } = useForm({
+        email,
+        token,
         password: '',
-        passwordConfirmation: '',
+        password_confirmation: '',
     });
-    const [errors, setErrors] = useState<ResetFormErrors>({});
 
-    const updateField = <K extends keyof ResetFormState>(
-        field: K,
-        value: ResetFormState[K],
-    ) => {
-        setForm((prev) => ({ ...prev, [field]: value }));
-        if (errors[field]) {
-            setErrors((prev) => ({ ...prev, [field]: undefined }));
-        }
-    };
-
-    const validate = (): boolean => {
-        const nextErrors: ResetFormErrors = {};
-
-        if (!form.password) {
-            nextErrors.password = 'Password baru wajib diisi.';
-        } else if (form.password.length < 8) {
-            nextErrors.password = 'Password minimal 8 karakter.';
-        }
-
-        if (!form.passwordConfirmation) {
-            nextErrors.passwordConfirmation = 'Validasi password wajib diisi.';
-        } else if (form.password !== form.passwordConfirmation) {
-            nextErrors.passwordConfirmation = 'Validasi password tidak cocok.';
-        }
-
-        setErrors(nextErrors);
-        return Object.keys(nextErrors).length === 0;
-    };
+    const endpoint =
+        portal === 'admin' ? '/admin/reset-password' : '/reset-password';
+    const loginUrl = portal === 'admin' ? '/admin/login' : '/login';
 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (!validate()) return;
 
-        // Siap dikirim bersama `token` dan `email` via Inertia useForm().post('/reset-password')
-        void token;
-        void email;
-        alert('Password berhasil diperbarui (data dummy)');
-        router.visit('/login');
+        post(endpoint);
     };
 
     return (
@@ -80,16 +43,20 @@ export default function ResetPassword({
                 showMobilePromoCard
             >
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
+                    {errors.email && (
+                        <div className="rounded-2xl bg-[#FDF2F5] px-4 py-3 text-xs leading-relaxed font-medium text-[#D91B5C]">
+                            {errors.email}
+                        </div>
+                    )}
+
                     <AuthInput
                         id="reset-password"
                         label="Masukkan password baru"
                         type="password"
                         autoComplete="new-password"
                         placeholder="••••••••"
-                        value={form.password}
-                        onChange={(e) =>
-                            updateField('password', e.target.value)
-                        }
+                        value={data.password}
+                        onChange={(e) => setData('password', e.target.value)}
                         error={errors.password}
                     />
 
@@ -99,25 +66,30 @@ export default function ResetPassword({
                         type="password"
                         autoComplete="new-password"
                         placeholder="••••••••"
-                        value={form.passwordConfirmation}
+                        value={data.password_confirmation}
                         onChange={(e) =>
-                            updateField('passwordConfirmation', e.target.value)
+                            setData('password_confirmation', e.target.value)
                         }
-                        error={errors.passwordConfirmation}
+                        error={errors.password_confirmation}
                     />
 
                     <button
                         type="submit"
-                        className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#D91B5C] px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#BE164F] active:scale-[0.99]"
+                        disabled={processing}
+                        className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#D91B5C] px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#BE164F] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                        <span>Kembali ke login</span>
+                        <span>
+                            {processing
+                                ? 'Menyimpan...'
+                                : 'Simpan password baru'}
+                        </span>
                         <ArrowRight className="h-4 w-4" />
                     </button>
 
                     <p className="pt-2 text-center text-xs text-[#7A7275]">
                         Sudah ingat sandi?{' '}
                         <Link
-                            href="/login"
+                            href={loginUrl}
                             className="font-semibold text-[#D91B5C] transition-colors hover:text-[#B5144B]"
                         >
                             Kembali masuk

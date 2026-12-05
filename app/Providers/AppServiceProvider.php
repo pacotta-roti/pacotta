@@ -38,7 +38,7 @@ class AppServiceProvider extends ServiceProvider
             function (Request $request): string {
                 $user = $request->user();
 
-                if ($user !== null && $user->is_admin && $request->is('admin/*')) {
+                if ($user !== null && $user->is_admin) {
                     return route('admin.kelola-toko');
                 }
 
