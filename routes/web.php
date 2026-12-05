@@ -1,8 +1,11 @@
 <?php
-use App\Http\Controllers\MenuController;
-use Illuminate\Support\Facades\Route;
+
+use App\Http\Controllers\Admin\AdminAuthController;
+use App\Http\Controllers\Auth\CustomerAuthController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\MenuController;
 use App\Http\Controllers\ProductImageController;
+use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -26,10 +29,24 @@ use App\Http\Controllers\ProductImageController;
 | Halaman terkait akses akun pengguna (login, registrasi, dan pemulihan sandi).
 | Direktori halaman: resources/js/pages/auth/
 */
-Route::inertia('/login', 'auth/login')->name('login');
-Route::inertia('/register', 'auth/register')->name('register');
-Route::inertia('/lupa-password', 'auth/forgot-password')->name('password.request');
-Route::inertia('/reset-password', 'auth/reset-password')->name('password.reset');
+Route::middleware('guest')->group(function (): void {
+    Route::inertia('/login', 'auth/login')->name('login');
+    Route::post('/login', [CustomerAuthController::class, 'store'])
+        ->name('login.store');
+
+    Route::inertia('/register', 'auth/register')->name('register');
+    Route::post('/register', [CustomerAuthController::class, 'register'])
+        ->name('register.store');
+
+    Route::inertia('/lupa-password', 'auth/forgot-password')
+        ->name('password.request');
+    Route::inertia('/reset-password', 'auth/reset-password')
+        ->name('password.reset');
+
+    Route::inertia('/admin/login', 'admin/login')->name('admin.login');
+    Route::post('/admin/login', [AdminAuthController::class, 'store'])
+        ->name('admin.login.store');
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -50,9 +67,18 @@ Route::get('/product-images/{filename}', [
 // Storefront
 Route::get('/', [CatalogController::class, 'index'])
     ->name('katalog');
-Route::inertia('/keranjang', 'keranjang')->name('keranjang');     // Daftar item di keranjang belanja
-Route::inertia('/pemesanan', 'pemesanan')->name('pemesanan');     // Form checkout & konfirmasi pesanan
-Route::inertia('/lacak-pesanan', 'lacak-pesanan')->name('lacak-pesanan'); // Pelacakan status pesanan
+Route::inertia('/keranjang', 'keranjang')->name('keranjang');
+
+// Fitur yang membutuhkan akun pembeli aktif.
+Route::middleware(['auth', 'active'])->group(function (): void {
+    Route::post('/logout', [CustomerAuthController::class, 'destroy'])
+        ->name('logout');
+    Route::put('/akun/password', [CustomerAuthController::class, 'updatePassword'])
+        ->name('password.change');
+
+    Route::inertia('/pemesanan', 'pemesanan')->name('pemesanan');
+    Route::inertia('/lacak-pesanan', 'lacak-pesanan')->name('lacak-pesanan');
+});
 
 /*
 |--------------------------------------------------------------------------
@@ -64,9 +90,13 @@ Route::inertia('/lacak-pesanan', 'lacak-pesanan')->name('lacak-pesanan'); // Pel
 */
 Route::prefix('admin')
     ->name('admin.')
+    ->middleware(['active', 'admin'])
     ->group(function () {
-        // Login khusus admin
-        Route::inertia('/login', 'admin/login')->name('login');
+        Route::post('/logout', [AdminAuthController::class, 'destroy'])
+            ->name('logout');
+        Route::put('/password', [AdminAuthController::class, 'updatePassword'])
+            ->name('password.change');
+
         // Alihkan ke halaman kelola toko (default)
         Route::get('/', fn () => to_route('admin.kelola-toko'));
 

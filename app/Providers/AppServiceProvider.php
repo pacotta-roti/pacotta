@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -24,6 +26,25 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureRedirects();
+    }
+
+    /**
+     * Arahkan pengguna yang sudah login ke portal yang sesuai.
+     */
+    protected function configureRedirects(): void
+    {
+        RedirectIfAuthenticated::redirectUsing(
+            function (Request $request): string {
+                $user = $request->user();
+
+                if ($user !== null && $user->is_admin && $request->is('admin/*')) {
+                    return route('admin.kelola-toko');
+                }
+
+                return route('katalog');
+            },
+        );
     }
 
     /**
