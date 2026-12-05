@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use Database\Factories\MenuFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Menu extends Model
 {
+    /** @use HasFactory<MenuFactory> */
     use HasFactory, SoftDeletes;
 
     protected $table = 'menu';
@@ -27,4 +30,16 @@ class Menu extends Model
         'harga_dasar' => 'decimal:2',
         'tersedia' => 'boolean',
     ];
+
+    public function additionalItems(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            AdditionalItem::class,
+            'menu_additional_item',
+            'menu_id',
+            'additional_id',
+            'menu_id',
+            'additional_id'
+        )->withTimestamps();
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AdditionalItem;
 use App\Models\Menu;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
@@ -14,6 +15,13 @@ class CatalogController extends Controller
         $disk = Storage::disk('public');
 
         $menus = Menu::query()
+            ->with([
+                'additionalItems' => function ($query) {
+                    $query
+                        ->where('additional_item.aktif', true)
+                        ->orderBy('additional_item.nama_item');
+                },
+            ])
             ->orderBy('kategori')
             ->orderBy('nama_menu')
             ->get();
@@ -45,6 +53,16 @@ class CatalogController extends Controller
                 'category' => $menu->kategori ?? 'Lainnya',
                 'customizable' => true,
                 'available' => $menu->tersedia,
+                'additionalItems' => $menu->additionalItems
+                    ->map(function (AdditionalItem $additional) {
+                        return [
+                            'id' => (string) $additional->additional_id,
+                            'code' => $additional->kode,
+                            'label' => $additional->nama_item,
+                            'price' => (float) $additional->harga_default,
+                        ];
+                    })
+                    ->values(),
             ];
         });
 

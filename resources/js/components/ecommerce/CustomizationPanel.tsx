@@ -2,14 +2,13 @@
 import React, { useRef, useState } from "react";
 import { ArrowRight, Check, Minus, Plus, Upload, X } from "lucide-react";
 
-import { defaultToppings, type ToppingOption } from "@/data/dummy";
+import type { AdditionalOption, CatalogProduct } from "@/types/product";
 
 import { formatRupiah } from "@/lib/format";
-import type { CatalogProduct } from "@/types/product";
 
 export interface CustomOrderPayload {
     product: CatalogProduct;
-    selectedToppings: ToppingOption[];
+    selectedAdditionalItems: AdditionalOption[];
     enableCustomDesign: boolean;
     referenceFile: File | null;
     kitchenNote: string;
@@ -30,9 +29,9 @@ export function CustomizationPanel({
     onAddToCart,
     onClose,
 }: CustomizationPanelProps) {
-    const [selectedToppingIds, setSelectedToppingIds] = useState<string[]>([
-        "top-kartu",
-    ]);
+    const [selectedAdditionalItemIds, setSelectedAdditionalItemIds] = useState<
+        string[]
+    >([]);
     const [enableCustomDesign, setEnableCustomDesign] = useState(true);
     const [referenceFile, setReferenceFile] = useState<File | null>(null);
     const [fileError, setFileError] = useState<string | null>(null);
@@ -41,11 +40,11 @@ export function CustomizationPanel({
 
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const toggleTopping = (id: string) => {
-        setSelectedToppingIds((prev) =>
-            prev.includes(id)
-                ? prev.filter((item) => item !== id)
-                : [...prev, id],
+    const toggleAdditionalItem = (id: string) => {
+        setSelectedAdditionalItemIds((previous) =>
+            previous.includes(id)
+                ? previous.filter((itemId) => itemId !== id)
+                : [...previous, id],
         );
     };
 
@@ -61,17 +60,24 @@ export function CustomizationPanel({
         setReferenceFile(file);
     };
 
-    const selectedToppings = defaultToppings.filter((t) =>
-        selectedToppingIds.includes(t.id),
+    const availableAdditionalItems = product.additionalItems ?? [];
+
+    const selectedAdditionalItems = availableAdditionalItems.filter((item) =>
+        selectedAdditionalItemIds.includes(item.id),
     );
-    const toppingsTotal = selectedToppings.reduce((sum, t) => sum + t.price, 0);
-    const subtotal = (product.price + toppingsTotal) * quantity;
+
+    const additionalTotal = selectedAdditionalItems.reduce(
+        (total, item) => total + item.price,
+        0,
+    );
+
+    const subtotal = (product.price + additionalTotal) * quantity;
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
         onAddToCart({
             product,
-            selectedToppings,
+            selectedAdditionalItems,
             enableCustomDesign,
             referenceFile,
             kitchenNote,
@@ -144,49 +150,49 @@ export function CustomizationPanel({
                     {product.detailedDescription || product.description}
                 </p>
 
-                {/* Daftar Checkbox Topping */}
+                {/* Daftar Additional Item dari Database */}
                 <div className="mt-4 space-y-2.5">
-                    {defaultToppings.map((topping) => {
-                        const checked = selectedToppingIds.includes(topping.id);
-                        return (
-                            <label
-                                key={topping.id}
-                                className="flex cursor-pointer items-center justify-between py-1 select-none"
-                            >
-                                <span className="flex items-center gap-3">
-                                    <button
-                                        type="button"
-                                        role="checkbox"
-                                        aria-checked={checked}
-                                        onClick={() =>
-                                            toggleTopping(topping.id)
-                                        }
-                                        className={`flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors ${
-                                            checked
-                                                ? "border-[#D91B5C] bg-[#D91B5C] text-white"
-                                                : "border-[#E2E2E2] bg-white hover:border-[#D91B5C]/50"
-                                        }`}
-                                    >
-                                        {checked && (
-                                            <Check
-                                                className="h-3 w-3"
-                                                strokeWidth={3}
-                                            />
-                                        )}
-                                    </button>
-                                    <span className="text-xs font-medium text-[#1E1E1E]">
-                                        {topping.label}
-                                    </span>
-                                </span>
+                    {availableAdditionalItems.length > 0 ? (
+                        availableAdditionalItems.map((additional) => {
+                            const checked = selectedAdditionalItemIds.includes(
+                                additional.id,
+                            );
 
-                                <span className="text-xs text-[#8A8A8E]">
-                                    {topping.price > 0
-                                        ? `+${formatRupiah(topping.price)}`
-                                        : "Gratis"}
-                                </span>
-                            </label>
-                        );
-                    })}
+                            return (
+                                <label
+                                    key={additional.id}
+                                    className="flex cursor-pointer items-center justify-between py-1 select-none"
+                                >
+                                    <span className="flex items-center gap-3">
+                                        <input
+                                            type="checkbox"
+                                            checked={checked}
+                                            onChange={() =>
+                                                toggleAdditionalItem(
+                                                    additional.id,
+                                                )
+                                            }
+                                            className="h-4 w-4 cursor-pointer rounded accent-[#D91B5C]"
+                                        />
+
+                                        <span className="text-xs font-medium text-[#1E1E1E]">
+                                            {additional.label}
+                                        </span>
+                                    </span>
+
+                                    <span className="text-xs text-[#8A8A8E]">
+                                        {additional.price > 0
+                                            ? `+${formatRupiah(additional.price)}`
+                                            : "Gratis"}
+                                    </span>
+                                </label>
+                            );
+                        })
+                    ) : (
+                        <p className="rounded-xl bg-white px-3 py-4 text-center text-xs text-[#9A9A9A]">
+                            Belum ada additional item untuk menu ini.
+                        </p>
+                    )}
                 </div>
             </div>
 

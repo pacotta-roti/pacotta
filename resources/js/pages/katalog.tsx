@@ -46,12 +46,15 @@ export default function Katalog({ products, categories }: KatalogProps) {
     };
 
     const handleAddToCart = (payload: CustomOrderPayload) => {
-        setCartCount((prev) => prev + payload.quantity);
-        const toppingList =
-            payload.selectedToppings.map((t) => t.label).join(", ") ||
-            "Tanpa topping";
+        setCartCount((previous) => previous + payload.quantity);
+
+        const additionalList =
+            payload.selectedAdditionalItems
+                .map((item) => item.label)
+                .join(", ") || "Tanpa additional item";
+
         alert(
-            `${payload.quantity}x ${payload.product.name} (${toppingList}) ditambahkan ke keranjang.`,
+            `${payload.quantity}x ${payload.product.name} (${additionalList}) ditambahkan ke keranjang.`,
         );
     };
 

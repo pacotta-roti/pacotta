@@ -9,8 +9,16 @@ export type Product = {
     options?: ProductOption[];
 };
 
+export type AdditionalOption = {
+    id: string;
+    code: string;
+    label: string;
+    price: number;
+};
+
 export type CatalogProduct = Product & {
     available: boolean;
+    additionalItems?: AdditionalOption[];
     sizeSpec?: string;
     detailedDescription?: string;
 };
