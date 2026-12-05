@@ -1,5 +1,5 @@
 <?php
-
+use App\Http\Controllers\MenuController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -63,6 +63,11 @@ Route::prefix('admin')
         // Pengaturan toko — kelola profil, jam operasional, dan informasi toko
         Route::inertia('/kelola-toko', 'admin/kelola-toko')->name('kelola-toko');
 
-        // Kelola menu
-        Route::inertia('/kelola-menu', 'admin/kelola-menu')->name('kelola-menu');
+        // Kelola menu (CRUD)
+        Route::get('/kelola-menu', [MenuController::class, 'index'])->name('kelola-menu');
+        Route::post('/kelola-menu', [MenuController::class, 'store'])->name('kelola-menu.store');
+        Route::get('/kelola-menu/{menu}', [MenuController::class, 'show'])->name('kelola-menu.show');
+        Route::post('/kelola-menu/{menu}', [MenuController::class, 'update'])->name('kelola-menu.update');
+        Route::patch('/kelola-menu/{menu}/toggle', [MenuController::class, 'toggleTersedia'])->name('kelola-menu.toggle');
+        Route::delete('/kelola-menu/{menu}', [MenuController::class, 'destroy'])->name('kelola-menu.destroy');
     });
