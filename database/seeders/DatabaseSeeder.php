@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             AdminUserSeeder::class,
             AdditionalItemSeeder::class,
             PaymentMethodSettingsSeeder::class,
+            MenuSeeder::class,
             MenuAdditionalItemSeeder::class,
         ]);
     }
