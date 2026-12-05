@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Auth\CustomerAuthController;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\ProductImageController;
@@ -38,14 +39,33 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/register', [CustomerAuthController::class, 'register'])
         ->name('register.store');
 
-    Route::inertia('/lupa-password', 'auth/forgot-password')
-        ->name('password.request');
-    Route::inertia('/reset-password', 'auth/reset-password')
-        ->name('password.reset');
+    Route::inertia('/lupa-password', 'auth/forgot-password', [
+        'portal' => 'pembeli',
+    ])->name('password.request');
+    Route::post('/lupa-password', [PasswordResetController::class, 'sendCustomerLink'])
+        ->name('password.email');
+    Route::get('/reset-password/{token}', [
+        PasswordResetController::class,
+        'showCustomerReset',
+    ])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'resetCustomer'])
+        ->name('password.store');
 
     Route::inertia('/admin/login', 'admin/login')->name('admin.login');
     Route::post('/admin/login', [AdminAuthController::class, 'store'])
         ->name('admin.login.store');
+
+    Route::inertia('/admin/lupa-password', 'auth/forgot-password', [
+        'portal' => 'admin',
+    ])->name('admin.password.request');
+    Route::post('/admin/lupa-password', [PasswordResetController::class, 'sendAdminLink'])
+        ->name('admin.password.email');
+    Route::get('/admin/reset-password/{token}', [
+        PasswordResetController::class,
+        'showAdminReset',
+    ])->name('admin.password.reset');
+    Route::post('/admin/reset-password', [PasswordResetController::class, 'resetAdmin'])
+        ->name('admin.password.store');
 });
 
 /*
