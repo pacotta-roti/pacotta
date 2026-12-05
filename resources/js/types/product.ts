@@ -9,10 +9,16 @@ export type Product = {
     options?: ProductOption[];
 };
 
+export type CatalogProduct = Product & {
+    available: boolean;
+    sizeSpec?: string;
+    detailedDescription?: string;
+};
+
 export type ProductOption = {
     id: string;
     name: string;
-    type: 'select' | 'checkbox' | 'radio';
+    type: "select" | "checkbox" | "radio";
     required: boolean;
     values: ProductOptionValue[];
     priceAdjustment: number;

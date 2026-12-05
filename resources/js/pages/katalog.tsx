@@ -1,30 +1,32 @@
 // src/pages/Katalog.tsx
-import { Head } from '@inertiajs/react';
-import React, { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
-import { AppLayout } from '@/components/layout/AppLayout';
-import { ProductGrid } from '@/components/ecommerce/ProductGrid';
+import { Head } from "@inertiajs/react";
+import React, { useState } from "react";
+import { ArrowRight } from "lucide-react";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { ProductGrid } from "@/components/ecommerce/ProductGrid";
 import {
     CustomizationPanel,
     type CustomOrderPayload,
-} from '@/components/ecommerce/CustomizationPanel';
-import {
-    catalogCategories,
-    dummyProducts,
-    type CatalogProduct,
-} from '@/data/dummy';
+} from "@/components/ecommerce/CustomizationPanel";
+import type { CatalogProduct } from "@/types/product";
 
-export default function Katalog() {
-    const [activeCategory, setActiveCategory] = useState<string>('Semua kue');
+interface KatalogProps {
+    products: CatalogProduct[];
+    categories: string[];
+}
+
+export default function Katalog({ products, categories }: KatalogProps) {
+    const categoryOptions = ["Semua kue", ...categories];
+    const [activeCategory, setActiveCategory] = useState<string>("Semua kue");
     const [selectedProduct, setSelectedProduct] =
         useState<CatalogProduct | null>(null);
     const [cartCount, setCartCount] = useState<number>(0);
     const [showAllMobile, setShowAllMobile] = useState<boolean>(false);
 
     const filteredProducts =
-        activeCategory === 'Semua kue'
-            ? dummyProducts
-            : dummyProducts.filter((p) => p.category === activeCategory);
+        activeCategory === "Semua kue"
+            ? products
+            : products.filter((product) => product.category === activeCategory);
 
     const visibleMobileProducts = showAllMobile
         ? filteredProducts
@@ -37,8 +39,8 @@ export default function Katalog() {
         if (window.innerWidth < 1024) {
             requestAnimationFrame(() => {
                 document
-                    .getElementById('panel-kustomisasi')
-                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    .getElementById("panel-kustomisasi")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
             });
         }
     };
@@ -46,8 +48,8 @@ export default function Katalog() {
     const handleAddToCart = (payload: CustomOrderPayload) => {
         setCartCount((prev) => prev + payload.quantity);
         const toppingList =
-            payload.selectedToppings.map((t) => t.label).join(', ') ||
-            'Tanpa topping';
+            payload.selectedToppings.map((t) => t.label).join(", ") ||
+            "Tanpa topping";
         alert(
             `${payload.quantity}x ${payload.product.name} (${toppingList}) ditambahkan ke keranjang.`,
         );
@@ -116,13 +118,13 @@ export default function Katalog() {
                                     Pilihan dari dapur kami
                                 </h2>
                                 <span className="text-xs text-[#9A9A9A]">
-                                    Menu &amp; harga contoh
+                                    Menu &amp; harga katalog
                                 </span>
                             </div>
 
                             {/* Category Pills */}
                             <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-                                {catalogCategories.map((category) => {
+                                {categoryOptions.map((category) => {
                                     const active = activeCategory === category;
                                     return (
                                         <button
@@ -134,8 +136,8 @@ export default function Katalog() {
                                             }}
                                             className={`shrink-0 rounded-full px-4 py-2 text-xs font-medium transition-colors ${
                                                 active
-                                                    ? 'bg-[#222222] text-white'
-                                                    : 'border border-[#EFEFEF] bg-[#FAFAFA] text-[#787880] hover:border-[#DCDCDC] hover:text-[#1E1E1E]'
+                                                    ? "bg-[#222222] text-white"
+                                                    : "border border-[#EFEFEF] bg-[#FAFAFA] text-[#787880] hover:border-[#DCDCDC] hover:text-[#1E1E1E]"
                                             }`}
                                         >
                                             {category}
@@ -156,7 +158,7 @@ export default function Katalog() {
                                 ) : (
                                     <EmptyCatalogState
                                         onReset={() =>
-                                            setActiveCategory('Semua kue')
+                                            setActiveCategory("Semua kue")
                                         }
                                     />
                                 )}
@@ -193,7 +195,7 @@ export default function Katalog() {
                                 ) : (
                                     <EmptyCatalogState
                                         onReset={() =>
-                                            setActiveCategory('Semua kue')
+                                            setActiveCategory("Semua kue")
                                         }
                                     />
                                 )}

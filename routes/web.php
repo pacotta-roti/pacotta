@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\ProductImageController;
 
 /*
 |--------------------------------------------------------------------------
@@ -36,7 +38,18 @@ Route::inertia('/reset-password', 'auth/reset-password')->name('password.reset')
 | Halaman utama yang diakses oleh pelanggan untuk melihat produk hingga
 | melacak status pesanan.
 */
-Route::inertia('/', 'katalog')->name('katalog');                  // Halaman utama (katalog produk)
+
+// Product images
+Route::get('/product-images/{filename}', [
+    ProductImageController::class,
+    'show',
+])
+    ->where('filename', '[A-Za-z0-9_-]+\.(?:png|jpe?g)')
+    ->name('product-images.show');
+
+// Storefront
+Route::get('/', [CatalogController::class, 'index'])
+    ->name('katalog');
 Route::inertia('/keranjang', 'keranjang')->name('keranjang');     // Daftar item di keranjang belanja
 Route::inertia('/pemesanan', 'pemesanan')->name('pemesanan');     // Form checkout & konfirmasi pesanan
 Route::inertia('/lacak-pesanan', 'lacak-pesanan')->name('lacak-pesanan'); // Pelacakan status pesanan

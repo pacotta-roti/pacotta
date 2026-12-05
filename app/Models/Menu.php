@@ -4,9 +4,27 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Menu extends Model
 {
-    /** @use HasFactory<\Database\Factories\MenuFactory> */
-    use HasFactory;
+    use HasFactory, SoftDeletes;
+
+    protected $table = 'menu';
+
+    protected $primaryKey = 'menu_id';
+
+    protected $fillable = [
+        'nama_menu',
+        'deskripsi',
+        'harga_dasar',
+        'gambar_menu',
+        'kategori',
+        'tersedia',
+    ];
+
+    protected $casts = [
+        'harga_dasar' => 'decimal:2',
+        'tersedia' => 'boolean',
+    ];
 }

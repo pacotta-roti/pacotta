@@ -1,6 +1,6 @@
 // src/components/ecommerce/ProductGrid.tsx
-import type { CatalogProduct } from '@/data/dummy';
-import { ProductCard } from '@/components/ecommerce/ProductCard';
+import type { CatalogProduct } from "@/types/product";
+import { ProductCard } from "@/components/ecommerce/ProductCard";
 
 export interface ProductGridProps {
     products: CatalogProduct[];
@@ -18,7 +18,7 @@ export function ProductGrid({
     return (
         <div
             className={`grid grid-cols-2 gap-3.5 sm:gap-5 ${
-                isPanelOpen ? 'xl:grid-cols-3' : 'md:grid-cols-3 xl:grid-cols-4'
+                isPanelOpen ? "xl:grid-cols-3" : "md:grid-cols-3 xl:grid-cols-4"
             }`}
         >
             {products.map((product) => (
