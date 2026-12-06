@@ -402,7 +402,7 @@ export default function LacakPesanan() {
                                     Seluruh pesananmu
                                 </h2>
                                 <p className="mt-0.5 text-xs text-[#706F6C]">
-                                    Rincian bahan, topping, dan quantity
+                                    Rincian bahan, additional, dan quantity
                                 </p>
 
                                 <div className="mt-5 space-y-6 border-b border-[#F5DCE3] pb-6">

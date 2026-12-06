@@ -2,14 +2,14 @@
 import { Check, Minus, Plus } from 'lucide-react';
 import React, { useState } from 'react';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { defaultToppings, formatRupiah } from '@/data/dummy';
-import type { CartItem as CartItemType, CartTopping } from '@/types';
+import { defaultAdditional, formatRupiah } from '@/data/dummy';
+import type { CartItem as CartItemType, CartAdditional } from '@/types';
 
 export interface CartItemProps {
     item: CartItemType;
     onToggleSelect: (itemId: string) => void;
     onQuantityChange: (itemId: string, delta: number) => void;
-    onToppingsChange: (itemId: string, toppings: CartTopping[]) => void;
+    onAdditionalChange: (itemId: string, additional: CartAdditional[]) => void;
     onRemove: (itemId: string) => void;
 }
 
@@ -17,27 +17,33 @@ export function CartItem({
     item,
     onToggleSelect,
     onQuantityChange,
-    onToppingsChange,
+    onAdditionalChange,
     onRemove,
 }: CartItemProps) {
-    const [isEditingToppings, setIsEditingToppings] = useState(false);
+    const [isEditingAdditional, setIsEditingAdditional] = useState(false);
 
-    const additionalPerCake = item.toppings.reduce(
-        (sum, topping) => sum + topping.price,
+    const additionalPerCake = item.additional.reduce(
+        (sum, add) => sum + add.price,
         0,
     );
     const itemSubtotal =
         (item.product.price + additionalPerCake) * item.quantity;
 
-    const handleToggleTopping = (topping: CartTopping) => {
-        const exists = item.toppings.some((t) => t.id === topping.id);
+    const handleToggleAdditional = (additional: CartAdditional) => {
+        const exists = item.additional.some((a) => a.id === additional.id);
         const updated = exists
-            ? item.toppings.filter((t) => t.id !== topping.id)
-            : [...item.toppings, topping];
-        onToppingsChange(item.id, updated);
+            ? item.additional.filter((a) => a.id !== additional.id)
+            : [...item.additional, additional];
+        onAdditionalChange(item.id, updated);
     };
 
-    const toppingSummary = item.toppings.map((t) => t.label).join(' · ');
+    const additionalSummary = item.additional.map((a) => a.label).join(' · ');
+
+    // Daftar additional untuk produk ini bila ada (DB), fallback dummy.
+    const availableAdditional =
+        ((item.product as { additionalItems?: CartAdditional[] })
+            .additionalItems as CartAdditional[] | undefined) ??
+        defaultAdditional;
 
     return (
         <article
@@ -71,9 +77,9 @@ export function CartItem({
                     <h3 className="text-base font-semibold text-[#1E1E1E]">
                         {item.product.name}
                     </h3>
-                    {toppingSummary && (
+                    {additionalSummary && (
                         <p className="mt-1 text-xs text-[#7A7275]">
-                            {toppingSummary}
+                            {additionalSummary}
                         </p>
                     )}
                     <p className="mt-1.5 hidden text-xs leading-relaxed text-[#9A9A9A] sm:block">
@@ -144,22 +150,24 @@ export function CartItem({
                 </div>
             </div>
 
-            {/* Panel Inline Ubah Topping */}
-            {isEditingToppings && (
+            {/* Panel Inline Ubah Additional */}
+            {isEditingAdditional && (
                 <div className="mt-4 rounded-xl border border-[#F7E5EC] bg-[#FFF9FB] p-3.5">
                     <p className="mb-2.5 text-[11px] font-semibold tracking-wide text-[#7A7275] uppercase">
-                        Pilih topping tambahan
+                        Pilih additional
                     </p>
                     <div className="space-y-2">
-                        {defaultToppings.map((topping) => {
-                            const active = item.toppings.some(
-                                (t) => t.id === topping.id,
+                        {availableAdditional.map((additional) => {
+                            const active = item.additional.some(
+                                (a) => a.id === additional.id,
                             );
                             return (
                                 <button
-                                    key={topping.id}
+                                    key={additional.id}
                                     type="button"
-                                    onClick={() => handleToggleTopping(topping)}
+                                    onClick={() =>
+                                        handleToggleAdditional(additional)
+                                    }
                                     className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-[#FDF2F5]"
                                 >
                                     <span className="flex items-center gap-2.5">
@@ -178,12 +186,12 @@ export function CartItem({
                                             )}
                                         </span>
                                         <span className="text-xs font-medium text-[#1E1E1E]">
-                                            {topping.label}
+                                            {additional.label}
                                         </span>
                                     </span>
                                     <span className="text-xs text-[#8A8A8E]">
-                                        {topping.price > 0
-                                            ? `+${formatRupiah(topping.price)}`
+                                        {additional.price > 0
+                                            ? `+${formatRupiah(additional.price)}`
                                             : 'Gratis'}
                                     </span>
                                 </button>
@@ -197,16 +205,16 @@ export function CartItem({
             <div className="mt-4 flex items-center gap-8 border-t border-[#FAF0F3] pt-3.5 text-xs">
                 <button
                     type="button"
-                    onClick={() => setIsEditingToppings((prev) => !prev)}
+                    onClick={() => setIsEditingAdditional((prev) => !prev)}
                     className={`cursor-pointer font-medium transition-colors ${
-                        isEditingToppings
+                        isEditingAdditional
                             ? 'text-[#D91B5C]'
                             : 'text-[#8A8A8E] hover:text-[#1E1E1E]'
                     }`}
                 >
-                    {isEditingToppings
-                        ? 'Selesai ubah topping'
-                        : 'Ubah topping'}
+                    {isEditingAdditional
+                        ? 'Selesai ubah additional'
+                        : 'Ubah additional'}
                 </button>
                 <button
                     type="button"

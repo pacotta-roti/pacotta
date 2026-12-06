@@ -299,8 +299,8 @@ export function CustomizationPanel({
                     className="w-full resize-none rounded-xl border border-[#EFEFEF] bg-white p-3 text-xs leading-relaxed text-[#1E1E1E] placeholder:text-[#A3A3A3] focus:border-[#D91B5C] focus:outline-none lg:bg-[#FAFAFA]"
                 />
                 <p className="mt-2.5 text-[10px] leading-relaxed text-[#9A9A9A]">
-                    Hanya topping yang dapat dikustom. Harga akhir dikonfirmasi
-                    oleh admin.
+                    Hanya additional yang dapat dikustom. Harga akhir
+                    dikonfirmasi oleh admin.
                 </p>
             </div>
 

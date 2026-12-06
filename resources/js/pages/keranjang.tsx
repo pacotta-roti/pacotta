@@ -1,4 +1,4 @@
-// src/pages/Keranjang.tsx
+﻿// src/pages/Keranjang.tsx
 import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
@@ -7,15 +7,15 @@ import { CartItem } from '@/components/ecommerce/CartItem';
 import { CartSummary } from '@/components/ecommerce/CartSummary';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { dummyCart } from '@/data/dummy';
-import type { Cart, CartItem as CartItemType, CartTopping } from '@/types';
+import type { Cart, CartItem as CartItemType, CartAdditional } from '@/types';
 
 function recalculateCart(items: CartItemType[]): Cart {
     const subtotal = items.reduce((sum, item) => {
-        const toppingCost = item.toppings.reduce(
-            (tSum, t) => tSum + t.price,
+        const additionalCost = item.additional.reduce(
+            (aSum, a) => aSum + a.price,
             0,
         );
-        return sum + (item.product.price + toppingCost) * item.quantity;
+        return sum + (item.product.price + additionalCost) * item.quantity;
     }, 0);
 
     const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -55,11 +55,11 @@ export default function Keranjang() {
         [selectedItems],
     );
 
-    const selectedToppingSubtotal = useMemo(
+    const selectedAdditionalSubtotal = useMemo(
         () =>
             selectedItems.reduce((sum, item) => {
-                const perCake = item.toppings.reduce(
-                    (tSum, t) => tSum + t.price,
+                const perCake = item.additional.reduce(
+                    (aSum, a) => aSum + a.price,
                     0,
                 );
                 return sum + perCake * item.quantity;
@@ -105,10 +105,13 @@ export default function Keranjang() {
         });
     };
 
-    const handleToppingsChange = (itemId: string, toppings: CartTopping[]) => {
+    const handleAdditionalChange = (
+        itemId: string,
+        additional: CartAdditional[],
+    ) => {
         setCart((prev) => {
             const nextItems = prev.items.map((item) =>
-                item.id === itemId ? { ...item, toppings } : item,
+                item.id === itemId ? { ...item, additional } : item,
             );
             return recalculateCart(nextItems);
         });
@@ -205,7 +208,9 @@ export default function Keranjang() {
                                         item={item}
                                         onToggleSelect={handleToggleItem}
                                         onQuantityChange={handleQuantityChange}
-                                        onToppingsChange={handleToppingsChange}
+                                        onAdditionalChange={
+                                            handleAdditionalChange
+                                        }
                                         onRemove={handleRemove}
                                     />
                                 ))}
@@ -216,7 +221,7 @@ export default function Keranjang() {
                                     Keranjangmu masih kosong.
                                 </h2>
                                 <p className="mt-1.5 text-xs text-[#7A7275]">
-                                    Pilih kue dan atur topping untuk mulai
+                                    Pilih kue dan atur additional untuk mulai
                                     memesan.
                                 </p>
                                 <Link
@@ -235,7 +240,9 @@ export default function Keranjang() {
                         <CartSummary
                             selectedCakeCount={selectedCakeCount}
                             selectedBaseSubtotal={selectedBaseSubtotal}
-                            selectedToppingSubtotal={selectedToppingSubtotal}
+                            selectedAdditionalSubtotal={
+                                selectedAdditionalSubtotal
+                            }
                             onCheckout={handleCheckout}
                         />
                     </aside>
@@ -243,8 +250,8 @@ export default function Keranjang() {
 
                 {/* Footnote Bawah (Desktop) */}
                 <p className="mt-10 hidden text-xs text-[#8A8A8E] lg:block">
-                    Pilihan topping tersimpan per item. Kue yang sama dengan
-                    topping berbeda tetap menjadi item terpisah.
+                    Pilihan additional tersimpan per item. Kue yang sama dengan
+                    additional berbeda tetap menjadi item terpisah.
                 </p>
             </div>
         </AppLayout>

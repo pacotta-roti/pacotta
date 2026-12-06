@@ -6,17 +6,17 @@ import { formatRupiah } from '@/data/dummy';
 export interface CartSummaryProps {
     selectedCakeCount: number;
     selectedBaseSubtotal: number;
-    selectedToppingSubtotal: number;
+    selectedAdditionalSubtotal: number;
     onCheckout: () => void;
 }
 
 export function CartSummary({
     selectedCakeCount,
     selectedBaseSubtotal,
-    selectedToppingSubtotal,
+    selectedAdditionalSubtotal,
     onCheckout,
 }: CartSummaryProps) {
-    const selectedTotal = selectedBaseSubtotal + selectedToppingSubtotal;
+    const selectedTotal = selectedBaseSubtotal + selectedAdditionalSubtotal;
     const canCheckout = selectedCakeCount > 0;
 
     return (
@@ -65,14 +65,9 @@ export function CartSummary({
                         </div>
 
                         <div className="flex items-baseline justify-between text-sm lg:text-xs">
-                            <span className="text-[#7A7275]">
-                                <span className="lg:hidden">Additional</span>
-                                <span className="hidden lg:inline">
-                                    Topping kue terpilih
-                                </span>
-                            </span>
+                            <span className="text-[#7A7275]">Additional</span>
                             <span className="font-semibold text-[#1E1E1E] lg:font-medium">
-                                {formatRupiah(selectedToppingSubtotal)}
+                                {formatRupiah(selectedAdditionalSubtotal)}
                             </span>
                         </div>
 
@@ -139,8 +134,8 @@ export function CartSummary({
             {/* Area CTA Mobile (Di luar kartu blush sesuai mockup) */}
             <div className="mt-6 lg:hidden">
                 <p className="text-xs leading-relaxed text-[#7A7275]">
-                    Semua item yang dicentang dan topping-nya akan masuk ke satu
-                    proses checkout.
+                    Semua item yang dicentang dan additional-nya akan masuk ke
+                    satu proses checkout.
                 </p>
 
                 <button

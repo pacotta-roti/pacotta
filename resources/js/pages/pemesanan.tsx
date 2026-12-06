@@ -1,4 +1,4 @@
-// src/pages/Pemesanan.tsx
+﻿// src/pages/Pemesanan.tsx
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Info } from 'lucide-react';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -6,7 +6,7 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { OrderConfirmationModal } from '@/components/popups/OrderConfirmationModal';
 import { OrderSummaryCard } from '@/components/ecommerce/OrderSummaryCard';
 import { dummyCart, dummyStore, formatRupiah } from '@/data/dummy';
-import type { CartItem, CartTopping } from '@/types';
+import type { CartItem, CartAdditional } from '@/types';
 
 type DeliveryOption = 'delivery' | 'pickup';
 
@@ -58,11 +58,11 @@ interface PemesananProps {
 }
 
 const TIME_SLOTS = [
-    '10.00–12.00',
-    '12.00–14.00',
-    '14.00–16.00',
-    '16.00–18.00',
-    '18.00–20.00',
+    '10.00â€“12.00',
+    '12.00â€“14.00',
+    '14.00â€“16.00',
+    '16.00â€“18.00',
+    '18.00â€“20.00',
 ];
 
 const FORM_ID = 'form-pemesanan-pacotta';
@@ -95,7 +95,11 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
         storedItems ?? page.props.cartItems ?? cartItems ?? dummyCart.items;
 
     const totalCartCount = useMemo(
-        () => items.reduce((sum: number, item: CartItem) => sum + item.quantity, 0),
+        () =>
+            items.reduce(
+                (sum: number, item: CartItem) => sum + item.quantity,
+                0,
+            ),
         [items],
     );
 
@@ -160,9 +164,9 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
     const buildOrderPayload = (): OrderSubmitPayload => {
         const itemsPayload: OrderItemPayload[] = items.map(
             (item: CartItem, _index: number) => {
-                const additionalItems = (item.toppings ?? []).map(
-                    (topping: CartTopping) => ({
-                        additional_id: parseInt(topping.id, 10) || 0,
+                const additionalItems = (item.additional ?? []).map(
+                    (additional: CartAdditional) => ({
+                        additional_id: parseInt(additional.id, 10) || 0,
                         jumlah: 1,
                     }),
                 );
@@ -218,47 +222,51 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
 
             await router.post(
                 '/pemesanan',
-                payload as unknown as Record<string, string | number | boolean | null>,
+                payload as unknown as Record<
+                    string,
+                    string | number | boolean | null
+                >,
                 {
-                preserveScroll: true,
-                onSuccess: () => {
-                    setIsSubmitting(false);
-                    // Redirect handled by backend redirect to /lacak-pesanan
-                },
-                onError: (errors) => {
-                    setIsSubmitting(false);
+                    preserveScroll: true,
+                    onSuccess: () => {
+                        setIsSubmitting(false);
+                        // Redirect handled by backend redirect to /lacak-pesanan
+                    },
+                    onError: (errors) => {
+                        setIsSubmitting(false);
 
-                    // Map backend validation errors ke form fields
-                    if (errors.nama_pembeli) {
-                        setErrors((prev) => ({
-                            ...prev,
-                            customerName: errors.nama_pembeli[0],
-                        }));
-                    }
-                    if (errors.kontak_pembeli) {
-                        setErrors((prev) => ({
-                            ...prev,
-                            customerPhone: errors.kontak_pembeli[0],
-                        }));
-                    }
-                    if (errors.alamat_pengiriman) {
-                        setErrors((prev) => ({
-                            ...prev,
-                            deliveryAddress: errors.alamat_pengiriman[0],
-                        }));
-                    }
-                    if (errors.tanggal_pelaksanaan) {
-                        setErrors((prev) => ({
-                            ...prev,
-                            scheduledDate: errors.tanggal_pelaksanaan[0],
-                        }));
-                    }
+                        // Map backend validation errors ke form fields
+                        if (errors.nama_pembeli) {
+                            setErrors((prev) => ({
+                                ...prev,
+                                customerName: errors.nama_pembeli[0],
+                            }));
+                        }
+                        if (errors.kontak_pembeli) {
+                            setErrors((prev) => ({
+                                ...prev,
+                                customerPhone: errors.kontak_pembeli[0],
+                            }));
+                        }
+                        if (errors.alamat_pengiriman) {
+                            setErrors((prev) => ({
+                                ...prev,
+                                deliveryAddress: errors.alamat_pengiriman[0],
+                            }));
+                        }
+                        if (errors.tanggal_pelaksanaan) {
+                            setErrors((prev) => ({
+                                ...prev,
+                                scheduledDate: errors.tanggal_pelaksanaan[0],
+                            }));
+                        }
 
-                    setSubmitError(
-                        'Gagal membuat pesanan. Silakan periksa kembali isian formulir.',
-                    );
+                        setSubmitError(
+                            'Gagal membuat pesanan. Silakan periksa kembali isian formulir.',
+                        );
+                    },
                 },
-            });
+            );
         } catch (error) {
             setIsSubmitting(false);
             setSubmitError('Gagal membuat pesanan. Silakan coba lagi.');
@@ -276,7 +284,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                   month: 'long',
                   year: 'numeric',
               }).format(dateObj);
-        return `${dateText} · ${form.scheduledTimeSlot}`;
+        return `${dateText} Â· ${form.scheduledTimeSlot}`;
     }, [form.scheduledDate, form.scheduledTimeSlot]);
 
     const whatsappUrl = useMemo(() => {
@@ -286,14 +294,14 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
 
         const itemLines = items
             .map((item, idx) => {
-                const toppingText =
-                    item.toppings.length > 0
-                        ? ` (${item.toppings.map((t) => t.label).join(', ')})`
+                const additionalText =
+                    item.additional.length > 0
+                        ? ` (${item.additional.map((a) => a.label).join(', ')})`
                         : '';
                 const perCake =
                     item.product.price +
-                    item.toppings.reduce((s, t) => s + t.price, 0);
-                return `${idx + 1}. ${item.product.name}${toppingText} x${item.quantity} — ${formatRupiah(perCake * item.quantity)}`;
+                    item.additional.reduce((s, a) => s + a.price, 0);
+                return `${idx + 1}. ${item.product.name}${additionalText} x${item.quantity} — ${formatRupiah(perCake * item.quantity)}`;
             })
             .join('\n');
 
@@ -333,7 +341,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
             mobileBackHref="/keranjang"
             hideFooter
         >
-            <Head title="Form Pemesanan — pacotta" />
+            <Head title="Form Pemesanan â€” pacotta" />
 
             <div className="mx-auto max-w-[1280px] px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:py-8">
                 {/* Back Link (Desktop) */}
@@ -654,9 +662,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                     </form>
 
                     {submitError && (
-                        <div
-                            className="mt-4 rounded-2xl border border-[#D91B5C] bg-[#FDF2F5] px-4 py-3 text-sm text-[#D91B5C]"
-                        >
+                        <div className="mt-4 rounded-2xl border border-[#D91B5C] bg-[#FDF2F5] px-4 py-3 text-sm text-[#D91B5C]">
                             {submitError}
                         </div>
                     )}

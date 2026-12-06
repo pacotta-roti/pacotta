@@ -12,7 +12,6 @@ export interface OrderSummaryCardProps {
 
 export function OrderSummaryCard({
     items,
-    deliveryType,
     formId,
     isSubmitting = false,
 }: OrderSummaryCardProps) {
@@ -21,15 +20,15 @@ export function OrderSummaryCard({
         0,
     );
 
-    const toppingSubtotal = items.reduce((sum, item) => {
-        const perCakeTopping = item.toppings.reduce(
-            (tSum, t) => tSum + t.price,
+    const additionalSubtotal = items.reduce((sum, item) => {
+        const perCakeAdditional = item.additional.reduce(
+            (aSum, a) => aSum + a.price,
             0,
         );
-        return sum + perCakeTopping * item.quantity;
+        return sum + perCakeAdditional * item.quantity;
     }, 0);
 
-    const grandSubtotal = baseSubtotal + toppingSubtotal;
+    const grandSubtotal = baseSubtotal + additionalSubtotal;
     const isEmpty = items.length === 0;
 
     return (
@@ -62,15 +61,15 @@ export function OrderSummaryCard({
                 <div className="mt-5 max-h-[250px] [scrollbar-width:thin] [scrollbar-color:#EBCBD6_transparent] space-y-4 overflow-y-auto pr-1">
                     {items.length > 0 ? (
                         items.map((item) => {
-                            const additionalPerCake = item.toppings.reduce(
-                                (sum, t) => sum + t.price,
+                            const additionalPerCake = item.additional.reduce(
+                                (sum, a) => sum + a.price,
                                 0,
                             );
                             const itemSubtotal =
                                 (item.product.price + additionalPerCake) *
                                 item.quantity;
-                            const toppingLabel = item.toppings
-                                .map((t) => t.label)
+                            const additionalLabel = item.additional
+                                .map((a) => a.label)
                                 .join(', ');
 
                             return (
@@ -95,7 +94,7 @@ export function OrderSummaryCard({
                                         </span>
                                     </div>
 
-                                    {/* Nama Kue & Topping */}
+                                    {/* Nama Kue & Additional */}
                                     <div className="min-w-0 flex-1 pt-0.5">
                                         <p className="text-[11px] text-[#8A7D81]">
                                             Nama Kue
@@ -103,9 +102,9 @@ export function OrderSummaryCard({
                                         <p className="truncate text-sm font-semibold text-[#1E1E1E]">
                                             {item.product.name}
                                         </p>
-                                        {toppingLabel && (
+                                        {additionalLabel && (
                                             <p className="mt-0.5 line-clamp-1 text-[11px] text-[#7A7275]">
-                                                + {toppingLabel}
+                                                + {additionalLabel}
                                             </p>
                                         )}
                                     </div>
@@ -141,14 +140,9 @@ export function OrderSummaryCard({
                     </div>
 
                     <div className="flex items-baseline justify-between text-sm lg:text-xs">
-                        <span className="text-[#7A7275]">
-                            <span className="lg:hidden">Additional</span>
-                            <span className="hidden lg:inline">
-                                Topping tambahan
-                            </span>
-                        </span>
+                        <span className="text-[#7A7275]">Additional</span>
                         <span className="font-semibold text-[#1E1E1E] lg:font-medium">
-                            {formatRupiah(toppingSubtotal)}
+                            {formatRupiah(additionalSubtotal)}
                         </span>
                     </div>
 
@@ -164,9 +158,7 @@ export function OrderSummaryCard({
                     <div className="flex items-baseline justify-between border-t border-[#F3DCE4] pt-4 text-sm lg:border-t-0 lg:pt-0 lg:text-xs">
                         <span className="text-[#7A7275]">Ongkir</span>
                         <span className="text-xs text-[#7A7275]">
-                            {deliveryType === 'pickup'
-                                ? 'Gratis (Pick-up)'
-                                : 'Menunggu admin'}
+                            Menunggu admin
                         </span>
                     </div>
                 </div>
@@ -202,7 +194,9 @@ export function OrderSummaryCard({
                             : 'cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]'
                     }`}
                 >
-                    <span>{isSubmitting ? 'Mengirim...' : 'Konfirmasi Pesanan'}</span>
+                    <span>
+                        {isSubmitting ? 'Mengirim...' : 'Konfirmasi Pesanan'}
+                    </span>
                     <ArrowRight className="h-4 w-4" />
                 </button>
             </div>
@@ -224,7 +218,9 @@ export function OrderSummaryCard({
                             : 'cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]'
                     }`}
                 >
-                    <span>{isSubmitting ? 'Mengirim...' : 'Konfirmasi Pesanan'}</span>
+                    <span>
+                        {isSubmitting ? 'Mengirim...' : 'Konfirmasi Pesanan'}
+                    </span>
                     <ArrowRight className="h-4 w-4" />
                 </button>
 
