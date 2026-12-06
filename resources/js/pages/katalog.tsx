@@ -1,14 +1,14 @@
 // src/pages/Katalog.tsx
-import { Head } from "@inertiajs/react";
-import React, { useState } from "react";
-import { ArrowRight } from "lucide-react";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { ProductGrid } from "@/components/ecommerce/ProductGrid";
+import { Head } from '@inertiajs/react';
+import React, { useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { ProductGrid } from '@/components/ecommerce/ProductGrid';
 import {
     CustomizationPanel,
     type CustomOrderPayload,
-} from "@/components/ecommerce/CustomizationPanel";
-import type { CatalogProduct } from "@/types/product";
+} from '@/components/ecommerce/CustomizationPanel';
+import type { CatalogProduct } from '@/types/product';
 
 interface KatalogProps {
     products: CatalogProduct[];
@@ -16,15 +16,15 @@ interface KatalogProps {
 }
 
 export default function Katalog({ products, categories }: KatalogProps) {
-    const categoryOptions = ["Semua kue", ...categories];
-    const [activeCategory, setActiveCategory] = useState<string>("Semua kue");
+    const categoryOptions = ['Semua kue', ...categories];
+    const [activeCategory, setActiveCategory] = useState<string>('Semua kue');
     const [selectedProduct, setSelectedProduct] =
         useState<CatalogProduct | null>(null);
     const [cartCount, setCartCount] = useState<number>(0);
     const [showAllMobile, setShowAllMobile] = useState<boolean>(false);
 
     const filteredProducts =
-        activeCategory === "Semua kue"
+        activeCategory === 'Semua kue'
             ? products
             : products.filter((product) => product.category === activeCategory);
 
@@ -39,8 +39,8 @@ export default function Katalog({ products, categories }: KatalogProps) {
         if (window.innerWidth < 1024) {
             requestAnimationFrame(() => {
                 document
-                    .getElementById("panel-kustomisasi")
-                    ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    .getElementById('panel-kustomisasi')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             });
         }
     };
@@ -51,7 +51,7 @@ export default function Katalog({ products, categories }: KatalogProps) {
         const additionalList =
             payload.selectedAdditionalItems
                 .map((item) => item.label)
-                .join(", ") || "Tanpa additional item";
+                .join(', ') || 'Tanpa additional item';
 
         alert(
             `${payload.quantity}x ${payload.product.name} (${additionalList}) ditambahkan ke keranjang.`,
@@ -139,8 +139,8 @@ export default function Katalog({ products, categories }: KatalogProps) {
                                             }}
                                             className={`shrink-0 rounded-full px-4 py-2 text-xs font-medium transition-colors ${
                                                 active
-                                                    ? "bg-[#222222] text-white"
-                                                    : "border border-[#EFEFEF] bg-[#FAFAFA] text-[#787880] hover:border-[#DCDCDC] hover:text-[#1E1E1E]"
+                                                    ? 'bg-[#222222] text-white'
+                                                    : 'border border-[#EFEFEF] bg-[#FAFAFA] text-[#787880] hover:border-[#DCDCDC] hover:text-[#1E1E1E]'
                                             }`}
                                         >
                                             {category}
@@ -161,7 +161,7 @@ export default function Katalog({ products, categories }: KatalogProps) {
                                 ) : (
                                     <EmptyCatalogState
                                         onReset={() =>
-                                            setActiveCategory("Semua kue")
+                                            setActiveCategory('Semua kue')
                                         }
                                     />
                                 )}
@@ -198,7 +198,7 @@ export default function Katalog({ products, categories }: KatalogProps) {
                                 ) : (
                                     <EmptyCatalogState
                                         onReset={() =>
-                                            setActiveCategory("Semua kue")
+                                            setActiveCategory('Semua kue')
                                         }
                                     />
                                 )}
@@ -208,7 +208,7 @@ export default function Katalog({ products, categories }: KatalogProps) {
 
                     {/* Panel Kustomisasi: Hanya muncul setelah user klik ikon (+) pada produk */}
                     {selectedProduct && (
-                        <aside className="w-full shrink-0 lg:w-[340px] xl:w-[360px]">
+                        <aside className="w-full shrink-0 lg:sticky lg:top-24 lg:z-20 lg:w-[340px] xl:w-[360px]">
                             <CustomizationPanel
                                 key={selectedProduct.id}
                                 product={selectedProduct}

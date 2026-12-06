@@ -1,10 +1,10 @@
 // src/components/ecommerce/CustomizationPanel.tsx
-import React, { useRef, useState } from "react";
-import { ArrowRight, Check, Minus, Plus, Upload, X } from "lucide-react";
+import React, { useRef, useState } from 'react';
+import { ArrowRight, Check, Minus, Plus, Upload, X } from 'lucide-react';
 
-import type { AdditionalOption, CatalogProduct } from "@/types/product";
+import type { AdditionalOption, CatalogProduct } from '@/types/product';
 
-import { formatRupiah } from "@/lib/format";
+import { formatRupiah } from '@/lib/format';
 
 export interface CustomOrderPayload {
     product: CatalogProduct;
@@ -35,7 +35,7 @@ export function CustomizationPanel({
     const [enableCustomDesign, setEnableCustomDesign] = useState(true);
     const [referenceFile, setReferenceFile] = useState<File | null>(null);
     const [fileError, setFileError] = useState<string | null>(null);
-    const [kitchenNote, setKitchenNote] = useState("");
+    const [kitchenNote, setKitchenNote] = useState('');
     const [quantity, setQuantity] = useState(1);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -54,7 +54,7 @@ export function CustomizationPanel({
         if (!file) return;
 
         if (file.size > MAX_FILE_SIZE_BYTES) {
-            setFileError("Ukuran berkas melebihi batas maksimal 5 MB.");
+            setFileError('Ukuran berkas melebihi batas maksimal 5 MB.');
             return;
         }
         setReferenceFile(file);
@@ -90,7 +90,7 @@ export function CustomizationPanel({
         <form
             id="panel-kustomisasi"
             onSubmit={handleSubmit}
-            className="relative -mx-4 bg-[#FDF2F5] px-4 py-8 sm:mx-0 sm:rounded-3xl lg:sticky lg:top-24 lg:border lg:border-[#F9E3EB] lg:bg-white lg:p-6 lg:shadow-[0_2px_16px_rgba(217,27,92,0.04)]"
+            className="relative -mx-4 bg-[#FDF2F5] px-4 py-8 sm:mx-0 sm:rounded-3xl lg:max-h-[calc(100vh-96px)] lg:overflow-y-auto lg:border lg:border-[#F9E3EB] lg:bg-white lg:p-6 lg:shadow-[0_2px_16px_rgba(217,27,92,0.04)]"
         >
             {/* Tombol Tutup Panel (Opsional agar user bisa batal memilih) */}
             {onClose && (
@@ -183,7 +183,7 @@ export function CustomizationPanel({
                                     <span className="text-xs text-[#8A8A8E]">
                                         {additional.price > 0
                                             ? `+${formatRupiah(additional.price)}`
-                                            : "Gratis"}
+                                            : 'Gratis'}
                                     </span>
                                 </label>
                             );
@@ -210,8 +210,8 @@ export function CustomizationPanel({
                         onClick={() => setEnableCustomDesign((prev) => !prev)}
                         className={`flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors ${
                             enableCustomDesign
-                                ? "border-[#D91B5C] bg-[#D91B5C] text-white"
-                                : "border-[#E2E2E2] bg-white"
+                                ? 'border-[#D91B5C] bg-[#D91B5C] text-white'
+                                : 'border-[#E2E2E2] bg-white'
                         }`}
                     >
                         {enableCustomDesign && (
@@ -239,7 +239,7 @@ export function CustomizationPanel({
                                     <p className="truncate text-xs font-semibold text-[#1E1E1E]">
                                         {referenceFile
                                             ? referenceFile.name
-                                            : "Unggah File Referensi"}
+                                            : 'Unggah File Referensi'}
                                     </p>
                                     <p className="text-[10px] leading-tight text-[#9A9A9A]">
                                         JPG, PNG, atau PDF · Maksimal 5 MB
@@ -253,7 +253,7 @@ export function CustomizationPanel({
                                     onClick={() => {
                                         setReferenceFile(null);
                                         if (fileInputRef.current)
-                                            fileInputRef.current.value = "";
+                                            fileInputRef.current.value = '';
                                     }}
                                     className="shrink-0 rounded-lg border border-[#EAEAEA] p-1.5 text-[#787880] hover:text-[#D91B5C]"
                                     aria-label="Hapus berkas"

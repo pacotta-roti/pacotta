@@ -7,12 +7,14 @@ export interface OrderSummaryCardProps {
     items: CartItem[];
     deliveryType: 'delivery' | 'pickup';
     formId: string;
+    isSubmitting?: boolean;
 }
 
 export function OrderSummaryCard({
     items,
     deliveryType,
     formId,
+    isSubmitting = false,
 }: OrderSummaryCardProps) {
     const baseSubtotal = items.reduce(
         (sum, item) => sum + item.product.price * item.quantity,
@@ -193,14 +195,14 @@ export function OrderSummaryCard({
                 <button
                     type="submit"
                     form={formId}
-                    disabled={isEmpty}
+                    disabled={isEmpty || isSubmitting}
                     className={`mt-6 hidden w-full items-center justify-between rounded-2xl px-5 py-3.5 text-xs font-semibold transition-all lg:flex ${
-                        isEmpty
+                        isEmpty || isSubmitting
                             ? 'cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]'
                             : 'cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]'
                     }`}
                 >
-                    <span>Konfirmasi Pesanan</span>
+                    <span>{isSubmitting ? 'Mengirim...' : 'Konfirmasi Pesanan'}</span>
                     <ArrowRight className="h-4 w-4" />
                 </button>
             </div>
@@ -215,14 +217,14 @@ export function OrderSummaryCard({
                 <button
                     type="submit"
                     form={formId}
-                    disabled={isEmpty}
+                    disabled={isEmpty || isSubmitting}
                     className={`mt-4 flex w-full items-center justify-between rounded-2xl px-5 py-4 text-sm font-semibold transition-all ${
-                        isEmpty
+                        isEmpty || isSubmitting
                             ? 'cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]'
                             : 'cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]'
                     }`}
                 >
-                    <span>Konfirmasi Pesanan</span>
+                    <span>{isSubmitting ? 'Mengirim...' : 'Konfirmasi Pesanan'}</span>
                     <ArrowRight className="h-4 w-4" />
                 </button>
 

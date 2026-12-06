@@ -20,7 +20,7 @@ class MenuController extends Controller
             ->orderByDesc('created_at');
 
         if ($request->filled('search')) {
-            $query->where('nama_menu', 'like', '%' . $request->search . '%');
+            $query->where('nama_menu', 'like', '%'.$request->search.'%');
         }
 
         if ($request->filled('kategori')) {
@@ -68,7 +68,7 @@ class MenuController extends Controller
                 'tersedia' => $request->boolean('tersedia', true),
             ]);
 
-            if (!empty($validated['additional_ids'])) {
+            if (! empty($validated['additional_ids'])) {
                 $menu->additionalItems()->sync($validated['additional_ids']);
             }
         });
@@ -136,7 +136,7 @@ class MenuController extends Controller
     public function toggleTersedia(Menu $menu)
     {
         $menu->update([
-            'tersedia' => !$menu->tersedia,
+            'tersedia' => ! $menu->tersedia,
         ]);
 
         return redirect()->back()->with('success', 'Status ketersediaan menu diperbarui.');

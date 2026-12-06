@@ -1,12 +1,12 @@
 // src/pages/Pemesanan.tsx
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Info } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { OrderConfirmationModal } from '@/components/popups/OrderConfirmationModal';
 import { OrderSummaryCard } from '@/components/ecommerce/OrderSummaryCard';
 import { dummyCart, dummyStore, formatRupiah } from '@/data/dummy';
-import type { CartItem } from '@/types';
+import type { CartItem, CartTopping } from '@/types';
 
 type DeliveryOption = 'delivery' | 'pickup';
 
@@ -27,6 +27,32 @@ interface OrderFormErrors {
     scheduledTimeSlot?: string;
 }
 
+interface OrderItemPayload {
+    menu_id: number;
+    jumlah: number;
+    catatan_item?: string | null;
+    additional_items: Array<{
+        additional_id: number;
+        jumlah: number;
+    }>;
+}
+
+interface CustomKarakterPayload {
+    item_id: number;
+    foto_referensi_path?: string | null;
+    catatan?: string | null;
+}
+
+interface OrderSubmitPayload {
+    nama_pembeli: string;
+    kontak_pembeli: string;
+    metode_pengambilan: DeliveryOption;
+    alamat_pengiriman?: string | null;
+    tanggal_pelaksanaan: string;
+    items: OrderItemPayload[];
+    custom_karakter?: CustomKarakterPayload[];
+}
+
 interface PemesananProps {
     cartItems?: CartItem[];
 }
@@ -42,11 +68,34 @@ const TIME_SLOTS = [
 const FORM_ID = 'form-pemesanan-pacotta';
 
 export default function Pemesanan({ cartItems }: PemesananProps) {
-    // Fallback ke dummyCart.items saat belum tersambung backend
-    const items = cartItems ?? dummyCart.items;
+    const page = usePage<{
+        cartItems?: CartItem[];
+    }>();
+
+    const [storedItems, setStoredItems] = useState<CartItem[] | null>(null);
+
+    // Muat cart items dari sessionStorage (dikirim dari keranjang saat checkout)
+    useEffect(() => {
+        const stored = sessionStorage.getItem('pacotta_checkout_cart');
+        if (stored && !page.props.cartItems && !cartItems) {
+            try {
+                const parsed = JSON.parse(stored) as CartItem[];
+                if (Array.isArray(parsed) && parsed.length > 0) {
+                    setStoredItems(parsed);
+                    sessionStorage.removeItem('pacotta_checkout_cart');
+                }
+            } catch {
+                // Abaikan jika parse gagal
+            }
+        }
+    }, []);
+
+    // Prioritas: items dari keranjang (sessionStorage/prop) > dummy fallback
+    const items: CartItem[] =
+        storedItems ?? page.props.cartItems ?? cartItems ?? dummyCart.items;
 
     const totalCartCount = useMemo(
-        () => items.reduce((sum, item) => sum + item.quantity, 0),
+        () => items.reduce((sum: number, item: CartItem) => sum + item.quantity, 0),
         [items],
     );
 
@@ -105,12 +154,115 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
         return Object.keys(nextErrors).length === 0;
     };
 
-    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState<string | null>(null);
+
+    const buildOrderPayload = (): OrderSubmitPayload => {
+        const itemsPayload: OrderItemPayload[] = items.map(
+            (item: CartItem, _index: number) => {
+                const additionalItems = (item.toppings ?? []).map(
+                    (topping: CartTopping) => ({
+                        additional_id: parseInt(topping.id, 10) || 0,
+                        jumlah: 1,
+                    }),
+                );
+
+                return {
+                    menu_id: parseInt(item.productId, 10),
+                    jumlah: item.quantity,
+                    catatan_item: item.notes ?? null,
+                    additional_items: additionalItems,
+                };
+            },
+        );
+
+        const customKarakterPayload: CustomKarakterPayload[] = items
+            .map((item: CartItem, _index: number) => ({
+                item_id: _index + 1, // Placeholder; actual item_id assigned by backend
+                foto_referensi_path: null,
+                catatan: item.notes ?? null,
+            }))
+            .filter((c: CustomKarakterPayload) => c.catatan);
+
+        return {
+            nama_pembeli: form.customerName.trim(),
+            kontak_pembeli: form.customerPhone.trim(),
+            metode_pengambilan: form.deliveryType,
+            alamat_pengiriman:
+                form.deliveryType === 'delivery'
+                    ? form.deliveryAddress.trim() || null
+                    : null,
+            tanggal_pelaksanaan: form.scheduledDate,
+            items: itemsPayload,
+            custom_karakter:
+                customKarakterPayload.length > 0
+                    ? customKarakterPayload
+                    : undefined,
+        };
+    };
+
+    const handleSubmit = async (
+        e: React.FormEvent<HTMLFormElement>,
+    ): Promise<void> => {
         e.preventDefault();
+        setSubmitError(null);
+
         if (items.length === 0) return;
 
-        if (validate()) {
-            setIsConfirmModalOpen(true);
+        if (!validate()) return;
+
+        setIsSubmitting(true);
+
+        try {
+            const payload = buildOrderPayload();
+
+            await router.post(
+                '/pemesanan',
+                payload as unknown as Record<string, string | number | boolean | null>,
+                {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setIsSubmitting(false);
+                    // Redirect handled by backend redirect to /lacak-pesanan
+                },
+                onError: (errors) => {
+                    setIsSubmitting(false);
+
+                    // Map backend validation errors ke form fields
+                    if (errors.nama_pembeli) {
+                        setErrors((prev) => ({
+                            ...prev,
+                            customerName: errors.nama_pembeli[0],
+                        }));
+                    }
+                    if (errors.kontak_pembeli) {
+                        setErrors((prev) => ({
+                            ...prev,
+                            customerPhone: errors.kontak_pembeli[0],
+                        }));
+                    }
+                    if (errors.alamat_pengiriman) {
+                        setErrors((prev) => ({
+                            ...prev,
+                            deliveryAddress: errors.alamat_pengiriman[0],
+                        }));
+                    }
+                    if (errors.tanggal_pelaksanaan) {
+                        setErrors((prev) => ({
+                            ...prev,
+                            scheduledDate: errors.tanggal_pelaksanaan[0],
+                        }));
+                    }
+
+                    setSubmitError(
+                        'Gagal membuat pesanan. Silakan periksa kembali isian formulir.',
+                    );
+                },
+            });
+        } catch (error) {
+            setIsSubmitting(false);
+            setSubmitError('Gagal membuat pesanan. Silakan coba lagi.');
+            console.error('Order submission error:', error);
         }
     };
 
@@ -501,12 +653,21 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                         </section>
                     </form>
 
+                    {submitError && (
+                        <div
+                            className="mt-4 rounded-2xl border border-[#D91B5C] bg-[#FDF2F5] px-4 py-3 text-sm text-[#D91B5C]"
+                        >
+                            {submitError}
+                        </div>
+                    )}
+
                     {/* Kolom Kanan: Ringkasan Pesanan + Scrollable Cart Items */}
                     <aside className="w-full shrink-0 lg:w-[360px] xl:w-[390px]">
                         <OrderSummaryCard
                             items={items}
                             deliveryType={form.deliveryType}
                             formId={FORM_ID}
+                            isSubmitting={isSubmitting}
                         />
                     </aside>
                 </div>

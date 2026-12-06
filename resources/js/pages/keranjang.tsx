@@ -123,7 +123,13 @@ export default function Keranjang() {
 
     const handleCheckout = () => {
         if (selectedCakeCount === 0) return;
-        router.visit('/pemesanan');
+        sessionStorage.setItem(
+            'pacotta_checkout_cart',
+            JSON.stringify(selectedItems),
+        );
+        router.visit('/pemesanan', {
+            preserveScroll: true,
+        });
     };
 
     return (

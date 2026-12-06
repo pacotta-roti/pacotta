@@ -301,6 +301,7 @@ class MenuSeeder extends Seeder
 
             if ($menuExists) {
                 $existing++;
+
                 continue;
             }
 

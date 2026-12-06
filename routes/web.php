@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\CustomerAuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\MenuController;
+use App\Http\Controllers\PesananController;
 use App\Http\Controllers\ProductImageController;
 use Illuminate\Support\Facades\Route;
 
@@ -96,7 +97,8 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::put('/akun/password', [CustomerAuthController::class, 'updatePassword'])
         ->name('password.change');
 
-    Route::inertia('/pemesanan', 'pemesanan')->name('pemesanan');
+    Route::get('/pemesanan', [PesananController::class, 'create'])->name('pemesanan');
+    Route::post('/pemesanan', [PesananController::class, 'store'])->name('pemesanan.store');
     Route::inertia('/lacak-pesanan', 'lacak-pesanan')->name('lacak-pesanan');
 });
 
