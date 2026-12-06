@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminAuthController;
+use App\Http\Controllers\Admin\DaftarPesananController;
+use App\Http\Controllers\Admin\KelolaTokoController;
 use App\Http\Controllers\Auth\CustomerAuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\CatalogController;
@@ -122,11 +124,16 @@ Route::prefix('admin')
         // Alihkan ke halaman kelola toko (default)
         Route::get('/', fn () => to_route('admin.kelola-toko'));
 
-        // Manajemen pesanan — daftar dan pengelolaan seluruh pesanan masuk
-        Route::inertia('/daftar-pesanan', 'admin/daftar-pesanan')->name('daftar-pesanan');
+        // Kelola toko — pesanan masuk dengan status Dibuat yang perlu direview admin
+        Route::get('/kelola-toko', [KelolaTokoController::class, 'index'])->name('kelola-toko');
+        Route::post('/kelola-toko/{pesanan}/konfirmasi', [KelolaTokoController::class, 'konfirmasi'])->name('kelola-toko.konfirmasi');
+        Route::post('/kelola-toko/{pesanan}/tolak', [KelolaTokoController::class, 'tolak'])->name('kelola-toko.tolak');
+
+        // Daftar pesanan — pesanan yang sudah disetujui (status bukan Dibuat)
+        Route::get('/daftar-pesanan', [DaftarPesananController::class, 'index'])->name('daftar-pesanan');
+        Route::get('/daftar-pesanan/{pesanan}', [DaftarPesananController::class, 'show'])->name('daftar-pesanan.show');
 
         // Pengaturan toko — kelola profil, jam operasional, dan informasi toko
-        Route::inertia('/kelola-toko', 'admin/kelola-toko')->name('kelola-toko');
 
         // Kelola menu (CRUD)
         Route::get('/kelola-menu', [MenuController::class, 'index'])->name('kelola-menu');
