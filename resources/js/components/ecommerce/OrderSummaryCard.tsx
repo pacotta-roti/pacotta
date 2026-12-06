@@ -5,7 +5,7 @@ import type { CartItem } from '@/types';
 
 export interface OrderSummaryCardProps {
     items: CartItem[];
-    deliveryType: 'delivery' | 'pickup';
+    deliveryType: 'delivery' | 'pick_up';
     formId: string;
     isSubmitting?: boolean;
 }

@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'whatsapp' => [
+        // Nomor WA admin untuk `wa.me`. Default dummy bila env tidak diisi.
+        'admin_number' => env('ADMIN_WHATSAPP_NUMBER', '6281234567890'),
+    ],
+
 ];

@@ -38,8 +38,8 @@ export function OrderConfirmationModal({
                         id="order-confirm-title"
                         className="text-[22px] leading-[1.35] font-bold tracking-tight text-[#1E1E1E]"
                     >
-                        Untuk konfirmasi lebih lanjut terkait kustomisasi,
-                        silakan klik tombol diskusi via WhatsApp.
+                        Untuk konfirmasi lebih lanjut terkait kostumisasi,
+                        silahkan klik tombol diskusi via whatsapp.
                     </h2>
                 </div>
 
@@ -50,7 +50,7 @@ export function OrderConfirmationModal({
                         onClick={onGoToTracking}
                         className="w-full cursor-pointer rounded-2xl bg-[#262321] px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-[#171514] active:scale-[0.99]"
                     >
-                        Lanjut ke lacak pesanan
+                        Lanjut ke Lacak Pesanan
                     </button>
 
                     <a
@@ -59,7 +59,7 @@ export function OrderConfirmationModal({
                         rel="noopener noreferrer"
                         className="block w-full rounded-2xl bg-[#D91B5C] px-5 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:bg-[#BE164F] active:scale-[0.99]"
                     >
-                        Diskusi Via WhatsApp
+                        Diskusi Via Whatsapp
                     </a>
                 </div>
             </div>

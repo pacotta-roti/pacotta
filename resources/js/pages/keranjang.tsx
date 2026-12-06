@@ -1,50 +1,36 @@
 ﻿// src/pages/Keranjang.tsx
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { CartItem } from '@/components/ecommerce/CartItem';
 import { CartSummary } from '@/components/ecommerce/CartSummary';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { dummyCart } from '@/data/dummy';
-import type { Cart, CartItem as CartItemType, CartAdditional } from '@/types';
-
-function recalculateCart(items: CartItemType[]): Cart {
-    const subtotal = items.reduce((sum, item) => {
-        const additionalCost = item.additional.reduce(
-            (aSum, a) => aSum + a.price,
-            0,
-        );
-        return sum + (item.product.price + additionalCost) * item.quantity;
-    }, 0);
-
-    const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
-
-    return {
-        items,
-        subtotal,
-        total: subtotal,
-        itemCount,
-    };
-}
+import { useCart } from '@/hooks/useCart';
+import { additionalPerCake } from '@/lib/cart';
+import type { Auth, CartAdditional } from '@/types';
 
 export default function Keranjang() {
-    const [cart, setCart] = useState<Cart>(dummyCart);
+    const page = usePage<{ auth: Auth }>();
 
-    const selectedItems = useMemo(
-        () => cart.items.filter((item) => item.selected),
-        [cart.items],
-    );
+    // Keranjang dari localStorage (`pacotta_cart`), bukan dummyCart.
+    const {
+        cart,
+        selectedItems,
+        selectedCount,
+        setSelected,
+        setAllSelected,
+        setQuantity,
+        setAdditional,
+        removeItem,
+    } = useCart();
 
     const allSelected =
         cart.items.length > 0 && selectedItems.length === cart.items.length;
     const someSelected =
         selectedItems.length > 0 && selectedItems.length < cart.items.length;
 
-    const selectedCakeCount = useMemo(
-        () => selectedItems.reduce((sum, item) => sum + item.quantity, 0),
-        [selectedItems],
-    );
+    const selectedCakeCount = selectedCount;
 
     const selectedBaseSubtotal = useMemo(
         () =>
@@ -57,79 +43,52 @@ export default function Keranjang() {
 
     const selectedAdditionalSubtotal = useMemo(
         () =>
-            selectedItems.reduce((sum, item) => {
-                const perCake = item.additional.reduce(
-                    (aSum, a) => aSum + a.price,
-                    0,
-                );
-                return sum + perCake * item.quantity;
-            }, 0),
+            selectedItems.reduce(
+                (sum, item) => sum + additionalPerCake(item) * item.quantity,
+                0,
+            ),
         [selectedItems],
     );
 
     const handleToggleSelectAll = () => {
-        const shouldSelectAll = !allSelected;
-        setCart((prev) => ({
-            ...prev,
-            items: prev.items.map((item) => ({
-                ...item,
-                selected: shouldSelectAll,
-            })),
-        }));
+        setAllSelected(!allSelected);
     };
 
     const handleToggleItem = (itemId: string) => {
-        setCart((prev) => ({
-            ...prev,
-            items: prev.items.map((item) =>
-                item.id === itemId
-                    ? { ...item, selected: !item.selected }
-                    : item,
-            ),
-        }));
+        const item = cart.items.find((i) => i.id === itemId);
+        setSelected(itemId, !(item?.selected ?? false));
     };
 
     const handleQuantityChange = (itemId: string, delta: number) => {
-        setCart((prev) => {
-            const nextItems = prev.items
-                .map((item) =>
-                    item.id === itemId
-                        ? {
-                              ...item,
-                              quantity: Math.max(0, item.quantity + delta),
-                          }
-                        : item,
-                )
-                .filter((item) => item.quantity > 0);
-            return recalculateCart(nextItems);
-        });
+        const item = cart.items.find((i) => i.id === itemId);
+        if (!item) return;
+        // min 0; `useCart.setQuantity` menghapus baris bila quantity=0.
+        setQuantity(itemId, item.quantity + delta);
     };
 
     const handleAdditionalChange = (
         itemId: string,
         additional: CartAdditional[],
     ) => {
-        setCart((prev) => {
-            const nextItems = prev.items.map((item) =>
-                item.id === itemId ? { ...item, additional } : item,
-            );
-            return recalculateCart(nextItems);
-        });
+        setAdditional(itemId, additional);
     };
 
     const handleRemove = (itemId: string) => {
-        setCart((prev) => {
-            const nextItems = prev.items.filter((item) => item.id !== itemId);
-            return recalculateCart(nextItems);
-        });
+        removeItem(itemId);
     };
 
     const handleCheckout = () => {
         if (selectedCakeCount === 0) return;
-        sessionStorage.setItem(
-            'pacotta_checkout_cart',
-            JSON.stringify(selectedItems),
-        );
+
+        // Saat klik checkout: belum login -> /login; login -> form pemesanan.
+        const isAuthenticated = Boolean(page.props.auth?.user);
+
+        if (!isAuthenticated) {
+            router.visit('/login');
+            return;
+        }
+
+        // Cart tetap di localStorage; /pemesanan membaca `pacotta_cart`.
         router.visit('/pemesanan', {
             preserveScroll: true,
         });
@@ -238,6 +197,7 @@ export default function Keranjang() {
                     {/* Kolom Kanan: Ringkasan Pesanan */}
                     <aside className="w-full shrink-0 lg:w-[360px] xl:w-[390px]">
                         <CartSummary
+                            items={cart.items}
                             selectedCakeCount={selectedCakeCount}
                             selectedBaseSubtotal={selectedBaseSubtotal}
                             selectedAdditionalSubtotal={

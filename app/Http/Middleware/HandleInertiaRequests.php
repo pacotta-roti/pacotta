@@ -54,7 +54,29 @@ class HandleInertiaRequests extends Middleware
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
+                'nomor_pesanan' => $request->session()->get('nomor_pesanan'),
             ],
+            // Nomor WA admin untuk Diskusi Via Whatsapp (wa.me).
+            'adminWhatsappNumber' => $this->adminWhatsappNumber(),
         ];
+    }
+
+    private function adminWhatsappNumber(): string
+    {
+        $number = config('services.whatsapp.admin_number', '6281234567890');
+
+        if (! is_string($number)) {
+            return '6281234567890';
+        }
+
+        $digits = preg_replace('/\D+/', '', $number) ?? '';
+
+        if (str_starts_with($digits, '0')) {
+            $digits = '62'.substr($digits, 1);
+        } elseif (str_starts_with($digits, '8')) {
+            $digits = '62'.$digits;
+        }
+
+        return $digits !== '' ? $digits : '6281234567890';
     }
 }

@@ -5,26 +5,23 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { OrderConfirmationModal } from '@/components/popups/OrderConfirmationModal';
 import { OrderSummaryCard } from '@/components/ecommerce/OrderSummaryCard';
-import { dummyCart, dummyStore, formatRupiah } from '@/data/dummy';
-import type { CartItem, CartAdditional } from '@/types';
+import { dummyStore, formatRupiah } from '@/data/dummy';
+import { readCart } from '@/lib/cart';
+import type { Auth, CartItem, CartAdditional } from '@/types';
 
-type DeliveryOption = 'delivery' | 'pickup';
+type DeliveryOption = 'delivery' | 'pick_up';
 
 interface OrderFormState {
-    customerName: string;
     customerPhone: string;
     deliveryType: DeliveryOption;
     deliveryAddress: string;
     scheduledDate: string;
-    scheduledTimeSlot: string;
 }
 
 interface OrderFormErrors {
-    customerName?: string;
     customerPhone?: string;
     deliveryAddress?: string;
     scheduledDate?: string;
-    scheduledTimeSlot?: string;
 }
 
 interface OrderItemPayload {
@@ -44,8 +41,7 @@ interface CustomKarakterPayload {
 }
 
 interface OrderSubmitPayload {
-    nama_pembeli: string;
-    kontak_pembeli: string;
+    kontak_pembeli?: string;
     metode_pengambilan: DeliveryOption;
     alamat_pengiriman?: string | null;
     tanggal_pelaksanaan: string;
@@ -53,46 +49,26 @@ interface OrderSubmitPayload {
     custom_karakter?: CustomKarakterPayload[];
 }
 
-interface PemesananProps {
-    cartItems?: CartItem[];
-}
-
-const TIME_SLOTS = [
-    '10.00â€“12.00',
-    '12.00â€“14.00',
-    '14.00â€“16.00',
-    '16.00â€“18.00',
-    '18.00â€“20.00',
-];
-
 const FORM_ID = 'form-pemesanan-pacotta';
 
-export default function Pemesanan({ cartItems }: PemesananProps) {
+export default function Pemesanan() {
     const page = usePage<{
-        cartItems?: CartItem[];
+        auth: Auth;
+        adminWhatsappNumber?: string;
+        flash?: { nomor_pesanan?: string | null };
     }>();
 
     const [storedItems, setStoredItems] = useState<CartItem[] | null>(null);
+    const [isCartReady, setIsCartReady] = useState(false);
 
-    // Muat cart items dari sessionStorage (dikirim dari keranjang saat checkout)
+    // Muat cart items dari localStorage `pacotta_cart` (item dicentang).
     useEffect(() => {
-        const stored = sessionStorage.getItem('pacotta_checkout_cart');
-        if (stored && !page.props.cartItems && !cartItems) {
-            try {
-                const parsed = JSON.parse(stored) as CartItem[];
-                if (Array.isArray(parsed) && parsed.length > 0) {
-                    setStoredItems(parsed);
-                    sessionStorage.removeItem('pacotta_checkout_cart');
-                }
-            } catch {
-                // Abaikan jika parse gagal
-            }
-        }
+        const cartItems = readCart().filter((item) => item.selected);
+        setStoredItems(cartItems);
+        setIsCartReady(true);
     }, []);
 
-    // Prioritas: items dari keranjang (sessionStorage/prop) > dummy fallback
-    const items: CartItem[] =
-        storedItems ?? page.props.cartItems ?? cartItems ?? dummyCart.items;
+    const items: CartItem[] = storedItems ?? [];
 
     const totalCartCount = useMemo(
         () =>
@@ -104,16 +80,17 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
     );
 
     const [form, setForm] = useState<OrderFormState>({
-        customerName: '',
-        customerPhone: '',
+        // Nama Lengkap dihilangkan; backend fallback `user.name`.
+        // Nomor WhatsApp opsional; prefill registrasi, fallback backend `no_whatsapp`.
+        customerPhone: page.props.auth.user?.no_whatsapp ?? '',
         deliveryType: 'delivery',
         deliveryAddress: '',
         scheduledDate: '',
-        scheduledTimeSlot: TIME_SLOTS[0],
     });
 
     const [errors, setErrors] = useState<OrderFormErrors>({});
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+    const [orderNumber, setOrderNumber] = useState('');
 
     const updateField = <K extends keyof OrderFormState>(
         field: K,
@@ -128,14 +105,9 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
     const validate = (): boolean => {
         const nextErrors: OrderFormErrors = {};
 
-        if (!form.customerName.trim()) {
-            nextErrors.customerName = 'Nama lengkap wajib diisi.';
-        }
-
+        // Nomor WhatsApp opsional; hanya validasi bila diisi.
         const cleanedPhone = form.customerPhone.replace(/\D/g, '');
-        if (!cleanedPhone) {
-            nextErrors.customerPhone = 'Nomor WhatsApp wajib diisi.';
-        } else if (cleanedPhone.length < 9) {
+        if (cleanedPhone.length > 0 && cleanedPhone.length < 9) {
             nextErrors.customerPhone = 'Nomor WhatsApp tidak valid.';
         }
 
@@ -143,16 +115,14 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
             nextErrors.deliveryAddress = 'Alamat pengiriman wajib diisi.';
         }
 
-        if (!form.scheduledDate) {
+        if (!form.scheduledDate.trim()) {
             nextErrors.scheduledDate =
                 form.deliveryType === 'delivery'
                     ? 'Tanggal pengiriman wajib diisi.'
                     : 'Tanggal diambil wajib diisi.';
         }
 
-        if (!form.scheduledTimeSlot) {
-            nextErrors.scheduledTimeSlot = 'Slot jam wajib dipilih.';
-        }
+        // Slot waktu dihilangkan.
 
         setErrors(nextErrors);
         return Object.keys(nextErrors).length === 0;
@@ -162,41 +132,42 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
     const [submitError, setSubmitError] = useState<string | null>(null);
 
     const buildOrderPayload = (): OrderSubmitPayload => {
-        const itemsPayload: OrderItemPayload[] = items.map(
-            (item: CartItem, _index: number) => {
-                const additionalItems = (item.additional ?? []).map(
-                    (additional: CartAdditional) => ({
-                        additional_id: parseInt(additional.id, 10) || 0,
-                        jumlah: 1,
-                    }),
-                );
+        const itemsPayload: OrderItemPayload[] = items.map((item: CartItem) => {
+            const additionalItems = (item.additional ?? []).map(
+                (additional: CartAdditional) => ({
+                    additional_id:
+                        additional.additionalId ??
+                        (parseInt(additional.id, 10) || 0),
+                    jumlah: 1,
+                }),
+            );
 
-                return {
-                    menu_id: parseInt(item.productId, 10),
-                    jumlah: item.quantity,
-                    catatan_item: item.notes ?? null,
-                    additional_items: additionalItems,
-                };
-            },
-        );
+            return {
+                menu_id: parseInt(item.productId, 10),
+                jumlah: item.quantity,
+                catatan_item: item.notes ?? null,
+                additional_items: additionalItems,
+            };
+        });
 
         const customKarakterPayload: CustomKarakterPayload[] = items
-            .map((item: CartItem, _index: number) => ({
-                item_id: _index + 1, // Placeholder; actual item_id assigned by backend
+            .map((item: CartItem, index: number) => ({
+                item_id: index + 1,
                 foto_referensi_path: null,
                 catatan: item.notes ?? null,
             }))
             .filter((c: CustomKarakterPayload) => c.catatan);
 
         return {
-            nama_pembeli: form.customerName.trim(),
+            // Nama Lengkap tidak dikirim; backend fallback `user.name`.
+            // Nomor WhatsApp opsional; kosong => backend fallback `no_whatsapp`.
             kontak_pembeli: form.customerPhone.trim(),
             metode_pengambilan: form.deliveryType,
             alamat_pengiriman:
                 form.deliveryType === 'delivery'
                     ? form.deliveryAddress.trim() || null
                     : null,
-            tanggal_pelaksanaan: form.scheduledDate,
+            tanggal_pelaksanaan: form.scheduledDate.trim(),
             items: itemsPayload,
             custom_karakter:
                 customKarakterPayload.length > 0
@@ -211,8 +182,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
         e.preventDefault();
         setSubmitError(null);
 
-        if (items.length === 0) return;
-
+        if (!isCartReady || items.length === 0) return;
         if (!validate()) return;
 
         setIsSubmitting(true);
@@ -220,7 +190,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
         try {
             const payload = buildOrderPayload();
 
-            await router.post(
+            router.post(
                 '/pemesanan',
                 payload as unknown as Record<
                     string,
@@ -228,20 +198,21 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                 >,
                 {
                     preserveScroll: true,
-                    onSuccess: () => {
+                    onSuccess: (newPage) => {
                         setIsSubmitting(false);
-                        // Redirect handled by backend redirect to /lacak-pesanan
+                        const flash = (newPage.props.flash ?? {}) as {
+                            nomor_pesanan?: string | null;
+                        };
+                        const nomor =
+                            flash.nomor_pesanan ??
+                            page.props.flash?.nomor_pesanan ??
+                            '';
+                        setOrderNumber(nomor);
+                        setIsConfirmModalOpen(true);
                     },
                     onError: (errors) => {
                         setIsSubmitting(false);
 
-                        // Map backend validation errors ke form fields
-                        if (errors.nama_pembeli) {
-                            setErrors((prev) => ({
-                                ...prev,
-                                customerName: errors.nama_pembeli[0],
-                            }));
-                        }
                         if (errors.kontak_pembeli) {
                             setErrors((prev) => ({
                                 ...prev,
@@ -277,15 +248,13 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
     const formattedSchedule = useMemo(() => {
         if (!form.scheduledDate) return '-';
         const dateObj = new Date(`${form.scheduledDate}T00:00:00`);
-        const dateText = Number.isNaN(dateObj.getTime())
-            ? form.scheduledDate
-            : new Intl.DateTimeFormat('id-ID', {
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-              }).format(dateObj);
-        return `${dateText} Â· ${form.scheduledTimeSlot}`;
-    }, [form.scheduledDate, form.scheduledTimeSlot]);
+        if (Number.isNaN(dateObj.getTime())) return form.scheduledDate;
+        return new Intl.DateTimeFormat('id-ID', {
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+        }).format(dateObj);
+    }, [form.scheduledDate]);
 
     const whatsappUrl = useMemo(() => {
         const normalizedStorePhone = dummyStore.phone
@@ -301,7 +270,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                 const perCake =
                     item.product.price +
                     item.additional.reduce((s, a) => s + a.price, 0);
-                return `${idx + 1}. ${item.product.name}${additionalText} x${item.quantity} — ${formatRupiah(perCake * item.quantity)}`;
+                return `${idx + 1}. ${item.product.name}${additionalText} x${item.quantity} - ${formatRupiah(perCake * item.quantity)}`;
             })
             .join('\n');
 
@@ -318,7 +287,6 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
         const message = [
             'Halo admin pacotta, saya ingin mengonfirmasi kustomisasi pesanan:',
             '',
-            `Nama: ${form.customerName}`,
             `No. WA: ${form.customerPhone}`,
             `Penerimaan: ${methodLabel}`,
             `${scheduleLabel}: ${formattedSchedule}`,
@@ -341,10 +309,9 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
             mobileBackHref="/keranjang"
             hideFooter
         >
-            <Head title="Form Pemesanan â€” pacotta" />
+            <Head title="Form Pemesanan — pacotta" />
 
             <div className="mx-auto max-w-[1280px] px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:py-8">
-                {/* Back Link (Desktop) */}
                 <Link
                     href="/keranjang"
                     className="mb-4 hidden items-center gap-1.5 text-xs font-medium text-[#7A7275] transition-colors hover:text-[#D91B5C] md:inline-flex"
@@ -353,12 +320,10 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                     <span>Kembali ke keranjang</span>
                 </Link>
 
-                {/* Eyebrow (Mobile) */}
                 <p className="mb-2 text-[10px] font-bold tracking-[0.12em] text-[#D91B5C] uppercase md:hidden">
                     DETAIL PEMESANAN
                 </p>
 
-                {/* Page Header */}
                 <header className="mb-7 lg:mb-8">
                     <h1 className="text-[36px] leading-[1.12] font-normal tracking-tight text-[#1E1E1E] sm:text-[42px]">
                         <span className="md:hidden">
@@ -384,9 +349,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                     </p>
                 </header>
 
-                {/* Main 2-Column Layout */}
                 <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-10">
-                    {/* Kolom Kiri: Form Pemesanan */}
                     <form
                         id={FORM_ID}
                         onSubmit={handleSubmit}
@@ -404,86 +367,46 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                 </h2>
                             </div>
 
-                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <div>
-                                    <label
-                                        htmlFor="customer-name"
-                                        className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
-                                    >
-                                        Nama lengkap{' '}
-                                        <span className="text-[#D91B5C]">
-                                            *
-                                        </span>
-                                    </label>
-                                    <input
-                                        id="customer-name"
-                                        type="text"
-                                        autoComplete="name"
-                                        placeholder="Aulia Putri"
-                                        value={form.customerName}
-                                        onChange={(e) =>
-                                            updateField(
-                                                'customerName',
-                                                e.target.value,
-                                            )
-                                        }
-                                        className={`w-full rounded-2xl border bg-white px-4 py-3 text-sm text-[#1E1E1E] placeholder:text-[#A39B9E] focus:outline-none ${
-                                            errors.customerName
-                                                ? 'border-[#D91B5C] ring-2 ring-[#D91B5C]/15'
-                                                : 'border-[#F7E5EC] focus:border-[#D91B5C]'
-                                        }`}
-                                    />
-                                    {errors.customerName && (
-                                        <p className="mt-1.5 text-[11px] text-[#D91B5C]">
-                                            {errors.customerName}
-                                        </p>
-                                    )}
-                                </div>
-
-                                <div>
-                                    <label
-                                        htmlFor="customer-phone"
-                                        className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
-                                    >
-                                        Nomor WhatsApp{' '}
-                                        <span className="text-[#D91B5C]">
-                                            *
-                                        </span>
-                                    </label>
-                                    <input
-                                        id="customer-phone"
-                                        type="tel"
-                                        autoComplete="tel"
-                                        placeholder="0812 3456 7890"
-                                        value={form.customerPhone}
-                                        onChange={(e) =>
-                                            updateField(
-                                                'customerPhone',
-                                                e.target.value,
-                                            )
-                                        }
-                                        className={`w-full rounded-2xl border bg-white px-4 py-3 text-sm text-[#1E1E1E] placeholder:text-[#A39B9E] focus:outline-none ${
-                                            errors.customerPhone
-                                                ? 'border-[#D91B5C] ring-2 ring-[#D91B5C]/15'
-                                                : 'border-[#F7E5EC] focus:border-[#D91B5C]'
-                                        }`}
-                                    />
-                                    {errors.customerPhone && (
-                                        <p className="mt-1.5 text-[11px] text-[#D91B5C]">
-                                            {errors.customerPhone}
-                                        </p>
-                                    )}
-                                </div>
+                            {/* Nama Lengkap dihilangkan. */}
+                            <div>
+                                <label
+                                    htmlFor="customer-phone"
+                                    className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
+                                >
+                                    Nomor WhatsApp{' '}
+                                    <span className="text-[#8A8A8E]">
+                                        (opsional)
+                                    </span>
+                                </label>
+                                <input
+                                    id="customer-phone"
+                                    type="tel"
+                                    autoComplete="tel"
+                                    placeholder="0812 3456 7890"
+                                    value={form.customerPhone}
+                                    onChange={(e) =>
+                                        updateField(
+                                            'customerPhone',
+                                            e.target.value,
+                                        )
+                                    }
+                                    className={`w-full rounded-2xl border bg-white px-4 py-3 text-sm text-[#1E1E1E] placeholder:text-[#A39B9E] focus:outline-none ${
+                                        errors.customerPhone
+                                            ? 'border-[#D91B5C] ring-2 ring-[#D91B5C]/15'
+                                            : 'border-[#F7E5EC] focus:border-[#D91B5C]'
+                                    }`}
+                                />
+                                {errors.customerPhone && (
+                                    <p className="mt-1.5 text-[11px] text-[#D91B5C]">
+                                        {errors.customerPhone}
+                                    </p>
+                                )}
                             </div>
 
                             <p className="mt-3 text-[11px] text-[#8A8A8E]">
-                                <span className="md:hidden">
-                                    Nomor aktif untuk diskusi dengan admin.
-                                </span>
-                                <span className="hidden md:inline">
-                                    Pastikan nomor aktif untuk diskusi dengan
-                                    admin.
-                                </span>
+                                Kosongkan untuk memakai nomor WhatsApp saat
+                                registrasi. Nomor aktif untuk diskusi dengan
+                                admin.
                             </p>
                         </section>
 
@@ -505,7 +428,6 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                 </h2>
                             </div>
 
-                            {/* Segmented Radio Tabs: Delivery / Pick-up */}
                             <div
                                 role="radiogroup"
                                 aria-label="Cara menerima pesanan"
@@ -517,7 +439,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                             value: 'delivery',
                                             label: 'Delivery',
                                         },
-                                        { value: 'pickup', label: 'Pick-up' },
+                                        { value: 'pick_up', label: 'Pick-up' },
                                     ] as const
                                 ).map((option) => {
                                     const active =
@@ -553,7 +475,6 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                 })}
                             </div>
 
-                            {/* Alamat Pengiriman (khusus Delivery) */}
                             {form.deliveryType === 'delivery' && (
                                 <div className="mt-5">
                                     <label
@@ -590,7 +511,6 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                 </div>
                             )}
 
-                            {/* Info Banner */}
                             <div className="mt-4 flex items-center gap-2.5 rounded-2xl bg-[#FDF2F5] px-4 py-3 text-xs font-medium text-[#D91B5C]">
                                 <Info className="h-4 w-4 shrink-0" />
                                 <span>
@@ -600,7 +520,7 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                 </span>
                             </div>
 
-                            {/* Tanggal & Slot Waktu (Label konsisten Desktop & Mobile) */}
+                            {/* Tanggal pengiriman: field TEKS; time picker dihilangkan. */}
                             <div className="mt-5">
                                 <label
                                     htmlFor="scheduled-date"
@@ -610,51 +530,28 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                                     <span className="text-[#D91B5C]">*</span>
                                 </label>
 
-                                <div
-                                    className={`flex flex-col divide-y divide-[#F7E5EC] overflow-hidden rounded-2xl border bg-white sm:flex-row sm:items-center sm:divide-x sm:divide-y-0 ${
-                                        errors.scheduledDate ||
-                                        errors.scheduledTimeSlot
+                                <input
+                                    id="scheduled-date"
+                                    type="text"
+                                    inputMode="numeric"
+                                    placeholder="YYYY-MM-DD"
+                                    value={form.scheduledDate}
+                                    onChange={(e) =>
+                                        updateField(
+                                            'scheduledDate',
+                                            e.target.value,
+                                        )
+                                    }
+                                    className={`w-full rounded-2xl border bg-white px-4 py-3 text-sm text-[#1E1E1E] placeholder:text-[#A39B9E] focus:outline-none ${
+                                        errors.scheduledDate
                                             ? 'border-[#D91B5C] ring-2 ring-[#D91B5C]/15'
-                                            : 'border-[#F7E5EC] focus-within:border-[#D91B5C]'
+                                            : 'border-[#F7E5EC] focus:border-[#D91B5C]'
                                     }`}
-                                >
-                                    <input
-                                        id="scheduled-date"
-                                        type="date"
-                                        value={form.scheduledDate}
-                                        onChange={(e) =>
-                                            updateField(
-                                                'scheduledDate',
-                                                e.target.value,
-                                            )
-                                        }
-                                        className="flex-1 bg-transparent px-4 py-3 text-sm text-[#1E1E1E] focus:outline-none"
-                                    />
+                                />
 
-                                    <select
-                                        aria-label="Pilih jam"
-                                        value={form.scheduledTimeSlot}
-                                        onChange={(e) =>
-                                            updateField(
-                                                'scheduledTimeSlot',
-                                                e.target.value,
-                                            )
-                                        }
-                                        className="bg-transparent px-4 py-3 text-sm text-[#1E1E1E] focus:outline-none sm:w-44"
-                                    >
-                                        {TIME_SLOTS.map((slot) => (
-                                            <option key={slot} value={slot}>
-                                                {slot}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-
-                                {(errors.scheduledDate ||
-                                    errors.scheduledTimeSlot) && (
+                                {errors.scheduledDate && (
                                     <p className="mt-1.5 text-[11px] text-[#D91B5C]">
-                                        {errors.scheduledDate ||
-                                            errors.scheduledTimeSlot}
+                                        {errors.scheduledDate}
                                     </p>
                                 )}
                             </div>
@@ -667,7 +564,6 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                         </div>
                     )}
 
-                    {/* Kolom Kanan: Ringkasan Pesanan + Scrollable Cart Items */}
                     <aside className="w-full shrink-0 lg:w-[360px] xl:w-[390px]">
                         <OrderSummaryCard
                             items={items}
@@ -678,14 +574,12 @@ export default function Pemesanan({ cartItems }: PemesananProps) {
                     </aside>
                 </div>
 
-                {/* Footnote Bawah (Desktop) */}
                 <p className="mt-8 hidden text-xs text-[#8A8A8E] lg:block">
                     Dengan melanjutkan, pesanan dikirim untuk ditinjau admin.
                     Pembayaran belum diperlukan.
                 </p>
             </div>
 
-            {/* Modal Konfirmasi Setelah Submit */}
             <OrderConfirmationModal
                 isOpen={isConfirmModalOpen}
                 whatsappUrl={whatsappUrl}

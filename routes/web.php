@@ -101,7 +101,7 @@ Route::middleware(['auth', 'active'])->group(function (): void {
 
     Route::get('/pemesanan', [PesananController::class, 'create'])->name('pemesanan');
     Route::post('/pemesanan', [PesananController::class, 'store'])->name('pemesanan.store');
-    Route::inertia('/lacak-pesanan', 'lacak-pesanan')->name('lacak-pesanan');
+    Route::get('/lacak-pesanan', [PesananController::class, 'lacak'])->name('lacak-pesanan');
 });
 
 /*

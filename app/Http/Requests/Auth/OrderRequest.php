@@ -19,9 +19,11 @@ class OrderRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
-            'nama_pembeli' => ['required', 'string', 'max:100'],
+            // Nama Lengkap dihilangkan dari form; fallback `$user->name`.
+            'nama_pembeli' => ['nullable', 'string', 'max:100'],
+            // Nomor WhatsApp opsional; fallback `$user->no_whatsapp`.
             'kontak_pembeli' => [
-                'required',
+                'nullable',
                 'string',
                 'max:20',
                 'regex:/^62[0-9]{8,13}$/',
@@ -34,7 +36,7 @@ class OrderRequest extends FormRequest
             ],
             'tanggal_pelaksanaan' => [
                 'required',
-                'date',
+                'date_format:Y-m-d',
                 'after_or_equal:tomorrow',
             ],
             'items' => ['required', 'array', 'min:1'],
@@ -60,12 +62,11 @@ class OrderRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'nama_pembeli.required' => 'Nama lengkap wajib diisi.',
-            'kontak_pembeli.required' => 'Nomor WhatsApp wajib diisi.',
             'kontak_pembeli.regex' => 'Nomor WhatsApp harus memakai format internasional, contoh 6281234567890.',
             'metode_pengambilan.required' => 'Cara menerima pesanan wajib dipilih.',
             'alamat_pengiriman.required_if' => 'Alamat pengiriman wajib diisi untuk pengiriman.',
             'tanggal_pelaksanaan.required' => 'Tanggal pelaksanaan wajib diisi.',
+            'tanggal_pelaksanaan.date_format' => 'Tanggal pelaksanaan harus format YYYY-MM-DD.',
             'tanggal_pelaksanaan.after_or_equal' => 'Tanggal pelaksanaan minimal H+1 (hari berikutnya).',
             'items.required' => 'Minimal satu item kue wajib dipilih.',
             'items.min' => 'Minimal satu item kue wajib dipilih.',
@@ -100,10 +101,20 @@ class OrderRequest extends FormRequest
     {
         $kontak = $this->input('kontak_pembeli');
 
-        if (is_string($kontak)) {
+        if (is_string($kontak) || $kontak === null) {
             $this->merge([
                 'kontak_pembeli' => $this->normalizeWhatsApp($kontak),
             ]);
+        }
+
+        // Frontend memakai `pick_up`; terima alias `pickup`.
+        if ($this->input('metode_pengambilan') === 'pickup') {
+            $this->merge(['metode_pengambilan' => 'pick_up']);
+        }
+
+        $nama = $this->input('nama_pembeli');
+        if (is_string($nama)) {
+            $this->merge(['nama_pembeli' => trim($nama)]);
         }
     }
 

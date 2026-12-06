@@ -4,11 +4,13 @@ export type AuthUser = {
     email: string;
     avatar?: string;
     email_verified_at: string | null;
+    no_whatsapp?: string | null;
+    is_admin?: boolean;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;
 };
 
 export type Auth = {
-    user: AuthUser;
+    user: AuthUser | null;
 };

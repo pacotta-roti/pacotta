@@ -2,8 +2,12 @@
 import { Link } from '@inertiajs/react';
 import { ArrowRight, Plus } from 'lucide-react';
 import { formatRupiah } from '@/data/dummy';
+import { additionalPerCake, lineSubtotal } from '@/lib/cart';
+import type { CartItem } from '@/types';
 
 export interface CartSummaryProps {
+    /** Kue dari localStorage. */
+    items: CartItem[];
     selectedCakeCount: number;
     selectedBaseSubtotal: number;
     selectedAdditionalSubtotal: number;
@@ -11,6 +15,7 @@ export interface CartSummaryProps {
 }
 
 export function CartSummary({
+    items,
     selectedCakeCount,
     selectedBaseSubtotal,
     selectedAdditionalSubtotal,
@@ -47,88 +52,134 @@ export function CartSummary({
                     Ringkasan pesanan
                 </h2>
 
+                {/* Daftar Kue Scrollable (dari localStorage) */}
+                <div className="mt-5 max-h-[250px] [scrollbar-width:thin] [scrollbar-color:#EBCBD6_transparent] space-y-3 overflow-y-auto pr-1">
+                    {items.length > 0 ? (
+                        items.map((item) => {
+                            const additionalCost = additionalPerCake(item);
+                            const additionalLabel = item.additional
+                                .map((a) => a.label)
+                                .join(', ');
+
+                            return (
+                                <div
+                                    key={item.id}
+                                    className="flex items-start gap-3 rounded-2xl bg-white/65 p-3"
+                                >
+                                    <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-[#F4ECEA]">
+                                        <img
+                                            src={item.product.image}
+                                            alt={item.product.name}
+                                            className="h-full w-full object-cover"
+                                        />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate text-sm font-semibold text-[#1E1E1E]">
+                                            {item.product.name}
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] text-[#7A7275]">
+                                            {item.quantity}x ·{' '}
+                                            {formatRupiah(item.product.price)}
+                                            {additionalCost > 0 &&
+                                                ` + ${formatRupiah(additionalCost)}`}
+                                        </p>
+                                        {additionalLabel && (
+                                            <p className="mt-0.5 line-clamp-1 text-[11px] text-[#8A7D81]">
+                                                + {additionalLabel}
+                                            </p>
+                                        )}
+                                    </div>
+                                    <span className="shrink-0 text-sm font-semibold text-[#1E1E1E]">
+                                        {formatRupiah(lineSubtotal(item))}
+                                    </span>
+                                </div>
+                            );
+                        })
+                    ) : (
+                        <div className="rounded-2xl border border-dashed border-[#EBCBD6] py-6 text-center text-xs text-[#8A7D81]">
+                            Belum ada kue di keranjang.
+                        </div>
+                    )}
+                </div>
+
                 {/* Rincian Biaya */}
-                <div className="lg:mt-16">
-                    <div className="space-y-3 border-[#F3DCE4] lg:border-t lg:pt-5">
-                        <div className="flex items-baseline justify-between text-sm lg:text-xs">
-                            <span className="text-[#7A7275]">
-                                <span className="lg:hidden">
-                                    Subtotal seluruh kue
-                                </span>
-                                <span className="hidden lg:inline">
-                                    Subtotal kue terpilih
-                                </span>
+                <div className="mt-6 space-y-3 border-[#F3DCE4] lg:border-t lg:pt-5">
+                    <div className="flex items-baseline justify-between text-sm lg:text-xs">
+                        <span className="text-[#7A7275]">
+                            <span className="lg:hidden">
+                                Subtotal seluruh kue
                             </span>
-                            <span className="font-semibold text-[#1E1E1E] lg:font-medium">
-                                {formatRupiah(selectedBaseSubtotal)}
+                            <span className="hidden lg:inline">
+                                Subtotal kue terpilih
                             </span>
-                        </div>
-
-                        <div className="flex items-baseline justify-between text-sm lg:text-xs">
-                            <span className="text-[#7A7275]">Additional</span>
-                            <span className="font-semibold text-[#1E1E1E] lg:font-medium">
-                                {formatRupiah(selectedAdditionalSubtotal)}
-                            </span>
-                        </div>
-
-                        {/* Baris Total sementara (Mobile) */}
-                        <div className="flex items-baseline justify-between pt-1 text-sm lg:hidden">
-                            <span className="text-[#7A7275]">
-                                Total sementara
-                            </span>
-                            <span className="font-semibold text-[#1E1E1E]">
-                                {formatRupiah(selectedTotal)}
-                            </span>
-                        </div>
-
-                        {/* Baris Ongkir (Desktop di atas divider, Mobile di bawah divider) */}
-                        <div className="flex items-baseline justify-between border-t border-[#F3DCE4] pt-4 text-sm lg:border-t-0 lg:pt-0 lg:text-xs">
-                            <span className="text-[#7A7275]">Ongkir</span>
-                            <span className="text-xs text-[#7A7275]">
-                                Menunggu admin
-                            </span>
-                        </div>
+                        </span>
+                        <span className="font-semibold text-[#1E1E1E] lg:font-medium">
+                            {formatRupiah(selectedBaseSubtotal)}
+                        </span>
                     </div>
 
-                    {/* Total Pilihanmu (Desktop) */}
-                    <div className="mt-4 hidden items-baseline justify-between border-t border-[#F3DCE4] pt-4 lg:flex">
-                        <span className="text-xs font-semibold text-[#1E1E1E]">
-                            Total pilihanmu
+                    <div className="flex items-baseline justify-between text-sm lg:text-xs">
+                        <span className="text-[#7A7275]">Additional</span>
+                        <span className="font-semibold text-[#1E1E1E] lg:font-medium">
+                            {formatRupiah(selectedAdditionalSubtotal)}
                         </span>
-                        <span className="text-xl font-bold tracking-tight text-[#1E1E1E]">
+                    </div>
+
+                    {/* Baris Total sementara (Mobile) */}
+                    <div className="flex items-baseline justify-between pt-1 text-sm lg:hidden">
+                        <span className="text-[#7A7275]">Total sementara</span>
+                        <span className="font-semibold text-[#1E1E1E]">
                             {formatRupiah(selectedTotal)}
                         </span>
                     </div>
 
-                    <p className="mt-4 text-[11px] leading-relaxed text-[#8A7D81] lg:mt-3">
-                        <span className="lg:hidden">
-                            Total akhir dikonfirmasi setelah review.
+                    {/* Baris Ongkir (Desktop di atas divider, Mobile di bawah divider) */}
+                    <div className="flex items-baseline justify-between border-t border-[#F3DCE4] pt-4 text-sm lg:border-t-0 lg:pt-0 lg:text-xs">
+                        <span className="text-[#7A7275]">Ongkir</span>
+                        <span className="text-xs text-[#7A7275]">
+                            Menunggu admin
                         </span>
-                        <span className="hidden lg:inline">
-                            Belum termasuk ongkir. Total akhir akan dikonfirmasi
-                            setelah pesanan ditinjau.
-                        </span>
-                    </p>
-
-                    {/* CTA Button Desktop */}
-                    <button
-                        type="button"
-                        disabled={!canCheckout}
-                        onClick={onCheckout}
-                        className={`mt-6 hidden w-full items-center justify-between rounded-2xl px-5 py-3.5 text-xs font-semibold transition-all lg:flex ${
-                            canCheckout
-                                ? 'cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]'
-                                : 'cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]'
-                        }`}
-                    >
-                        <span>
-                            {canCheckout
-                                ? `Checkout (${selectedCakeCount} kue)`
-                                : 'Pilih kue untuk checkout'}
-                        </span>
-                        {canCheckout && <ArrowRight className="h-4 w-4" />}
-                    </button>
+                    </div>
                 </div>
+
+                {/* Total Pilihanmu (Desktop) */}
+                <div className="mt-4 hidden items-baseline justify-between border-t border-[#F3DCE4] pt-4 lg:flex">
+                    <span className="text-xs font-semibold text-[#1E1E1E]">
+                        Total pilihanmu
+                    </span>
+                    <span className="text-xl font-bold tracking-tight text-[#1E1E1E]">
+                        {formatRupiah(selectedTotal)}
+                    </span>
+                </div>
+
+                <p className="mt-4 text-[11px] leading-relaxed text-[#8A7D81] lg:mt-3">
+                    <span className="lg:hidden">
+                        Total akhir dikonfirmasi setelah review.
+                    </span>
+                    <span className="hidden lg:inline">
+                        Belum termasuk ongkir. Total akhir akan dikonfirmasi
+                        setelah pesanan ditinjau.
+                    </span>
+                </p>
+
+                {/* CTA Button Desktop */}
+                <button
+                    type="button"
+                    disabled={!canCheckout}
+                    onClick={onCheckout}
+                    className={`mt-6 hidden w-full items-center justify-between rounded-2xl px-5 py-3.5 text-xs font-semibold transition-all lg:flex ${
+                        canCheckout
+                            ? 'cursor-pointer bg-[#D91B5C] text-white shadow-sm hover:bg-[#BE164F] active:scale-[0.99]'
+                            : 'cursor-not-allowed bg-[#E5DFDF] text-[#7A7275]'
+                    }`}
+                >
+                    <span>
+                        {canCheckout
+                            ? `Checkout (${selectedCakeCount} kue)`
+                            : 'Pilih kue untuk checkout'}
+                    </span>
+                    {canCheckout && <ArrowRight className="h-4 w-4" />}
+                </button>
             </div>
 
             {/* Area CTA Mobile (Di luar kartu blush sesuai mockup) */}
