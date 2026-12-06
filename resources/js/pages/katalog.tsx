@@ -1,5 +1,5 @@
 // src/pages/Katalog.tsx
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -8,6 +8,9 @@ import {
     CustomizationPanel,
     type CustomOrderPayload,
 } from '@/components/ecommerce/CustomizationPanel';
+import { useCart } from '@/hooks/useCart';
+import { createCartItemId } from '@/lib/cart';
+import type { CartAdditional, CartItem } from '@/types';
 import type { CatalogProduct } from '@/types/product';
 
 interface KatalogProps {
@@ -15,12 +18,17 @@ interface KatalogProps {
     categories: string[];
 }
 
+function numericAdditionalId(id: string): number | undefined {
+    const parsed = Number(id);
+    return Number.isFinite(parsed) ? parsed : undefined;
+}
+
 export default function Katalog({ products, categories }: KatalogProps) {
     const categoryOptions = ['Semua kue', ...categories];
     const [activeCategory, setActiveCategory] = useState<string>('Semua kue');
     const [selectedProduct, setSelectedProduct] =
         useState<CatalogProduct | null>(null);
-    const [cartCount, setCartCount] = useState<number>(0);
+    const { count: cartCount, addItem } = useCart();
     const [showAllMobile, setShowAllMobile] = useState<boolean>(false);
 
     const filteredProducts =
@@ -46,16 +54,34 @@ export default function Katalog({ products, categories }: KatalogProps) {
     };
 
     const handleAddToCart = (payload: CustomOrderPayload) => {
-        setCartCount((previous) => previous + payload.quantity);
+        // Hanya "additional" (tidak ada topping). Kitchen note -> catatan kue.
+        const additional: CartAdditional[] =
+            payload.selectedAdditionalItems.map((item) => ({
+                id: item.id,
+                label: item.label,
+                price: item.price,
+                additionalId: numericAdditionalId(item.id),
+            }));
 
-        const additionalList =
-            payload.selectedAdditionalItems
-                .map((item) => item.label)
-                .join(', ') || 'Tanpa additional item';
+        const kitchenNote = payload.kitchenNote?.trim();
 
-        alert(
-            `${payload.quantity}x ${payload.product.name} (${additionalList}) ditambahkan ke keranjang.`,
-        );
+        const cartItem: CartItem = {
+            id: createCartItemId(),
+            productId: payload.product.id,
+            product: payload.product,
+            quantity: payload.quantity,
+            selected: true,
+            additional,
+            selectedOptions: {},
+            notes: kitchenNote || undefined,
+        };
+
+        // Persist ke localStorage. `referenceFile`/`enableCustomDesign`
+        // tidak disimpan; kustomisasi dilanjutkan via WhatsApp admin.
+        addItem(cartItem);
+
+        // Setiap klik "Tambahkan ke keranjang" langsung ke halaman keranjang.
+        router.visit('/keranjang');
     };
 
     const isPanelOpen = selectedProduct !== null;
