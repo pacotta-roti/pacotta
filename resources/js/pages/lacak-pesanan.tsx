@@ -1,9 +1,9 @@
-import { Head } from '@inertiajs/react';
-import React from 'react';
-import { OrderTimeline } from '@/components/ecommerce/OrderTimeline';
-import { AppLayout } from '@/components/layout/AppLayout';
-import { formatRupiah } from '@/lib/format';
-import type { OrderStatus, TrackedOrder } from '@/types';
+import { Head } from "@inertiajs/react";
+import React from "react";
+import { OrderTimeline } from "@/components/ecommerce/OrderTimeline";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { formatRupiah } from "@/lib/format";
+import type { OrderStatus, TrackedOrder } from "@/types";
 
 interface LacakPesananProps {
     /** Fase 5: pesanan milik `auth.user`, diurutkan terbaru lebih dulu. */
@@ -12,31 +12,111 @@ interface LacakPesananProps {
     highlightNomorPesanan?: string | null;
 }
 
-type StatusPanel = 'diproses' | 'dikirim' | 'diambil' | 'selesai' | 'lainnya';
+type StatusPanel = "diproses" | "dikirim" | "diambil" | "selesai" | "lainnya";
+type CancellationVariant = "buyer" | "system" | "admin";
 
 function formatDate(value: string | null | undefined): string {
-    if (!value) return '-';
-    const date = new Date(value.includes('T') ? value : `${value}T00:00:00`);
+    if (!value) return "-";
+    const date = new Date(value.includes("T") ? value : `${value}T00:00:00`);
     if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
+    return date.toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
     });
+}
+
+function formatDateTime(value: string | null | undefined): string {
+    if (!value) return "-";
+    const normalized =
+        value.includes(" ") && !value.includes("T")
+            ? value.replace(" ", "T")
+            : value;
+    const hasTime = normalized.includes("T");
+    const date = new Date(hasTime ? normalized : `${normalized}T00:00:00`);
+    if (Number.isNaN(date.getTime())) return value;
+
+    const datePart = date.toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+    });
+
+    if (!hasTime) return datePart;
+
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+    return `${datePart}, ${hours}.${minutes}`;
 }
 
 function statusPanel(status: string): StatusPanel {
     const s = status.toLowerCase();
-    if (s === 'dikirim') return 'dikirim';
-    if (s === 'diambil') return 'diambil';
-    if (s === 'selesai') return 'selesai';
-    if (s === 'ditolak' || s === 'dibatalkan') return 'lainnya';
+    if (s === "dikirim") return "dikirim";
+    if (s === "diambil") return "diambil";
+    if (s === "selesai") return "selesai";
+    if (s === "ditolak" || s === "dibatalkan") return "lainnya";
     // Dibuat / Diterima / Diproses / lainnya -> panel "diproses".
-    return 'diproses';
+    return "diproses";
+}
+
+function isCancelledStatus(status: string): boolean {
+    const s = status.toLowerCase();
+    return s === "dibatalkan" || s === "ditolak";
+}
+
+function getCancellationInfo(order: TrackedOrder): {
+    variant: CancellationVariant;
+    timelineLabel: string;
+    heading: string;
+    subtitle: string;
+    highlightText?: string;
+    bodyText: string;
+} {
+    const statusLower = order.status.toLowerCase();
+    const actorLower = (order.dibatalkanOleh ?? "").toLowerCase();
+    const adminReason = order.catatanPenolakan?.trim();
+    const systemReason = order.alasanPembatalan?.trim();
+
+    if (
+        statusLower === "ditolak" ||
+        actorLower === "admin" ||
+        Boolean(adminReason)
+    ) {
+        return {
+            variant: "admin",
+            timelineLabel: "Dibatalkan oleh admin",
+            heading: "Pesanan dibatalkan oleh admin.",
+            subtitle: "Pesanan ini dibatalkan oleh admin.",
+            highlightText: `“${adminReason || systemReason || "banyak pembeli"}”`,
+            bodyText:
+                "Kamu tetap bisa melihat rincian pesanan di samping. Jika ingin memesan kembali, silakan buat pesanan baru.",
+        };
+    }
+
+    if (actorLower === "sistem" || Boolean(systemReason)) {
+        return {
+            variant: "system",
+            timelineLabel: "Dibatalkan oleh sistem",
+            heading: "Pesanan dibatalkan oleh sistem.",
+            subtitle: "Pesanan ini dibatalkan secara otomatis oleh sistem.",
+            highlightText: systemReason || "Pesananamu melewati batas bayaran",
+            bodyText:
+                "jika anda sudah melakukan pembayaran dan belum sempat mengkonfirmasi pembayaran silahkan hubungi admin melalui whatsapp",
+        };
+    }
+
+    return {
+        variant: "buyer",
+        timelineLabel: "Dibatalkan",
+        heading: "Pesananmu telah dibatalkan.",
+        subtitle: "Proses pesanan berhenti dan tidak akan dilanjutkan.",
+        bodyText:
+            "Kamu tetap bisa melihat rincian pesanan di samping. Jika ingin memesan kembali, silakan buat pesanan baru.",
+    };
 }
 
 function deliveryLabel(order: TrackedOrder): string {
-    return order.metodePengambilan === 'delivery' ? 'DELIVERY' : 'PICK UP';
+    return order.metodePengambilan === "delivery" ? "DELIVERY" : "PICK UP";
 }
 
 export default function LacakPesanan({
@@ -54,12 +134,12 @@ export default function LacakPesanan({
             if (found) return found;
         }
         const diproses = orderList.find(
-            (o) => o.status.toLowerCase() === 'diproses',
+            (o) => o.status.toLowerCase() === "diproses",
         );
         return diproses ?? orderList[0];
     }, [orderList, highlightNomorPesanan]);
 
-    const [searchOrder, setSearchOrder] = React.useState('');
+    const [searchOrder, setSearchOrder] = React.useState("");
     const [selectedOrder, setSelectedOrder] =
         React.useState<TrackedOrder | null>(initialOrder);
     const [highlightedNumber, setHighlightedNumber] = React.useState<
@@ -86,9 +166,9 @@ export default function LacakPesanan({
                 setIsDropdownOpen(false);
             }
         };
-        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener("mousedown", handleClickOutside);
         return () =>
-            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
     const handleSearch = (e: React.FormEvent) => {
@@ -101,7 +181,7 @@ export default function LacakPesanan({
             setSelectedOrder(order);
             setIsDropdownOpen(false);
         } else {
-            alert('Pesanan tidak ditemukan. Periksa kembali nomor pesanan.');
+            alert("Pesanan tidak ditemukan. Periksa kembali nomor pesanan.");
         }
     };
 
@@ -109,6 +189,10 @@ export default function LacakPesanan({
         setSelectedOrder(order);
         setIsDropdownOpen(false);
     };
+
+    const selectedIsCancelled = selectedOrder
+        ? isCancelledStatus(selectedOrder.status)
+        : false;
 
     return (
         <AppLayout>
@@ -120,21 +204,42 @@ export default function LacakPesanan({
                         <p className="text-[11px] font-bold tracking-wider text-[#E11D48] uppercase">
                             DARI DAPUR KAMI, UNTUKMU
                         </p>
-                        {selectedOrder && (
+
+                        {selectedIsCancelled && selectedOrder ? (
                             <>
-                                <p className="mt-1 text-xs font-medium text-[#E11D48] sm:hidden">
-                                    #{selectedOrder.orderNumber} / Dibuat{' '}
-                                    {formatDate(selectedOrder.createdAt)}
-                                </p>
-                                <p className="mt-1.5 hidden text-xs text-[#706F6C] sm:block">
-                                    #{selectedOrder.orderNumber} / Dibuat{' '}
-                                    {formatDate(selectedOrder.createdAt)}
+                                <h1 className="mt-1.5 text-4xl leading-tight font-bold text-[#1B1B18] sm:text-[42px]">
+                                    Pesanan dibatalkan.
+                                </h1>
+                                <p className="mt-2 text-xs text-[#706F6C]">
+                                    #{selectedOrder.orderNumber} / Dibuat{" "}
+                                    {formatDateTime(selectedOrder.createdAt)}
                                 </p>
                             </>
+                        ) : (
+                            <>
+                                {selectedOrder && (
+                                    <>
+                                        <p className="mt-1 text-xs font-medium text-[#E11D48] sm:hidden">
+                                            #{selectedOrder.orderNumber} /
+                                            Dibuat{" "}
+                                            {formatDate(
+                                                selectedOrder.createdAt,
+                                            )}
+                                        </p>
+                                        <p className="mt-1.5 hidden text-xs text-[#706F6C] sm:block">
+                                            #{selectedOrder.orderNumber} /
+                                            Dibuat{" "}
+                                            {formatDate(
+                                                selectedOrder.createdAt,
+                                            )}
+                                        </p>
+                                    </>
+                                )}
+                                <h1 className="mt-1 text-4xl leading-tight font-bold text-[#1B1B18] sm:text-4xl">
+                                    Ikuti perjalanan manisnya.
+                                </h1>
+                            </>
                         )}
-                        <h1 className="mt-1 text-4xl leading-tight font-bold text-[#1B1B18] sm:text-4xl">
-                            Ikuti perjalanan manisnya.
-                        </h1>
                     </div>
 
                     {/* Dropdown Cek Pesanan Lainnya Di Sini */}
@@ -150,7 +255,7 @@ export default function LacakPesanan({
                             <span>Cek Pesanan Lainnya Di Sini</span>
                             <svg
                                 className={`h-5 w-5 shrink-0 text-[#E11D48] transition-transform duration-200 ${
-                                    isDropdownOpen ? 'rotate-180' : ''
+                                    isDropdownOpen ? "rotate-180" : ""
                                 }`}
                                 viewBox="0 0 24 24"
                                 fill="none"
@@ -193,12 +298,12 @@ export default function LacakPesanan({
                                                 }
                                                 className={`flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition ${
                                                     isSelected
-                                                        ? 'bg-[#FDF2F5]'
-                                                        : 'hover:bg-[#FFF5F7]'
+                                                        ? "bg-[#FDF2F5]"
+                                                        : "hover:bg-[#FFF5F7]"
                                                 } ${
                                                     isHighlighted
-                                                        ? 'ring-1 ring-[#E11D48] ring-inset'
-                                                        : ''
+                                                        ? "ring-1 ring-[#E11D48] ring-inset"
+                                                        : ""
                                                 }`}
                                             >
                                                 <div>
@@ -264,13 +369,18 @@ export default function LacakPesanan({
 function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
     const panel = statusPanel(order.status);
     const methodLabel = deliveryLabel(order);
+    const cancelled = isCancelledStatus(order.status);
+    const cancellationInfo = cancelled ? getCancellationInfo(order) : null;
 
     return (
         <>
-            <OrderTimeline currentStatus={order.status as OrderStatus} />
+            <OrderTimeline
+                currentStatus={order.status as OrderStatus}
+                cancellationLabel={cancellationInfo?.timelineLabel ?? null}
+            />
 
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {panel === 'dikirim' ? (
+                {panel === "dikirim" ? (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
                         <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
                             <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
@@ -288,7 +398,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                             />
                         </div>
                     </div>
-                ) : panel === 'diambil' ? (
+                ) : panel === "diambil" ? (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
                         <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
                             <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
@@ -309,7 +419,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                             />
                         </div>
                     </div>
-                ) : panel === 'selesai' ? (
+                ) : panel === "selesai" ? (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
                         <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
                             <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
@@ -328,16 +438,28 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                             />
                         </div>
                     </div>
-                ) : panel === 'lainnya' ? (
-                    <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
-                        <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
-                            <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
-                                {order.status}
-                            </h2>
-                            <p className="mt-1 text-xs text-[#706F6C]">
-                                Status pesananmu: {order.status}
+                ) : panel === "lainnya" && cancellationInfo ? (
+                    <div className="flex min-h-[340px] flex-col justify-center rounded-2xl border border-[#F3E8EC] bg-white px-7 py-10 sm:px-10 sm:py-12 lg:col-span-7">
+                        <h2 className="text-xl font-bold text-[#1B1B18] sm:text-[22px]">
+                            {cancellationInfo.heading}
+                        </h2>
+                        <p className="mt-1.5 text-xs text-[#706F6C]">
+                            {cancellationInfo.subtitle}
+                        </p>
+
+                        {cancellationInfo.highlightText && (
+                            <p className="my-9 text-center text-lg font-bold text-[#1B1B18] sm:text-xl">
+                                {cancellationInfo.highlightText}
                             </p>
-                        </div>
+                        )}
+
+                        <p
+                            className={`${
+                                cancellationInfo.highlightText ? "" : "mt-8"
+                            } text-sm leading-relaxed text-[#52524E]`}
+                        >
+                            {cancellationInfo.bodyText}
+                        </p>
                     </div>
                 ) : (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
@@ -361,18 +483,21 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
 
                 {/* Detail pesanan */}
                 <div className="lg:col-span-5">
-                    <div className="rounded-2xl bg-[#FDF2F5] p-6">
+                    <div className="flex h-full flex-col justify-between rounded-2xl bg-[#FDF2F5] p-6 sm:p-7">
                         {/* Desktop */}
                         <div className="hidden lg:block">
-                            <h2 className="text-base font-bold text-[#1B1B18]">
+                            <h2 className="text-lg font-bold text-[#1B1B18]">
                                 Untuk momen istimewamu
                             </h2>
 
-                            <OrderItemsDesktop order={order} />
+                            <OrderItemsDesktop
+                                order={order}
+                                compact={cancelled}
+                            />
 
                             <div className="mt-5 space-y-1.5">
                                 <p className="text-[10px] font-bold tracking-wider text-[#E11D48] uppercase">
-                                    {methodLabel} •{' '}
+                                    {cancelled ? "JADWAL AWAL" : methodLabel} •{" "}
                                     {formatDate(
                                         order.tanggalPelaksanaan,
                                     ).toUpperCase()}
@@ -380,79 +505,80 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                                 <p className="text-xs font-semibold text-[#1B1B18]">
                                     {order.customerName} • {order.customerPhone}
                                 </p>
-                                {order.metodePengambilan === 'delivery' && (
+                                {order.metodePengambilan === "delivery" && (
                                     <p className="text-xs leading-relaxed text-[#706F6C]">
                                         {order.deliveryAddress ??
-                                            'Alamat belum diisi'}
+                                            "Alamat belum diisi"}
                                     </p>
                                 )}
                             </div>
 
-                            <div className="mt-5 flex items-center justify-between text-xs">
-                                <span className="text-[#706F6C]">Total</span>
-                                <span className="font-semibold text-[#1B1B18]">
-                                    {formatRupiah(order.total)}
-                                </span>
-                            </div>
+                            {!cancelled && (
+                                <div className="mt-5 flex items-center justify-between text-xs">
+                                    <span className="text-[#706F6C]">
+                                        Total
+                                    </span>
+                                    <span className="font-semibold text-[#1B1B18]">
+                                        {formatRupiah(order.total)}
+                                    </span>
+                                </div>
+                            )}
+                        </div>
 
-                            <div className="mt-6 space-y-2.5">
-                                {order.status === 'Dikirim' && (
-                                    <a
-                                        href="#lacak-pengiriman"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex w-full items-center justify-between rounded-xl bg-[#E11D48] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
+                        {/* Desktop Actions */}
+                        <div className="mt-8 hidden space-y-2.5 lg:block">
+                            {order.status === "Dikirim" && (
+                                <a
+                                    href="#lacak-pengiriman"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex w-full items-center justify-between rounded-xl bg-[#E11D48] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
+                                >
+                                    <span>Lacak Pengiriman Kue mu disini</span>
+                                    <svg
+                                        className="h-3.5 w-3.5 text-white"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2.2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
                                     >
-                                        <span>
-                                            Lacak Pengiriman Kue mu disini
-                                        </span>
-                                        <svg
-                                            className="h-3.5 w-3.5 text-white"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2.2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <line
-                                                x1="7"
-                                                y1="17"
-                                                x2="17"
-                                                y2="7"
-                                            />
-                                            <polyline points="7 7 17 7 17 17" />
-                                        </svg>
-                                    </a>
-                                )}
-                                {order.customerPhone && (
-                                    <a
-                                        href={`https://wa.me/${order.customerPhone.replace(/\D/g, '').replace(/^0/, '62')}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex w-full items-center justify-between rounded-xl bg-white px-4 py-3 text-xs font-semibold text-[#1B1B18] transition hover:bg-[#FFF9FA]"
+                                        <line x1="7" y1="17" x2="17" y2="7" />
+                                        <polyline points="7 7 17 7 17 17" />
+                                    </svg>
+                                </a>
+                            )}
+                            {order.customerPhone && (
+                                <a
+                                    href={`https://wa.me/${order.customerPhone.replace(/\D/g, "").replace(/^0/, "62")}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`flex w-full items-center justify-between rounded-xl px-5 py-3.5 text-xs font-semibold transition ${
+                                        cancelled
+                                            ? "bg-[#E11D48] text-white hover:bg-[#BE123C]"
+                                            : "bg-white text-[#1B1B18] hover:bg-[#FFF9FA]"
+                                    }`}
+                                >
+                                    <span>Diskusi via WhatsApp</span>
+                                    <svg
+                                        className={`h-3.5 w-3.5 ${
+                                            cancelled
+                                                ? "text-white"
+                                                : "text-[#1B1B18]"
+                                        }`}
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2.2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
                                     >
-                                        <span>Diskusi via WhatsApp</span>
-                                        <svg
-                                            className="h-3.5 w-3.5 text-[#1B1B18]"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2.2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <line
-                                                x1="7"
-                                                y1="17"
-                                                x2="17"
-                                                y2="7"
-                                            />
-                                            <polyline points="7 7 17 7 17 17" />
-                                        </svg>
-                                    </a>
-                                )}
-                            </div>
+                                        <line x1="7" y1="17" x2="17" y2="7" />
+                                        <polyline points="7 7 17 7 17 17" />
+                                    </svg>
+                                </a>
+                            )}
                         </div>
 
                         {/* Mobile */}
@@ -468,7 +594,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
 
                             <div className="mt-5 space-y-1.5">
                                 <p className="text-[10px] font-bold tracking-wider text-[#E11D48] uppercase">
-                                    {methodLabel} •{' '}
+                                    {cancelled ? "JADWAL AWAL" : methodLabel} •{" "}
                                     {formatDate(
                                         order.tanggalPelaksanaan,
                                     ).toUpperCase()}
@@ -476,10 +602,10 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                                 <p className="text-xs leading-relaxed text-[#706F6C]">
                                     {order.customerName}
                                     <br />
-                                    {order.metodePengambilan === 'delivery'
+                                    {order.metodePengambilan === "delivery"
                                         ? (order.deliveryAddress ??
-                                          'Alamat belum diisi')
-                                        : 'Ambil di toko'}
+                                          "Alamat belum diisi")
+                                        : "Ambil di toko"}
                                 </p>
                             </div>
                         </div>
@@ -487,7 +613,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
 
                     {/* Mobile actions */}
                     <div className="mt-4 space-y-2.5 lg:hidden">
-                        {order.status === 'Dikirim' && (
+                        {order.status === "Dikirim" && (
                             <a
                                 href="#lacak-pengiriman"
                                 target="_blank"
@@ -511,14 +637,22 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                         )}
                         {order.customerPhone && (
                             <a
-                                href={`https://wa.me/${order.customerPhone.replace(/\D/g, '').replace(/^0/, '62')}`}
+                                href={`https://wa.me/${order.customerPhone.replace(/\D/g, "").replace(/^0/, "62")}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex w-full items-center justify-between rounded-2xl border border-[#F3E8EC] bg-white px-5 py-4 text-xs font-semibold text-[#1B1B18]"
+                                className={`flex w-full items-center justify-between rounded-2xl px-5 py-4 text-xs font-semibold transition ${
+                                    cancelled
+                                        ? "bg-[#E11D48] text-white hover:bg-[#BE123C]"
+                                        : "border border-[#F3E8EC] bg-white text-[#1B1B18]"
+                                }`}
                             >
                                 <span>Diskusi via WhatsApp</span>
                                 <svg
-                                    className="h-3.5 w-3.5 text-[#1B1B18]"
+                                    className={`h-3.5 w-3.5 ${
+                                        cancelled
+                                            ? "text-white"
+                                            : "text-[#1B1B18]"
+                                    }`}
                                     viewBox="0 0 24 24"
                                     fill="none"
                                     stroke="currentColor"
@@ -538,60 +672,95 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
     );
 }
 
-function OrderItemsDesktop({ order }: { order: TrackedOrder }) {
+function OrderItemsDesktop({
+    order,
+    compact = false,
+}: {
+    order: TrackedOrder;
+    compact?: boolean;
+}) {
     if (order.items.length === 0) return null;
     return (
         <>
-            {order.items.map((item) => (
-                <div
-                    key={item.itemId}
-                    className="mt-4 flex items-start gap-3.5 border-b border-[#F5DCE3] pb-5 first:mt-4"
-                >
-                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white">
-                        <img
-                            src={item.imageUrl}
-                            alt={item.namaMenu}
-                            className="h-full w-full object-cover"
-                        />
+            {order.items.map((item) => {
+                const subtitleParts: string[] = [];
+                if (item.catatanItem) subtitleParts.push(item.catatanItem);
+                if (item.additionalItems.length > 0) {
+                    subtitleParts.push(
+                        item.additionalItems
+                            .map(
+                                (a) =>
+                                    `${a.namaItem}${
+                                        a.jumlah > 1 ? ` ×${a.jumlah}` : ""
+                                    }`,
+                            )
+                            .join(", "),
+                    );
+                }
+
+                return (
+                    <div
+                        key={item.itemId}
+                        className="mt-4 flex items-center gap-3.5 border-b border-[#F5DCE3] pb-5 first:mt-4"
+                    >
+                        <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white">
+                            <img
+                                src={item.imageUrl}
+                                alt={item.namaMenu}
+                                className="h-full w-full object-cover"
+                            />
+                        </div>
+                        <div className="flex-1">
+                            <p className="text-sm font-bold text-[#1B1B18]">
+                                {item.namaMenu}
+                            </p>
+                            {compact ? (
+                                subtitleParts.length > 0 && (
+                                    <p className="mt-1 text-xs text-[#706F6C]">
+                                        {subtitleParts.join(" · ")}
+                                    </p>
+                                )
+                            ) : (
+                                <>
+                                    <p className="mt-0.5 text-xs text-[#706F6C]">
+                                        {item.jumlah} ×{" "}
+                                        {formatRupiah(item.hargaSatuan)}
+                                    </p>
+                                    {item.additionalItems.length > 0 && (
+                                        <p className="mt-0.5 text-[11px] text-[#706F6C]">
+                                            Additional:{" "}
+                                            {item.additionalItems
+                                                .map(
+                                                    (a) =>
+                                                        `${a.namaItem}${
+                                                            a.jumlah > 1
+                                                                ? ` ×${a.jumlah}`
+                                                                : ""
+                                                        }`,
+                                                )
+                                                .join(", ")}
+                                        </p>
+                                    )}
+                                    {item.catatanItem && (
+                                        <p className="mt-0.5 text-[11px] text-[#706F6C]">
+                                            Catatan: {item.catatanItem}
+                                        </p>
+                                    )}
+                                    {item.customKarakter?.catatan && (
+                                        <p className="mt-0.5 text-[11px] text-[#706F6C]">
+                                            Kustomisasi:{" "}
+                                            {item.customKarakter.catatan}
+                                        </p>
+                                    )}
+                                    <p className="mt-1 text-right text-xs font-semibold text-[#1B1B18]">
+                                        {formatRupiah(item.subtotal)}
+                                    </p>
+                                </>
+                            )}
+                        </div>
                     </div>
-                    <div className="flex-1">
-                        <p className="text-sm font-bold text-[#1B1B18]">
-                            {item.namaMenu}
-                        </p>
-                        <p className="mt-0.5 text-xs text-[#706F6C]">
-                            {item.jumlah} × {formatRupiah(item.hargaSatuan)}
-                        </p>
-                        {item.additionalItems.length > 0 && (
-                            <p className="mt-0.5 text-[11px] text-[#706F6C]">
-                                Additional:{' '}
-                                {item.additionalItems
-                                    .map(
-                                        (a) =>
-                                            `${a.namaItem}${
-                                                a.jumlah > 1
-                                                    ? ` ×${a.jumlah}`
-                                                    : ''
-                                            }`,
-                                    )
-                                    .join(', ')}
-                            </p>
-                        )}
-                        {item.catatanItem && (
-                            <p className="mt-0.5 text-[11px] text-[#706F6C]">
-                                Catatan: {item.catatanItem}
-                            </p>
-                        )}
-                        {item.customKarakter?.catatan && (
-                            <p className="mt-0.5 text-[11px] text-[#706F6C]">
-                                Kustomisasi: {item.customKarakter.catatan}
-                            </p>
-                        )}
-                        <p className="mt-1 text-right text-xs font-semibold text-[#1B1B18]">
-                            {formatRupiah(item.subtotal)}
-                        </p>
-                    </div>
-                </div>
-            ))}
+                );
+            })}
         </>
     );
 }
@@ -617,7 +786,7 @@ function OrderItemsMobile({ order }: { order: TrackedOrder }) {
                             <p className="mt-0.5 text-[11px] leading-snug text-[#706F6C]">
                                 {item.additionalItems
                                     .map((a) => a.namaItem)
-                                    .join(', ')}{' '}
+                                    .join(", ")}{" "}
                                 ·
                             </p>
                         )}
@@ -634,13 +803,13 @@ function OrderItemsMobile({ order }: { order: TrackedOrder }) {
                         </div>
                         <div className="mt-1 flex items-center justify-between text-xs">
                             <span className="text-[#706F6C]">
-                                Jumlah{' '}
+                                Jumlah{" "}
                                 <strong className="ml-2 text-[#1B1B18]">
                                     {item.jumlah}
                                 </strong>
                             </span>
                             <span className="text-[#706F6C]">
-                                Subtotal{' '}
+                                Subtotal{" "}
                                 <strong className="ml-1 text-sm text-[#1B1B18]">
                                     {formatRupiah(item.subtotal)}
                                 </strong>

@@ -1,12 +1,12 @@
 export type OrderStatus =
-    | 'Dibuat'
-    | 'Diterima'
-    | 'Diproses'
-    | 'Dikirim'
-    | 'Diambil'
-    | 'Selesai'
-    | 'Ditolak'
-    | 'Dibatalkan';
+    | "Dibuat"
+    | "Diterima"
+    | "Diproses"
+    | "Dikirim"
+    | "Diambil"
+    | "Selesai"
+    | "Ditolak"
+    | "Dibatalkan";
 
 export type Order = {
     id: string;
@@ -23,12 +23,12 @@ export type Order = {
     pickupDate?: string;
     pickupTime?: string;
     deliveryAddress?: string;
-    paymentMethod: 'tunai' | 'transfer' | 'e-wallet';
-    paymentStatus: 'pending' | 'paid' | 'failed';
+    paymentMethod: "tunai" | "transfer" | "e-wallet";
+    paymentStatus: "pending" | "paid" | "failed";
     notes?: string;
 };
 
-import type { CartItem } from './cart';
+import type { CartItem } from "./cart";
 
 /**
  * Fase 5 — `/lacak-pesanan` (`PesananController@lacak`).
@@ -70,9 +70,20 @@ export type TrackedOrder = {
     createdAt: string;
     updatedAt: string;
     deliveryAddress: string | null;
-    metodePengambilan: 'delivery' | 'pick_up';
+    metodePengambilan: "delivery" | "pick_up";
     tanggalPelaksanaan: string;
     batasPembayaranPada: string | null;
     biayaPengiriman: number;
     items: TrackedOrderItem[];
+
+    dibatalkanOleh?:
+        | "Pembeli"
+        | "Sistem"
+        | "Admin"
+        | "pembeli"
+        | "sistem"
+        | "admin"
+        | null;
+    alasanPembatalan?: string | null;
+    catatanPenolakan?: string | null;
 };
