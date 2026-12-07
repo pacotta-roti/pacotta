@@ -3,10 +3,14 @@
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Admin\DaftarPesananController;
 use App\Http\Controllers\Admin\KelolaTokoController;
+use App\Http\Controllers\Admin\RekonsiliasiPembayaranController;
+use App\Http\Controllers\Admin\ValidasiPembayaranController;
 use App\Http\Controllers\Auth\CustomerAuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
+use App\Http\Controllers\BuktiPembayaranController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\MenuController;
+use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\PesananController;
 use App\Http\Controllers\ProductImageController;
 use Illuminate\Support\Facades\Route;
@@ -102,6 +106,24 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::get('/pemesanan', [PesananController::class, 'create'])->name('pemesanan');
     Route::post('/pemesanan', [PesananController::class, 'store'])->name('pemesanan.store');
     Route::get('/lacak-pesanan', [PesananController::class, 'lacak'])->name('lacak-pesanan');
+
+    /*
+    | Pembayaran manual (SKPL FR-13, FR-14, FR-17, FR-18, FR-27).
+    | Semua aksi memerlukan pemilik pesanan yang sedang login.
+    */
+    Route::get('/pembayaran/{pesanan}', [PembayaranController::class, 'show'])
+        ->middleware('batas-pembayaran')
+        ->name('pembayaran.show');
+    Route::post('/pembayaran/{pesanan}/konfirmasi', [PembayaranController::class, 'konfirmasi'])
+        ->name('pembayaran.konfirmasi');
+    Route::post('/pembayaran/{pesanan}/bukti', [PembayaranController::class, 'unggahBukti'])
+        ->name('pembayaran.bukti.store');
+    Route::post('/pembayaran/{pesanan}/bukti-ulang', [PembayaranController::class, 'unggahUlang'])
+        ->name('pembayaran.bukti.ulang');
+    Route::post('/pembayaran/{pesanan}/batal', [PembayaranController::class, 'batalkan'])
+        ->name('pembayaran.batal');
+    Route::get('/pembayaran/{pesanan}/bukti/{pembayaran}', [BuktiPembayaranController::class, 'show'])
+        ->name('pembayaran.bukti.show');
 });
 
 /*
@@ -132,6 +154,20 @@ Route::prefix('admin')
         // Daftar pesanan — pesanan yang sudah disetujui (status bukan Dibuat)
         Route::get('/daftar-pesanan', [DaftarPesananController::class, 'index'])->name('daftar-pesanan');
         Route::get('/daftar-pesanan/{pesanan}', [DaftarPesananController::class, 'show'])->name('daftar-pesanan.show');
+
+        // Pembayaran — validasi dana manual (FR-15, FR-16) dan rekonsiliasi (FR-35)
+        Route::post('/pembayaran/{pembayaran}/validasi', [ValidasiPembayaranController::class, 'validasi'])
+            ->name('pembayaran.validasi');
+        Route::post('/pembayaran/{pembayaran}/tolak', [ValidasiPembayaranController::class, 'tolak'])
+            ->name('pembayaran.tolak');
+        Route::get('/pembayaran/{pembayaran}/bukti', [BuktiPembayaranController::class, 'showAdmin'])
+            ->name('pembayaran.bukti');
+        Route::post('/rekonsiliasi', [RekonsiliasiPembayaranController::class, 'store'])
+            ->name('rekonsiliasi.store');
+        Route::patch('/rekonsiliasi/{rekonsiliasi}/selesai', [RekonsiliasiPembayaranController::class, 'selesaikan'])
+            ->name('rekonsiliasi.selesai');
+        Route::get('/rekonsiliasi/{rekonsiliasi}/bukti', [RekonsiliasiPembayaranController::class, 'buktiPenyelesaian'])
+            ->name('rekonsiliasi.bukti');
 
         // Pengaturan toko — kelola profil, jam operasional, dan informasi toko
 

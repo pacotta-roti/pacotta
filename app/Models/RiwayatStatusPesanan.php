@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Waktu;
 use Database\Factories\RiwayatStatusPesananFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -36,6 +37,31 @@ class RiwayatStatusPesanan extends Model
     protected $casts = [
         'diubah_pada' => 'datetime',
     ];
+
+    /**
+     * Catat satu transisi status. Tabel ini append-only, jadi selalu
+     * dibuatkan baris baru dan tidak pernah diubah/dihapus.
+     */
+    public static function catat(
+        Pesanan $pesanan,
+        ?string $statusLama,
+        string $statusBaru,
+        string $diubahOleh,
+        ?User $pembeli = null,
+        ?User $admin = null,
+        ?string $keterangan = null,
+    ): self {
+        return self::create([
+            'pesanan_id' => $pesanan->pesanan_id,
+            'status_lama' => $statusLama,
+            'status_baru' => $statusBaru,
+            'diubah_oleh' => $diubahOleh,
+            'pembeli_id' => $pembeli?->id,
+            'admin_id' => $admin?->id,
+            'keterangan' => $keterangan,
+            'diubah_pada' => Waktu::sekarang(),
+        ]);
+    }
 
     /**
      * @return BelongsTo<Pesanan, $this>
