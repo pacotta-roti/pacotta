@@ -21,7 +21,7 @@ class RegistrationTest extends TestCase
             'password_confirmation' => 'rahasia123',
         ]);
 
-        $response->assertRedirect(route('login'));
+        $response->assertRedirect(route('katalog'));
         $response->assertSessionHas('success');
 
         $this->assertDatabaseHas('users', [
@@ -34,6 +34,7 @@ class RegistrationTest extends TestCase
 
         $user = User::query()->where('email', 'budi@example.com')->firstOrFail();
 
+        $this->assertAuthenticatedAs($user);
         $this->assertTrue(Hash::check('rahasia123', $user->password));
     }
 
@@ -46,7 +47,9 @@ class RegistrationTest extends TestCase
             'password' => 'rahasia123',
             'password_confirmation' => 'rahasia123',
             'is_admin' => true,
-        ])->assertRedirect(route('login'));
+        ])->assertRedirect(route('katalog'));
+
+        $this->assertAuthenticated();
 
         $this->assertDatabaseHas('users', [
             'email' => 'nakal@example.com',

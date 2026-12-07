@@ -1,5 +1,5 @@
 // src/pages/Katalog.tsx
-import { Head, router } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -24,6 +24,10 @@ function numericAdditionalId(id: string): number | undefined {
 }
 
 export default function Katalog({ products, categories }: KatalogProps) {
+    const { flash } = usePage<{
+        flash?: { success?: string | null };
+    }>().props;
+
     const categoryOptions = ['Semua kue', ...categories];
     const [activeCategory, setActiveCategory] = useState<string>('Semua kue');
     const [selectedProduct, setSelectedProduct] =
@@ -91,6 +95,12 @@ export default function Katalog({ products, categories }: KatalogProps) {
             <Head title="Katalog & Kustomisasi — pacotta" />
 
             <div className="mx-auto max-w-[1280px] px-4 pt-5 pb-8 sm:px-6 lg:px-10 lg:py-8">
+                {flash?.success && (
+                    <div className="mb-5 rounded-2xl bg-[#FDF2F5] px-4 py-3 text-xs leading-relaxed font-medium text-[#D91B5C]">
+                        {flash.success}
+                    </div>
+                )}
+
                 <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-10">
                     {/* Kolom Kiri: Hero + Katalog */}
                     <div className="min-w-0 flex-1">

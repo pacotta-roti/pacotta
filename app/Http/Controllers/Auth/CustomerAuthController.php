@@ -21,7 +21,7 @@ class CustomerAuthController extends Controller
      */
     public function register(RegisterRequest $request): RedirectResponse
     {
-        User::create([
+        $user = User::create([
             'name' => $request->validated('name'),
             'email' => $request->validated('email'),
             'no_whatsapp' => $request->validated('no_whatsapp'),
@@ -29,9 +29,13 @@ class CustomerAuthController extends Controller
             'aktif' => true,
         ]);
 
+        Auth::login($user);
+
+        $request->session()->regenerate();
+
         return redirect()
-            ->route('login')
-            ->with('success', 'Akun berhasil dibuat. Silakan masuk.');
+            ->route('katalog')
+            ->with('success', 'Selamat datang, akun Anda berhasil dibuat.');
     }
 
     /**
