@@ -81,6 +81,43 @@ class LacakPesananTest extends TestCase
             );
     }
 
+    public function test_payment_attempts_cancel_status_and_payment_methods_diserialisasi(): void
+    {
+        config([
+            'pacotta.payment_methods.qris_image_path' => 'images/qris.png',
+            'pacotta.payment_methods.bca_account_name' => 'Pacotta',
+            'pacotta.payment_methods.bca_account_number' => '1234567890',
+            'pacotta.payment_methods.bca_instructions' => 'Transfer sesuai nominal.',
+        ]);
+
+        $pembeli = User::factory()->create();
+        $pesanan = $this->buatPesanan($pembeli, 'PCT-PAYMENT');
+        $pesanan->update(['status' => 'Diterima', 'total_harga' => 150000]);
+        $pesanan->pembayaran()->create([
+            'metode_bayar' => 'QRIS',
+            'file_bukti' => 'bukti-pembayaran/1/bukti.png',
+            'status_validasi' => 'Tidak Valid',
+            'diunggah_pada' => now(),
+            'divalidasi_pada' => now(),
+            'catatan_validasi' => 'Bukti tidak terbaca.',
+        ]);
+
+        $response = $this->actingAs($pembeli)->get(route('lacak-pesanan'));
+
+        $response->assertInertia(
+            fn (AssertableInertia $page) => $page
+                ->where('orders.0.id', (string) $pesanan->pesanan_id)
+                ->where('orders.0.status', 'Diterima')
+                ->where('orders.0.total', 150000)
+                ->where('orders.0.canCancel', false)
+                ->has('orders.0.paymentAttempts', 1)
+                ->where('orders.0.paymentAttempts.0.statusValidasi', 'Tidak Valid')
+                ->where('orders.0.paymentAttempts.0.catatanValidasi', 'Bukti tidak terbaca.')
+                ->where('paymentMethods.0.metode_bayar', 'QRIS')
+                ->where('paymentMethods.1.metode_bayar', 'BCA_TRANSFER'),
+        );
+    }
+
     public function test_highlight_nomor_pesanan_dari_query(): void
     {
         $pembeli = User::factory()->create();

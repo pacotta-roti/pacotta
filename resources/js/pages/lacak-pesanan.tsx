@@ -1,9 +1,9 @@
-import { Head, router } from "@inertiajs/react";
-import React from "react";
-import { OrderTimeline } from "@/components/ecommerce/OrderTimeline";
-import { AppLayout } from "@/components/layout/AppLayout";
-import { formatRupiah } from "@/lib/format";
-import type { OrderStatus, TrackedOrder } from "@/types";
+import { Head, router } from '@inertiajs/react';
+import React from 'react';
+import { OrderTimeline } from '@/components/ecommerce/OrderTimeline';
+import { AppLayout } from '@/components/layout/AppLayout';
+import { formatRupiah } from '@/lib/format';
+import type { OrderStatus, TrackedOrder } from '@/types';
 
 interface LacakPesananProps {
     /** Fase 5: pesanan milik `auth.user`, diurutkan terbaru lebih dulu. */
@@ -12,68 +12,111 @@ interface LacakPesananProps {
     highlightNomorPesanan?: string | null;
     /** Opsional: handler kustom saat pembatalan pesanan dikonfirmasi. */
     onCancelOrder?: (order: TrackedOrder) => void;
+    /** Instruksi QRIS + BCA yang aman ditampilkan, dari backend. */
+    paymentMethods?: PaymentMethodInstruction[];
+}
+
+interface PaymentMethodInstruction {
+    metode_bayar: 'QRIS' | 'BCA_TRANSFER';
+    nama_tampilan?: string;
+    qr_image_path?: string;
+    nama_bank?: string;
+    nama_pemilik_rekening?: string;
+    nomor_rekening?: string;
+    instruksi?: string | null;
 }
 
 type StatusPanel =
-    | "dibuat"
-    | "diterima"
-    | "diproses"
-    | "dikirim"
-    | "diambil"
-    | "selesai"
-    | "lainnya";
+    | 'dibuat'
+    | 'diterima'
+    | 'diproses'
+    | 'dikirim'
+    | 'diambil'
+    | 'selesai'
+    | 'lainnya';
 
-type PaymentMethodTab = "bca" | "qris";
-type CancellationVariant = "buyer" | "system" | "admin";
+type PaymentMethodTab = 'bca' | 'qris';
+type CancellationVariant = 'buyer' | 'system' | 'admin';
 
 function formatDate(value: string | null | undefined): string {
-    if (!value) return "-";
-    const date = new Date(value.includes("T") ? value : `${value}T00:00:00`);
+    if (!value) return '-';
+    const date = new Date(value.includes('T') ? value : `${value}T00:00:00`);
     if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
+    return date.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'Asia/Jakarta',
     });
 }
 
 function formatDateTime(value: string | null | undefined): string {
-    if (!value) return "-";
+    if (!value) return '-';
     const normalized =
-        value.includes(" ") && !value.includes("T")
-            ? value.replace(" ", "T")
+        value.includes(' ') && !value.includes('T')
+            ? value.replace(' ', 'T')
             : value;
-    const hasTime = normalized.includes("T");
+    const hasTime = normalized.includes('T');
     const date = new Date(hasTime ? normalized : `${normalized}T00:00:00`);
     if (Number.isNaN(date.getTime())) return value;
 
-    const datePart = date.toLocaleDateString("id-ID", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
+    const datePart = date.toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'Asia/Jakarta',
     });
 
     if (!hasTime) return datePart;
 
-    const hours = String(date.getHours()).padStart(2, "0");
-    const minutes = String(date.getMinutes()).padStart(2, "0");
-    return `${datePart}, ${hours}.${minutes}`;
+    const timePart = date
+        .toLocaleTimeString('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+            timeZone: 'Asia/Jakarta',
+        })
+        .replace(':', '.');
+    return `${datePart}, ${timePart}`;
 }
 
 function statusPanel(status: string): StatusPanel {
     const s = status.toLowerCase();
-    if (s === "dibuat") return "dibuat";
-    if (s === "diterima") return "diterima";
-    if (s === "dikirim") return "dikirim";
-    if (s === "diambil") return "diambil";
-    if (s === "selesai") return "selesai";
-    if (s === "ditolak" || s === "dibatalkan") return "lainnya";
-    return "diproses";
+    if (s === 'dibuat') return 'dibuat';
+    if (s === 'diterima') return 'diterima';
+    if (s === 'dikirim') return 'dikirim';
+    if (s === 'diambil') return 'diambil';
+    if (s === 'selesai') return 'selesai';
+    if (s === 'ditolak' || s === 'dibatalkan') return 'lainnya';
+    return 'diproses';
 }
 
 function isCancelledStatus(status: string): boolean {
     const s = status.toLowerCase();
-    return s === "dibatalkan" || s === "ditolak";
+    return s === 'dibatalkan' || s === 'ditolak';
+}
+
+function isPastDeadline(value: string | null | undefined): boolean {
+    if (!value) return false;
+    const deadline = new Date(value);
+    return !Number.isNaN(deadline.getTime()) && deadline.getTime() < Date.now();
+}
+
+function inertiaErrorMessage(
+    errors: Record<string, string | string[]>,
+    fallback: string,
+): string {
+    for (const value of Object.values(errors)) {
+        if (typeof value === 'string' && value) return value;
+        if (Array.isArray(value) && typeof value[0] === 'string')
+            return value[0];
+    }
+    return fallback;
+}
+
+function qrisImageSource(path: string | undefined): string {
+    if (!path) return '/images/qris.png';
+    return path.startsWith('/') ? path : `/${path}`;
 }
 
 function getCancellationInfo(order: TrackedOrder): {
@@ -85,67 +128,67 @@ function getCancellationInfo(order: TrackedOrder): {
     bodyText: string;
 } {
     const statusLower = order.status.toLowerCase();
-    const actorLower = (order.dibatalkanOleh ?? "").toLowerCase();
-    const adminReason = order.catatanPenolakan?.trim();
+    const actorLower = (order.dibatalkanOleh ?? '').toLowerCase();
+    const rejectionReason = order.catatanPenolakan?.trim();
     const systemReason = order.alasanPembatalan?.trim();
 
-    if (
-        statusLower === "ditolak" ||
-        actorLower === "admin" ||
-        Boolean(adminReason)
-    ) {
+    if (statusLower === 'ditolak') {
         return {
-            variant: "admin",
-            timelineLabel: "Dibatalkan oleh admin",
-            heading: "Pesanan dibatalkan oleh admin.",
-            subtitle: "Pesanan ini dibatalkan oleh admin.",
-            highlightText: `“${adminReason || systemReason || "banyak pembeli"}”`,
+            variant: 'admin',
+            timelineLabel: 'Ditolak oleh admin',
+            heading: 'Pesananmu ditolak.',
+            subtitle:
+                'Pesanan ini ditolak oleh admin dan tidak dapat dilanjutkan.',
+            highlightText: rejectionReason
+                ? `Alasan: ${rejectionReason}`
+                : undefined,
             bodyText:
-                "Kamu tetap bisa melihat rincian pesanan di samping. Jika ingin memesan kembali, silakan buat pesanan baru.",
+                'Kamu tetap bisa melihat rincian pesanan di samping. Jika ingin memesan kembali, silakan buat pesanan baru.',
         };
     }
 
-    if (actorLower === "sistem" || Boolean(systemReason)) {
+    if (actorLower === 'sistem' || Boolean(systemReason)) {
         return {
-            variant: "system",
-            timelineLabel: "Dibatalkan oleh sistem",
-            heading: "Pesanan dibatalkan oleh sistem.",
-            subtitle: "Pesanan ini dibatalkan secara otomatis oleh sistem.",
-            highlightText: systemReason || "Pesananamu melewati batas bayaran",
+            variant: 'system',
+            timelineLabel: 'Dibatalkan oleh sistem',
+            heading: 'Pesanan dibatalkan oleh sistem.',
+            subtitle: 'Pesanan ini dibatalkan secara otomatis oleh sistem.',
+            highlightText: systemReason || 'Pesananamu melewati batas bayaran',
             bodyText:
-                "jika anda sudah melakukan pembayaran dan belum sempat mengkonfirmasi pembayaran silahkan hubungi admin melalui whatsapp",
+                'jika anda sudah melakukan pembayaran dan belum sempat mengkonfirmasi pembayaran silahkan hubungi admin melalui whatsapp',
         };
     }
 
     return {
-        variant: "buyer",
-        timelineLabel: "Dibatalkan",
-        heading: "Pesananmu telah dibatalkan.",
-        subtitle: "Proses pesanan berhenti dan tidak akan dilanjutkan.",
+        variant: 'buyer',
+        timelineLabel: 'Dibatalkan',
+        heading: 'Pesananmu telah dibatalkan.',
+        subtitle: 'Proses pesanan berhenti dan tidak akan dilanjutkan.',
         bodyText:
-            "Kamu tetap bisa melihat rincian pesanan di samping. Jika ingin memesan kembali, silakan buat pesanan baru.",
+            'Kamu tetap bisa melihat rincian pesanan di samping. Jika ingin memesan kembali, silakan buat pesanan baru.',
     };
 }
 
 function deliveryLabel(order: TrackedOrder): string {
-    return order.metodePengambilan === "delivery" ? "DELIVERY" : "PICK UP";
+    return order.metodePengambilan === 'delivery' ? 'DELIVERY' : 'PICK UP';
 }
 
 function buildPaymentBreakdown(order: TrackedOrder): string {
     let kueTotal = 0;
-    let itemsSubtotal = 0;
+    let additionalTotal = 0;
     let customTotal = 0;
 
     for (const item of order.items) {
         kueTotal += item.hargaSatuan * item.jumlah;
-        itemsSubtotal += item.subtotal;
-        if (item.customKarakter?.hargaFinal) {
-            customTotal += item.customKarakter.hargaFinal;
-        }
+        additionalTotal += item.additionalItems.reduce(
+            (sum, additional) =>
+                sum + additional.hargaSatuan * additional.jumlah,
+            0,
+        );
+        customTotal += (item.customKarakter?.hargaFinal ?? 0) * item.jumlah;
     }
 
-    const additionalTotal = Math.max(0, itemsSubtotal - kueTotal - customTotal);
-    const ongkirTotal = Math.max(0, order.total - itemsSubtotal);
+    const ongkirTotal = order.biayaPengiriman;
 
     const parts: string[] = [];
     if (kueTotal > 0) parts.push(`Kue ${formatRupiah(kueTotal)}`);
@@ -154,13 +197,14 @@ function buildPaymentBreakdown(order: TrackedOrder): string {
     if (customTotal > 0) parts.push(`custom ${formatRupiah(customTotal)}`);
     if (ongkirTotal > 0) parts.push(`ongkir ${formatRupiah(ongkirTotal)}`);
 
-    return parts.join(" + ");
+    return parts.join(' + ');
 }
 
 export default function LacakPesanan({
     orders,
     highlightNomorPesanan = null,
     onCancelOrder,
+    paymentMethods = [],
 }: LacakPesananProps) {
     const orderList = React.useMemo(() => orders ?? [], [orders]);
 
@@ -173,12 +217,12 @@ export default function LacakPesanan({
             if (found) return found;
         }
         const diproses = orderList.find(
-            (o) => o.status.toLowerCase() === "diproses",
+            (o) => o.status.toLowerCase() === 'diproses',
         );
         return diproses ?? orderList[0];
     }, [orderList, highlightNomorPesanan]);
 
-    const [searchOrder, setSearchOrder] = React.useState("");
+    const [searchOrder, setSearchOrder] = React.useState('');
     const [selectedOrder, setSelectedOrder] =
         React.useState<TrackedOrder | null>(initialOrder);
     const [highlightedNumber, setHighlightedNumber] = React.useState<
@@ -205,9 +249,9 @@ export default function LacakPesanan({
                 setIsDropdownOpen(false);
             }
         };
-        document.addEventListener("mousedown", handleClickOutside);
+        document.addEventListener('mousedown', handleClickOutside);
         return () =>
-            document.removeEventListener("mousedown", handleClickOutside);
+            document.removeEventListener('mousedown', handleClickOutside);
     }, []);
 
     const handleSearch = (e: React.FormEvent) => {
@@ -220,7 +264,7 @@ export default function LacakPesanan({
             setSelectedOrder(order);
             setIsDropdownOpen(false);
         } else {
-            alert("Pesanan tidak ditemukan. Periksa kembali nomor pesanan.");
+            alert('Pesanan tidak ditemukan. Periksa kembali nomor pesanan.');
         }
     };
 
@@ -250,7 +294,7 @@ export default function LacakPesanan({
                                     Pesanan dibatalkan.
                                 </h1>
                                 <p className="mt-2 text-xs text-[#706F6C]">
-                                    #{selectedOrder.orderNumber} / Dibuat{" "}
+                                    #{selectedOrder.orderNumber} / Dibuat{' '}
                                     {formatDateTime(selectedOrder.createdAt)}
                                 </p>
                             </>
@@ -260,14 +304,14 @@ export default function LacakPesanan({
                                     <>
                                         <p className="mt-1 text-xs font-medium text-[#E11D48] sm:hidden">
                                             #{selectedOrder.orderNumber} /
-                                            Dibuat{" "}
+                                            Dibuat{' '}
                                             {formatDateTime(
                                                 selectedOrder.createdAt,
                                             )}
                                         </p>
                                         <p className="mt-1.5 hidden text-xs text-[#706F6C] sm:block">
                                             #{selectedOrder.orderNumber} /
-                                            Dibuat{" "}
+                                            Dibuat{' '}
                                             {formatDateTime(
                                                 selectedOrder.createdAt,
                                             )}
@@ -294,7 +338,7 @@ export default function LacakPesanan({
                             <span>Cek Pesanan Lainnya Di Sini</span>
                             <svg
                                 className={`h-5 w-5 shrink-0 text-[#E11D48] transition-transform duration-200 ${
-                                    isDropdownOpen ? "rotate-180" : ""
+                                    isDropdownOpen ? 'rotate-180' : ''
                                 }`}
                                 viewBox="0 0 24 24"
                                 fill="none"
@@ -337,12 +381,12 @@ export default function LacakPesanan({
                                                 }
                                                 className={`flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition ${
                                                     isSelected
-                                                        ? "bg-[#FDF2F5]"
-                                                        : "hover:bg-[#FFF5F7]"
+                                                        ? 'bg-[#FDF2F5]'
+                                                        : 'hover:bg-[#FFF5F7]'
                                                 } ${
                                                     isHighlighted
-                                                        ? "ring-1 ring-[#E11D48] ring-inset"
-                                                        : ""
+                                                        ? 'ring-1 ring-[#E11D48] ring-inset'
+                                                        : ''
                                                 }`}
                                             >
                                                 <div>
@@ -401,6 +445,7 @@ export default function LacakPesanan({
                     <TrackedOrderDetail
                         order={selectedOrder}
                         onCancelOrder={onCancelOrder}
+                        paymentMethods={paymentMethods}
                     />
                 )}
             </div>
@@ -411,32 +456,62 @@ export default function LacakPesanan({
 function TrackedOrderDetail({
     order,
     onCancelOrder,
+    paymentMethods = [],
 }: {
     order: TrackedOrder;
     onCancelOrder?: (order: TrackedOrder) => void;
+    paymentMethods?: PaymentMethodInstruction[];
 }) {
     const panel = statusPanel(order.status);
     const methodLabel = deliveryLabel(order);
     const cancelled = isCancelledStatus(order.status);
     const cancellationInfo = cancelled ? getCancellationInfo(order) : null;
 
-    const normalizedStatus = order.status.toLowerCase();
-    const canCancel =
-        normalizedStatus === "dibuat" || normalizedStatus === "diterima";
+    const canCancel = order.canCancel === true;
     const isCompactRightCard =
-        panel === "dibuat" || panel === "diterima" || cancelled;
+        panel === 'dibuat' || panel === 'diterima' || cancelled;
 
     const [paymentMethod, setPaymentMethod] =
-        React.useState<PaymentMethodTab>("qris");
+        React.useState<PaymentMethodTab>('qris');
     const [proofFile, setProofFile] = React.useState<File | null>(null);
+    const [proofError, setProofError] = React.useState<string | null>(null);
     const [isUploadingProof, setIsUploadingProof] = React.useState(false);
     const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+    const paymentAttempts = [...(order.paymentAttempts ?? [])].sort((a, b) => {
+        const aId = Number(a.pembayaranId);
+        const bId = Number(b.pembayaranId);
+        return (
+            (Number.isFinite(bId) ? bId : 0) - (Number.isFinite(aId) ? aId : 0)
+        );
+    });
+    const latestPayment = paymentAttempts[0] ?? null;
+    const paymentRejected = latestPayment?.statusValidasi === 'Tidak Valid';
+    const paymentPending = latestPayment?.statusValidasi === 'Menunggu';
+    const paymentValid = latestPayment?.statusValidasi === 'Valid';
+    const paymentRejectedReason = latestPayment?.catatanValidasi?.trim();
+    const paymentExpired = isPastDeadline(order.batasPembayaranPada);
+    const canUploadProof =
+        order.status === 'Diterima' &&
+        !paymentPending &&
+        !paymentValid &&
+        !paymentExpired &&
+        (!latestPayment || paymentRejected);
+
+    const qrisInstruction = paymentMethods.find(
+        (method) => method.metode_bayar === 'QRIS',
+    );
+    const bcaInstruction = paymentMethods.find(
+        (method) => method.metode_bayar === 'BCA_TRANSFER',
+    );
 
     const [isCancelModalOpen, setIsCancelModalOpen] = React.useState(false);
     const [isCancelling, setIsCancelling] = React.useState(false);
 
     React.useEffect(() => {
         setProofFile(null);
+        setProofError(null);
+        if (fileInputRef.current) fileInputRef.current.value = '';
     }, [order.orderNumber]);
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -445,27 +520,43 @@ function TrackedOrderDetail({
 
         const maxBytes = 5 * 1024 * 1024;
         if (file.size > maxBytes) {
-            alert("Ukuran berkas maksimal 5 MB.");
-            e.target.value = "";
+            setProofError('Ukuran berkas maksimal 5 MB.');
+            e.target.value = '';
             return;
         }
 
         setProofFile(file);
+        setProofError(null);
     };
 
     const handleUploadProof = () => {
-        if (!proofFile) return;
+        if (!proofFile || !canUploadProof) return;
 
         setIsUploadingProof(true);
+        setProofError(null);
+
+        const uploadUrl = paymentRejected
+            ? `/pembayaran/${encodeURIComponent(order.id)}/bukti-ulang`
+            : `/pembayaran/${encodeURIComponent(order.id)}/bukti`;
+
         router.post(
-            `/pesanan/${encodeURIComponent(order.orderNumber)}/pembayaran`,
+            uploadUrl,
             {
-                metode_bayar: paymentMethod === "bca" ? "BCA" : "QRIS",
-                bukti_transfer: proofFile,
+                metode_bayar: paymentMethod === 'bca' ? 'BCA_TRANSFER' : 'QRIS',
+                bukti: proofFile,
             },
             {
                 forceFormData: true,
                 preserveScroll: true,
+                onSuccess: () => {
+                    setProofFile(null);
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                },
+                onError: (errors) => {
+                    setProofError(
+                        inertiaErrorMessage(errors, 'Gagal mengunggah bukti.'),
+                    );
+                },
                 onFinish: () => {
                     setIsUploadingProof(false);
                 },
@@ -482,7 +573,7 @@ function TrackedOrderDetail({
 
         setIsCancelling(true);
         router.post(
-            `/pesanan/${encodeURIComponent(order.orderNumber)}/batalkan`,
+            `/pembayaran/${encodeURIComponent(order.id)}/batal`,
             {},
             {
                 preserveScroll: true,
@@ -495,7 +586,7 @@ function TrackedOrderDetail({
     };
 
     const breakdownText =
-        panel === "diterima" ? buildPaymentBreakdown(order) : "";
+        panel === 'diterima' ? buildPaymentBreakdown(order) : '';
 
     return (
         <>
@@ -505,7 +596,7 @@ function TrackedOrderDetail({
             />
 
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {panel === "dibuat" ? (
+                {panel === 'dibuat' ? (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
                         <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
                             <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
@@ -523,17 +614,31 @@ function TrackedOrderDetail({
                             />
                         </div>
                     </div>
-                ) : panel === "diterima" ? (
+                ) : panel === 'diterima' ? (
                     <div className="rounded-2xl border border-[#F3E8EC] bg-white p-6 sm:p-8 lg:col-span-7">
                         <h2 className="text-xl font-bold text-[#1B1B18] sm:text-2xl">
-                            Pesananmu sudah diterima.
+                            {paymentRejected
+                                ? 'Pembayaran Anda tidak valid'
+                                : 'Pesananmu sudah diterima'}
                         </h2>
                         <p className="mt-1.5 text-xs leading-relaxed text-[#706F6C]">
-                            Diskusi selesai, rincian biaya sudah disepakati.
-                            <br />
-                            Konfirmasi untuk melanjutkan pembayaran melalui
-                            transfer.
+                            {paymentRejected
+                                ? `Alasan: ${
+                                      paymentRejectedReason ||
+                                      'Bukti pembayaran tidak valid.'
+                                  }`
+                                : paymentPending
+                                  ? 'Bukti pembayaran sudah diunggah dan sedang diperiksa admin.'
+                                  : paymentValid
+                                    ? 'Pembayaran Anda valid. Pesanan sedang diproses.'
+                                    : 'Diskusi selesai, rincian biaya sudah disepakati. Konfirmasi untuk melanjutkan pembayaran melalui transfer.'}
                         </p>
+
+                        {paymentRejected && (
+                            <p className="mt-3 text-xl font-bold text-[#E11D48] sm:text-2xl">
+                                Silahkan unggah ulang bukti bayar yang valid!
+                            </p>
+                        )}
 
                         {/* Ringkasan Total Pembayaran */}
                         <div className="mt-6 flex flex-col justify-between gap-2 rounded-2xl bg-[#FDF2F5] px-6 py-4 sm:flex-row sm:items-center">
@@ -556,11 +661,11 @@ function TrackedOrderDetail({
                         <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-2xl bg-[#FDF2F5] p-1.5">
                             <button
                                 type="button"
-                                onClick={() => setPaymentMethod("bca")}
+                                onClick={() => setPaymentMethod('bca')}
                                 className={`flex cursor-pointer items-center justify-center rounded-xl py-3 transition ${
-                                    paymentMethod === "bca"
-                                        ? "border border-[#F5DCE3] bg-white shadow-2xs"
-                                        : "bg-transparent hover:bg-white/50"
+                                    paymentMethod === 'bca'
+                                        ? 'border border-[#F5DCE3] bg-white shadow-2xs'
+                                        : 'bg-transparent hover:bg-white/50'
                                 }`}
                             >
                                 <img
@@ -572,11 +677,11 @@ function TrackedOrderDetail({
 
                             <button
                                 type="button"
-                                onClick={() => setPaymentMethod("qris")}
+                                onClick={() => setPaymentMethod('qris')}
                                 className={`flex cursor-pointer items-center justify-center rounded-xl py-3 transition ${
-                                    paymentMethod === "qris"
-                                        ? "border border-[#F5DCE3] bg-white shadow-2xs"
-                                        : "bg-transparent hover:bg-white/50"
+                                    paymentMethod === 'qris'
+                                        ? 'border border-[#F5DCE3] bg-white shadow-2xs'
+                                        : 'bg-transparent hover:bg-white/50'
                                 }`}
                             >
                                 <img
@@ -588,17 +693,37 @@ function TrackedOrderDetail({
                         </div>
 
                         {/* Detail Rekening BCA atau QRIS Statis */}
-                        {paymentMethod === "bca" ? (
-                            <div className="mt-4 flex items-center justify-center rounded-2xl border border-[#F5DCE3] bg-white px-6 py-9 text-center">
-                                <p className="text-base font-bold tracking-wide text-[#1B1B18] sm:text-lg">
-                                    BCA &nbsp;·&nbsp; 1234567890 &nbsp;·&nbsp;
-                                    a.n. Pacotta
-                                </p>
+                        {paymentMethod === 'bca' ? (
+                            <div className="mt-4 rounded-2xl border border-[#F5DCE3] bg-white px-6 py-9 text-center">
+                                {bcaInstruction ? (
+                                    <>
+                                        <p className="text-base font-bold tracking-wide text-[#1B1B18] sm:text-lg">
+                                            {bcaInstruction.nama_bank ?? 'BCA'}{' '}
+                                            · {bcaInstruction.nomor_rekening} ·
+                                            a.n.{' '}
+                                            {
+                                                bcaInstruction.nama_pemilik_rekening
+                                            }
+                                        </p>
+                                        {bcaInstruction.instruksi && (
+                                            <p className="mt-3 text-xs leading-relaxed text-[#706F6C]">
+                                                {bcaInstruction.instruksi}
+                                            </p>
+                                        )}
+                                    </>
+                                ) : (
+                                    <p className="text-xs text-[#706F6C]">
+                                        Detail rekening BCA belum dikonfigurasi
+                                        admin.
+                                    </p>
+                                )}
                             </div>
                         ) : (
                             <div className="mt-4 flex items-center justify-center rounded-2xl bg-[#FDF2F5] p-6 sm:p-8">
                                 <img
-                                    src="/images/qris.png"
+                                    src={qrisImageSource(
+                                        qrisInstruction?.qr_image_path,
+                                    )}
                                     alt="QRIS Statis Pacotta"
                                     className="max-h-[420px] w-auto rounded-xl object-contain"
                                 />
@@ -606,86 +731,107 @@ function TrackedOrderDetail({
                         )}
 
                         {/* Unggah Bukti Transfer */}
-                        <div className="mt-4 rounded-2xl border border-[#F5DCE3] bg-white p-4 sm:px-6 sm:py-5">
-                            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                                <div className="flex items-center gap-3.5">
-                                    <svg
-                                        className="h-5 w-5 shrink-0 text-[#E11D48]"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2.2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    >
-                                        <line x1="12" y1="19" x2="12" y2="5" />
-                                        <polyline points="5 12 12 5 19 12" />
-                                    </svg>
-                                    <div>
-                                        <p className="text-sm font-bold text-[#1B1B18]">
-                                            Unggah Bukti Transfer
-                                        </p>
-                                        <p className="mt-0.5 text-xs text-[#706F6C]">
-                                            JPG, PNG, atau PDF · Maksimal 5 MB
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
-                                    onChange={handleFileChange}
-                                    className="hidden"
-                                />
-
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        fileInputRef.current?.click()
-                                    }
-                                    className="shrink-0 cursor-pointer rounded-xl border border-[#F5DCE3] bg-white px-5 py-2.5 text-xs font-semibold text-[#1B1B18] transition hover:bg-[#FFF9FA]"
-                                >
-                                    Pilih berkas
-                                </button>
-                            </div>
-
-                            {proofFile && (
-                                <div className="mt-4 flex flex-col justify-between gap-3 border-t border-[#F5DCE3] pt-3.5 sm:flex-row sm:items-center">
-                                    <div className="flex items-center gap-2 text-xs text-[#1B1B18]">
-                                        <span className="truncate font-medium">
-                                            {proofFile.name}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setProofFile(null);
-                                                if (fileInputRef.current) {
-                                                    fileInputRef.current.value =
-                                                        "";
-                                                }
-                                            }}
-                                            className="cursor-pointer font-bold text-[#E11D48] hover:underline"
+                        {canUploadProof && (
+                            <div className="mt-4 rounded-2xl border border-[#F5DCE3] bg-white p-4 sm:px-6 sm:py-5">
+                                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                                    <div className="flex items-center gap-3.5">
+                                        <svg
+                                            className="h-5 w-5 shrink-0 text-[#E11D48]"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2.2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
                                         >
-                                            Hapus
-                                        </button>
+                                            <line
+                                                x1="12"
+                                                y1="19"
+                                                x2="12"
+                                                y2="5"
+                                            />
+                                            <polyline points="5 12 12 5 19 12" />
+                                        </svg>
+                                        <div>
+                                            <p className="text-sm font-bold text-[#1B1B18]">
+                                                Unggah Bukti Transfer
+                                            </p>
+                                            <p className="mt-0.5 text-xs text-[#706F6C]">
+                                                JPG, PNG, atau PDF · Maksimal 5
+                                                MB
+                                            </p>
+                                        </div>
                                     </div>
+
+                                    <input
+                                        ref={fileInputRef}
+                                        type="file"
+                                        accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf"
+                                        onChange={handleFileChange}
+                                        className="hidden"
+                                    />
 
                                     <button
                                         type="button"
-                                        disabled={isUploadingProof}
-                                        onClick={handleUploadProof}
-                                        className="cursor-pointer rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                                        onClick={() =>
+                                            fileInputRef.current?.click()
+                                        }
+                                        className="shrink-0 cursor-pointer rounded-xl border border-[#F5DCE3] bg-white px-5 py-2.5 text-xs font-semibold text-[#1B1B18] transition hover:bg-[#FFF9FA]"
                                     >
-                                        {isUploadingProof
-                                            ? "Mengunggah..."
-                                            : "Kirim Bukti Pembayaran"}
+                                        Pilih berkas
                                     </button>
                                 </div>
-                            )}
-                        </div>
+
+                                {proofFile && (
+                                    <div className="mt-4 flex flex-col justify-between gap-3 border-t border-[#F5DCE3] pt-3.5 sm:flex-row sm:items-center">
+                                        <div className="flex items-center gap-2 text-xs text-[#1B1B18]">
+                                            <span className="truncate font-medium">
+                                                {proofFile.name}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setProofFile(null);
+                                                    if (fileInputRef.current) {
+                                                        fileInputRef.current.value =
+                                                            '';
+                                                    }
+                                                }}
+                                                className="cursor-pointer font-bold text-[#E11D48] hover:underline"
+                                            >
+                                                Hapus
+                                            </button>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            disabled={isUploadingProof}
+                                            onClick={handleUploadProof}
+                                            className="cursor-pointer rounded-xl bg-[#E11D48] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                                        >
+                                            {isUploadingProof
+                                                ? 'Mengunggah...'
+                                                : 'Kirim Bukti Pembayaran'}
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {proofError && (
+                            <p className="mt-3 text-[11px] text-[#D91B5C]">
+                                {proofError}
+                            </p>
+                        )}
+
+                        {paymentPending && !canUploadProof && (
+                            <p className="mt-3 text-[11px] text-[#706F6C]">
+                                Tidak ada upload ulang sampai admin memutuskan
+                                proof `Menunggu`.
+                            </p>
+                        )}
                     </div>
-                ) : panel === "dikirim" ? (
+                ) : panel === 'dikirim' ? (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
                         <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
                             <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
@@ -703,7 +849,7 @@ function TrackedOrderDetail({
                             />
                         </div>
                     </div>
-                ) : panel === "diambil" ? (
+                ) : panel === 'diambil' ? (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
                         <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
                             <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
@@ -724,7 +870,7 @@ function TrackedOrderDetail({
                             />
                         </div>
                     </div>
-                ) : panel === "selesai" ? (
+                ) : panel === 'selesai' ? (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
                         <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
                             <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
@@ -743,7 +889,7 @@ function TrackedOrderDetail({
                             />
                         </div>
                     </div>
-                ) : panel === "lainnya" && cancellationInfo ? (
+                ) : panel === 'lainnya' && cancellationInfo ? (
                     <div className="flex min-h-[340px] flex-col justify-center rounded-2xl border border-[#F3E8EC] bg-white px-7 py-10 sm:px-10 sm:py-12 lg:col-span-7">
                         <h2 className="text-xl font-bold text-[#1B1B18] sm:text-[22px]">
                             {cancellationInfo.heading}
@@ -760,7 +906,7 @@ function TrackedOrderDetail({
 
                         <p
                             className={`${
-                                cancellationInfo.highlightText ? "" : "mt-8"
+                                cancellationInfo.highlightText ? '' : 'mt-8'
                             } text-sm leading-relaxed text-[#52524E]`}
                         >
                             {cancellationInfo.bodyText}
@@ -802,7 +948,7 @@ function TrackedOrderDetail({
 
                             <div className="mt-5 space-y-1.5">
                                 <p className="text-[10px] font-bold tracking-wider text-[#E11D48] uppercase">
-                                    {cancelled ? "JADWAL AWAL" : methodLabel} •{" "}
+                                    {cancelled ? 'JADWAL AWAL' : methodLabel} •{' '}
                                     {formatDate(
                                         order.tanggalPelaksanaan,
                                     ).toUpperCase()}
@@ -810,10 +956,10 @@ function TrackedOrderDetail({
                                 <p className="text-xs font-semibold text-[#1B1B18]">
                                     {order.customerName} • {order.customerPhone}
                                 </p>
-                                {order.metodePengambilan === "delivery" && (
+                                {order.metodePengambilan === 'delivery' && (
                                     <p className="text-xs leading-relaxed text-[#706F6C]">
                                         {order.deliveryAddress ??
-                                            "Alamat belum diisi"}
+                                            'Alamat belum diisi'}
                                     </p>
                                 )}
                             </div>
@@ -830,7 +976,7 @@ function TrackedOrderDetail({
                             )}
 
                             <div className="mt-6 space-y-2.5">
-                                {order.status === "Dikirim" && (
+                                {order.status === 'Dikirim' && (
                                     <a
                                         href="#lacak-pengiriman"
                                         target="_blank"
@@ -861,21 +1007,21 @@ function TrackedOrderDetail({
                                 )}
                                 {order.customerPhone && (
                                     <a
-                                        href={`https://wa.me/${order.customerPhone.replace(/\D/g, "").replace(/^0/, "62")}`}
+                                        href={`https://wa.me/${order.customerPhone.replace(/\D/g, '').replace(/^0/, '62')}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-xs font-semibold transition ${
                                             isCompactRightCard
-                                                ? "bg-[#E11D48] text-white hover:bg-[#BE123C]"
-                                                : "bg-white text-[#1B1B18] hover:bg-[#FFF9FA]"
+                                                ? 'bg-[#E11D48] text-white hover:bg-[#BE123C]'
+                                                : 'bg-white text-[#1B1B18] hover:bg-[#FFF9FA]'
                                         }`}
                                     >
                                         <span>Diskusi via WhatsApp</span>
                                         <svg
                                             className={`h-3.5 w-3.5 ${
                                                 isCompactRightCard
-                                                    ? "text-white"
-                                                    : "text-[#1B1B18]"
+                                                    ? 'text-white'
+                                                    : 'text-[#1B1B18]'
                                             }`}
                                             viewBox="0 0 24 24"
                                             fill="none"
@@ -910,7 +1056,7 @@ function TrackedOrderDetail({
 
                             <div className="mt-5 space-y-1.5">
                                 <p className="text-[10px] font-bold tracking-wider text-[#E11D48] uppercase">
-                                    {cancelled ? "JADWAL AWAL" : methodLabel} •{" "}
+                                    {cancelled ? 'JADWAL AWAL' : methodLabel} •{' '}
                                     {formatDate(
                                         order.tanggalPelaksanaan,
                                     ).toUpperCase()}
@@ -918,10 +1064,10 @@ function TrackedOrderDetail({
                                 <p className="text-xs leading-relaxed text-[#706F6C]">
                                     {order.customerName}
                                     <br />
-                                    {order.metodePengambilan === "delivery"
+                                    {order.metodePengambilan === 'delivery'
                                         ? (order.deliveryAddress ??
-                                          "Alamat belum diisi")
-                                        : "Ambil di toko"}
+                                          'Alamat belum diisi')
+                                        : 'Ambil di toko'}
                                 </p>
                             </div>
                         </div>
@@ -929,7 +1075,7 @@ function TrackedOrderDetail({
 
                     {/* Mobile actions */}
                     <div className="mt-4 space-y-2.5 lg:hidden">
-                        {order.status === "Dikirim" && (
+                        {order.status === 'Dikirim' && (
                             <a
                                 href="#lacak-pengiriman"
                                 target="_blank"
@@ -953,21 +1099,21 @@ function TrackedOrderDetail({
                         )}
                         {order.customerPhone && (
                             <a
-                                href={`https://wa.me/${order.customerPhone.replace(/\D/g, "").replace(/^0/, "62")}`}
+                                href={`https://wa.me/${order.customerPhone.replace(/\D/g, '').replace(/^0/, '62')}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className={`flex w-full items-center justify-between rounded-2xl px-5 py-4 text-xs font-semibold transition ${
                                     isCompactRightCard
-                                        ? "bg-[#E11D48] text-white hover:bg-[#BE123C]"
-                                        : "border border-[#F3E8EC] bg-white text-[#1B1B18]"
+                                        ? 'bg-[#E11D48] text-white hover:bg-[#BE123C]'
+                                        : 'border border-[#F3E8EC] bg-white text-[#1B1B18]'
                                 }`}
                             >
                                 <span>Diskusi via WhatsApp</span>
                                 <svg
                                     className={`h-3.5 w-3.5 ${
                                         isCompactRightCard
-                                            ? "text-white"
-                                            : "text-[#1B1B18]"
+                                            ? 'text-white'
+                                            : 'text-[#1B1B18]'
                                     }`}
                                     viewBox="0 0 24 24"
                                     fill="none"
@@ -1033,8 +1179,8 @@ function TrackedOrderDetail({
                                 className="cursor-pointer rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
                             >
                                 {isCancelling
-                                    ? "Membatalkan..."
-                                    : "Ya, Batalkan Pesanan"}
+                                    ? 'Membatalkan...'
+                                    : 'Ya, Batalkan Pesanan'}
                             </button>
                         </div>
                     </div>
@@ -1066,10 +1212,10 @@ function OrderItemsDesktop({
                             .map(
                                 (a) =>
                                     `${a.namaItem}${
-                                        a.jumlah > 1 ? ` ×${a.jumlah}` : ""
+                                        a.jumlah > 1 ? ` ×${a.jumlah}` : ''
                                     }`,
                             )
-                            .join(", "),
+                            .join(', '),
                     );
                 }
 
@@ -1077,7 +1223,7 @@ function OrderItemsDesktop({
                     <div
                         key={item.itemId}
                         className={`mt-4 flex ${
-                            compact ? "items-center" : "items-start"
+                            compact ? 'items-center' : 'items-start'
                         } gap-3.5 border-b border-[#F5DCE3] pb-5 first:mt-4`}
                     >
                         <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-white">
@@ -1094,28 +1240,28 @@ function OrderItemsDesktop({
                             {compact ? (
                                 subtitleParts.length > 0 && (
                                     <p className="mt-1 text-xs text-[#706F6C]">
-                                        {subtitleParts.join(" · ")}
+                                        {subtitleParts.join(' · ')}
                                     </p>
                                 )
                             ) : (
                                 <>
                                     <p className="mt-0.5 text-xs text-[#706F6C]">
-                                        {item.jumlah} ×{" "}
+                                        {item.jumlah} ×{' '}
                                         {formatRupiah(item.hargaSatuan)}
                                     </p>
                                     {item.additionalItems.length > 0 && (
                                         <p className="mt-0.5 text-[11px] text-[#706F6C]">
-                                            Additional:{" "}
+                                            Additional:{' '}
                                             {item.additionalItems
                                                 .map(
                                                     (a) =>
                                                         `${a.namaItem}${
                                                             a.jumlah > 1
                                                                 ? ` ×${a.jumlah}`
-                                                                : ""
+                                                                : ''
                                                         }`,
                                                 )
-                                                .join(", ")}
+                                                .join(', ')}
                                         </p>
                                     )}
                                     {item.catatanItem && (
@@ -1125,7 +1271,7 @@ function OrderItemsDesktop({
                                     )}
                                     {item.customKarakter?.catatan && (
                                         <p className="mt-0.5 text-[11px] text-[#706F6C]">
-                                            Kustomisasi:{" "}
+                                            Kustomisasi:{' '}
                                             {item.customKarakter.catatan}
                                         </p>
                                     )}
@@ -1163,7 +1309,7 @@ function OrderItemsMobile({ order }: { order: TrackedOrder }) {
                             <p className="mt-0.5 text-[11px] leading-snug text-[#706F6C]">
                                 {item.additionalItems
                                     .map((a) => a.namaItem)
-                                    .join(", ")}{" "}
+                                    .join(', ')}{' '}
                                 ·
                             </p>
                         )}
@@ -1180,13 +1326,13 @@ function OrderItemsMobile({ order }: { order: TrackedOrder }) {
                         </div>
                         <div className="mt-1 flex items-center justify-between text-xs">
                             <span className="text-[#706F6C]">
-                                Jumlah{" "}
+                                Jumlah{' '}
                                 <strong className="ml-2 text-[#1B1B18]">
                                     {item.jumlah}
                                 </strong>
                             </span>
                             <span className="text-[#706F6C]">
-                                Subtotal{" "}
+                                Subtotal{' '}
                                 <strong className="ml-1 text-sm text-[#1B1B18]">
                                     {formatRupiah(item.subtotal)}
                                 </strong>

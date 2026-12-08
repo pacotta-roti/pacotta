@@ -9,20 +9,16 @@ use App\Support\BatasPembayaran;
 use App\Support\Waktu;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
+use Throwable;
 
 /**
- * Alur pembayaran di sisi pembeli (SKPL FR-13, FR-14, FR-17, FR-18, FR-27).
+ * Alur pembayaran sisi pembeli.
  *
- * Semua perubahan status dilakukan dalam transaksi dengan row lock agar
- * tidak terjadi pembayaran ganda atau pesanan tetap "Diterima" padahal
- * sudah lewat batas.
- *
- * Catatan penting: pembatalan otomatis tetap harus tersimpan meskipun
- * permintaan ditolak. Karena itu pengecekan kedaluwarsa mengembalikan
- * sentinel `null` dari dalam transaksi (sehingga pembatalan ikut commit),
- * lalu pengecualian validasi dilempar setelah transaksi selesai.
+ * Order status tetap `Diterima`; validasi hanya berubah pada record attempt.
+ * Semua perubahan sensitif memakai transaction + row lock + recheck.
  */
 final class PembayaranService
 {
@@ -32,7 +28,7 @@ final class PembayaranService
     ) {}
 
     /**
-     * Tandai pembeli sudah memilih "Jadi Memesan" (FR-13).
+     * Backward-compatible konfirmasi; upload proof juga menyetel timestamp ini.
      */
     public function konfirmasi(Pesanan $pesanan): Pesanan
     {
@@ -67,7 +63,7 @@ final class PembayaranService
     }
 
     /**
-     * Unggah bukti pembayaran pertama kali (FR-14).
+     * Unggah bukti pembayaran pertama kali.
      */
     public function unggahBukti(
         Pesanan $pesanan,
@@ -84,7 +80,7 @@ final class PembayaranService
     }
 
     /**
-     * Unggah ulang bukti setelah ditolak admin (FR-17).
+     * Unggah ulang bukti setelah attempt terbaru ditolak admin.
      */
     public function unggahUlangBukti(
         Pesanan $pesanan,
@@ -101,8 +97,7 @@ final class PembayaranService
     }
 
     /**
-     * Batalkan pesanan oleh pembeli (FR-18). Tidak tersedia setelah
-     * pembeli mengonfirmasi pembayaran; arahkan ke admin untuk rekonsiliasi.
+     * Batalkan pesanan oleh pembeli. Tidak tersedia setelah ada proof.
      */
     public function batalkan(Pesanan $pesanan, ?string $alasan): Pesanan
     {
@@ -119,9 +114,11 @@ final class PembayaranService
                 ]);
             }
 
-            if ($terkunci->konfirmasi_bayar_pada !== null) {
+            $sudahAdaBukti = $terkunci->pembayaran()->exists();
+
+            if ($sudahAdaBukti) {
                 throw ValidationException::withMessages([
-                    'pesanan' => 'Pembatalan mandiri tidak tersedia setelah konfirmasi pembayaran. Hubungi admin untuk rekonsiliasi.',
+                    'pesanan' => 'Pembatalan mandiri tidak tersedia setelah pernah upload bukti pembayaran.',
                 ]);
             }
 
@@ -163,23 +160,24 @@ final class PembayaranService
     {
         $kedaluwarsa = BatasPembayaran::sudahLewat($pesanan);
 
-        $adaBuktiMenunggu = $pesanan->pembayaran()
-            ->where('status_validasi', 'Menunggu')
-            ->exists();
-
-        $sudahKonfirmasi = $pesanan->konfirmasi_bayar_pada !== null;
-
-        $pembayaran = $pesanan->pembayaran()
+        $pembayaranAttempts = $pesanan->pembayaran()
             ->orderByDesc('pembayaran_id')
-            ->get()
+            ->get();
+
+        $attemptTerbaru = $pembayaranAttempts->first();
+        $adaBukti = $pembayaranAttempts->isNotEmpty();
+        $adaBuktiMenunggu = $pembayaranAttempts->contains(
+            fn (Pembayaran $bayar): bool => $bayar->status_validasi === 'Menunggu',
+        );
+        $adaBuktiValid = $pembayaranAttempts->contains(
+            fn (Pembayaran $bayar): bool => $bayar->status_validasi === 'Valid',
+        );
+
+        $pembayaran = $pembayaranAttempts
             ->map(fn (Pembayaran $bayar): array => [
                 'pembayaran_id' => (string) $bayar->pembayaran_id,
                 'metode_bayar' => $bayar->metode_bayar,
                 'status_validasi' => $bayar->status_validasi,
-                'nominal_pembayaran' => $bayar->nominal_pembayaran !== null
-                    ? (float) $bayar->nominal_pembayaran
-                    : null,
-                'referensi_transaksi' => $bayar->referensi_transaksi,
                 'diunggah_pada' => Waktu::keIso($bayar->diunggah_pada),
                 'divalidasi_pada' => Waktu::keIso($bayar->divalidasi_pada),
                 'catatan_validasi' => $bayar->catatan_validasi,
@@ -206,17 +204,19 @@ final class PembayaranService
             'metode' => $this->metode->daftar(),
             'aksi' => [
                 'bisa_konfirmasi' => $pesanan->status === 'Diterima'
-                    && ! $sudahKonfirmasi
+                    && $pesanan->konfirmasi_bayar_pada === null
                     && ! $kedaluwarsa,
                 'bisa_unggah' => $pesanan->status === 'Diterima'
-                    && $sudahKonfirmasi
                     && ! $kedaluwarsa
-                    && ! $adaBuktiMenunggu,
-                'bisa_unggah_ulang' => $pesanan->status === 'Bukti Tidak Valid'
+                    && ! $adaBukti,
+                'bisa_unggah_ulang' => $pesanan->status === 'Diterima'
                     && ! $kedaluwarsa
-                    && ! $adaBuktiMenunggu,
+                    && ! $adaBuktiMenunggu
+                    && ! $adaBuktiValid
+                    && $attemptTerbaru instanceof Pembayaran
+                    && $attemptTerbaru->status_validasi === 'Tidak Valid',
                 'bisa_batal' => in_array($pesanan->status, ['Dibuat', 'Diterima'], true)
-                    && ! $sudahKonfirmasi
+                    && ! $adaBukti
                     && ! $kedaluwarsa,
             ],
         ];
@@ -228,91 +228,109 @@ final class PembayaranService
         UploadedFile $file,
         bool $ulang,
     ): ?Pembayaran {
-        return DB::transaction(function () use ($pesanan, $metodeBayar, $file, $ulang): ?Pembayaran {
-            $terkunci = $this->kunci($pesanan->pesanan_id);
+        $path = null;
 
-            if ($this->batalkanBilaKedaluwarsa($terkunci)) {
-                return null;
-            }
+        try {
+            return DB::transaction(function () use ($pesanan, $metodeBayar, $file, $ulang, &$path): ?Pembayaran {
+                $terkunci = $this->kunci($pesanan->pesanan_id);
 
-            $this->pastikanBisaUnggah($terkunci, $ulang);
+                if ($this->batalkanBilaKedaluwarsa($terkunci)) {
+                    return null;
+                }
 
-            $instruksi = $this->metode->instruksi($metodeBayar);
+                $this->pastikanBisaUnggah($terkunci, $ulang);
 
-            if ($instruksi === null) {
-                throw ValidationException::withMessages([
-                    'metode_bayar' => 'Metode pembayaran belum tersedia. Hubungi admin.',
+                $instruksi = $this->metode->instruksi($metodeBayar);
+
+                if ($instruksi === null) {
+                    throw ValidationException::withMessages([
+                        'metode_bayar' => 'Metode pembayaran belum tersedia. Hubungi admin.',
+                    ]);
+                }
+
+                $storedPath = $file->store(
+                    'bukti-pembayaran/'.$terkunci->pesanan_id,
+                    'local',
+                );
+
+                if (! is_string($storedPath) || $storedPath === '') {
+                    throw new RuntimeException('Bukti pembayaran gagal disimpan.');
+                }
+
+                $path = $storedPath;
+
+                $diunggahPada = Waktu::sekarang();
+
+                $pembayaran = Pembayaran::create([
+                    'pesanan_id' => $terkunci->pesanan_id,
+                    'metode_bayar' => $metodeBayar,
+                    'file_bukti' => $storedPath,
+                    'status_validasi' => 'Menunggu',
+                    'diunggah_pada' => $diunggahPada,
+                    'detail_pembayaran_snapshot' => [
+                        ...$instruksi,
+                        'diambil_pada' => $diunggahPada->toIso8601String(),
+                    ],
                 ]);
+
+                // `konfirmasi_bayar_pada` = first proof; order status unchanged.
+                if ($terkunci->konfirmasi_bayar_pada === null) {
+                    $terkunci->update([
+                        'konfirmasi_bayar_pada' => $diunggahPada,
+                    ]);
+                }
+
+                return $pembayaran;
+            });
+        } catch (Throwable $exception) {
+            if ($path !== null) {
+                Storage::disk('local')->delete($path);
             }
 
-            $path = $file->store(
-                'bukti-pembayaran/'.$terkunci->pesanan_id,
-                'local',
-            );
-
-            if (! is_string($path)) {
-                throw new RuntimeException('Bukti pembayaran gagal disimpan.');
-            }
-
-            $pembayaran = Pembayaran::create([
-                'pesanan_id' => $terkunci->pesanan_id,
-                'metode_bayar' => $metodeBayar,
-                'file_bukti' => $path,
-                'status_validasi' => 'Menunggu',
-                'diunggah_pada' => Waktu::sekarang(),
-                'detail_pembayaran_snapshot' => [
-                    ...$instruksi,
-                    'diambil_pada' => Waktu::sekarang()->toIso8601String(),
-                ],
-            ]);
-
-            $statusLama = $terkunci->status;
-
-            $terkunci->update([
-                'status' => 'Menunggu Validasi',
-            ]);
-
-            RiwayatStatusPesanan::catat(
-                $terkunci,
-                $statusLama,
-                'Menunggu Validasi',
-                'Pembeli',
-                $terkunci->pembeli,
-                null,
-                $ulang
-                    ? 'Pembeli mengunggah ulang bukti pembayaran.'
-                    : 'Pembeli mengunggah bukti pembayaran.',
-            );
-
-            return $pembayaran;
-        });
+            throw $exception;
+        }
     }
 
     private function pastikanBisaUnggah(Pesanan $pesanan, bool $ulang): void
     {
-        $statusDiizinkan = $ulang ? 'Bukti Tidak Valid' : 'Diterima';
-
-        if ($pesanan->status !== $statusDiizinkan) {
+        if ($pesanan->status !== 'Diterima') {
             throw ValidationException::withMessages([
                 'bukti' => $ulang
-                    ? 'Unggah ulang hanya tersedia saat status Bukti Tidak Valid.'
+                    ? 'Unggah ulang hanya tersedia untuk pesanan Diterima.'
                     : 'Bukti hanya dapat diunggah setelah pesanan diterima.',
             ]);
         }
 
-        if ($pesanan->konfirmasi_bayar_pada === null) {
+        $attempts = $pesanan->pembayaran()
+            ->orderByDesc('pembayaran_id')
+            ->get();
+
+        if ($attempts->contains(fn (Pembayaran $bayar): bool => $bayar->status_validasi === 'Menunggu')) {
             throw ValidationException::withMessages([
-                'bukti' => 'Konfirmasi pembayaran belum dilakukan.',
+                'bukti' => 'Masih ada bukti yang menunggu validasi admin.',
             ]);
         }
 
-        $masihMenunggu = $pesanan->pembayaran()
-            ->where('status_validasi', 'Menunggu')
-            ->exists();
-
-        if ($masihMenunggu) {
+        if ($attempts->contains(fn (Pembayaran $bayar): bool => $bayar->status_validasi === 'Valid')) {
             throw ValidationException::withMessages([
-                'bukti' => 'Masih ada bukti yang menunggu validasi admin.',
+                'bukti' => 'Pembayaran sudah valid; tidak ada upload bukti baru.',
+            ]);
+        }
+
+        /** @var Pembayaran|null $attemptTerbaru */
+        $attemptTerbaru = $attempts->first();
+
+        if ($ulang) {
+            if (! $attemptTerbaru instanceof Pembayaran || $attemptTerbaru->status_validasi !== 'Tidak Valid') {
+                throw ValidationException::withMessages([
+                    'bukti' => 'Unggah ulang hanya tersedia setelah attempt terbaru Tidak Valid.',
+                ]);
+            }
+        } elseif ($attempts->isNotEmpty()) {
+            throw ValidationException::withMessages([
+                'bukti' => $attemptTerbaru?->status_validasi === 'Tidak Valid'
+                    ? 'Unggah ulang hanya tersedia melalui endpoint unggah ulang.'
+                    : 'Bukti untuk pesanan ini sudah pernah diunggah.',
             ]);
         }
     }
@@ -320,13 +338,11 @@ final class PembayaranService
     /**
      * Batalkan pesanan bila batas pembayaran sudah lewat.
      *
-     * @return bool `true` bila pesanan berstatus Dibatalkan dan pemrosesan
-     *              harus dihentikan.
+     * @return bool `true` bila pesanan berstatus Dibatalkan dan proses dihentikan.
      */
     private function batalkanBilaKedaluwarsa(Pesanan $pesanan): bool
     {
         $this->pembatalan->batalkanJikaKedaluwarsa($pesanan);
-
         $pesanan->refresh();
 
         return $pesanan->status === 'Dibatalkan';

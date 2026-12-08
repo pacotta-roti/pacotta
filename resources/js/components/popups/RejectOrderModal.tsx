@@ -1,26 +1,36 @@
 import React, { useEffect, useState } from 'react';
 import { PopupDialog } from '@/components/popups/PopupDialog';
-import type { AdminOrder } from '@/data/adminDummy';
+
+export interface RejectOrderTarget {
+    id: string;
+    orderNumber: string;
+    customerName: string;
+}
+
+export type RejectOrderModalMode = 'order' | 'payment';
 
 export interface RejectOrderModalProps {
-    order: AdminOrder | null;
+    order: RejectOrderTarget | null;
     onClose: () => void;
     onReject: (orderId: string, reason: string) => void;
+    mode?: RejectOrderModalMode;
 }
 
 export function RejectOrderModal({
     order,
     onClose,
     onReject,
+    mode = 'order',
 }: RejectOrderModalProps) {
     const [reason, setReason] = useState('');
     const [error, setError] = useState('');
+    const isPayment = mode === 'payment';
 
     useEffect(() => {
         if (!order) return;
         setReason('');
         setError('');
-    }, [order]);
+    }, [order, mode]);
 
     if (!order) return null;
 
@@ -44,14 +54,16 @@ export function RejectOrderModal({
                 className="w-full rounded-[24px] border border-[#F5E3EA] bg-white p-6 shadow-xl sm:p-7"
             >
                 <p className="text-[10px] font-bold tracking-[0.1em] text-[#D91B5C] uppercase">
-                    PENOLAKAN PESANAN
+                    {isPayment ? 'PENOLAKAN BUKTI BAYAR' : 'PENOLAKAN PESANAN'}
                 </p>
 
                 <h2
                     id="reject-order-title"
                     className="mt-2 text-2xl font-semibold tracking-tight text-[#1E1E1E]"
                 >
-                    Tambahkan alasan penolakan
+                    {isPayment
+                        ? 'Masukkan alasan penolakan bukti'
+                        : 'Tambahkan alasan penolakan'}
                 </h2>
 
                 <p className="mt-1 text-xs text-[#8A8A8E]">
@@ -63,13 +75,20 @@ export function RejectOrderModal({
                         htmlFor="reject-reason-input"
                         className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
                     >
-                        Alasan penolakan{' '}
+                        {isPayment
+                            ? 'Alasan penolakan bukti pembayaran'
+                            : 'Alasan penolakan'}{' '}
                         <span className="text-[#D91B5C]">*</span>
                     </label>
                     <textarea
                         id="reject-reason-input"
                         rows={5}
-                        placeholder="Tuliskan alasan pesanan ditolak..."
+                        maxLength={isPayment ? 1000 : 255}
+                        placeholder={
+                            isPayment
+                                ? 'Tuliskan alasan bukti pembayaran ditolak...'
+                                : 'Tuliskan alasan pesanan ditolak...'
+                        }
                         value={reason}
                         onChange={(e) => {
                             setReason(e.target.value);
@@ -83,7 +102,9 @@ export function RejectOrderModal({
                         </p>
                     )}
                     <p className="mt-2.5 text-[11px] text-[#8A8A8E]">
-                        Catatan ini akan disampaikan kepada pembeli.
+                        {isPayment
+                            ? 'Catatan ini ditampilkan kepada pembeli; pembeli dapat upload ulang jika masih sebelum deadline.'
+                            : 'Catatan ini akan disampaikan kepada pembeli.'}
                     </p>
                 </div>
 
@@ -99,7 +120,7 @@ export function RejectOrderModal({
                         type="submit"
                         className="cursor-pointer rounded-xl bg-[#D91B5C] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#BE164F]"
                     >
-                        Tolak pesanan
+                        {isPayment ? 'Tolak bukti' : 'Tolak pesanan'}
                     </button>
                 </div>
             </form>

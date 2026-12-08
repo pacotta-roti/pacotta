@@ -9,10 +9,15 @@ use App\Models\ItemPesanan;
 use App\Models\ItemPesananAdditionalItem;
 use App\Models\KeranjangItem;
 use App\Models\Menu;
+use App\Models\Pembayaran;
 use App\Models\Pesanan;
 use App\Models\RiwayatStatusPesanan;
 use App\Models\User;
 use App\Services\CartService;
+use App\Services\MetodePembayaranService;
+use App\Support\BatasPembayaran;
+use App\Support\Money;
+use App\Support\Waktu;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +29,10 @@ use Inertia\Response;
 
 class PesananController extends Controller
 {
+    public function __construct(
+        private readonly MetodePembayaranService $metodePembayaran,
+    ) {}
+
     /**
      * Tampilkan halaman formulir pemesanan.
      */
@@ -63,11 +72,8 @@ class PesananController extends Controller
             ]);
         }
 
-        // Batas pembayaran = H-1 pukul 19:00:00 WIB
-        $batasPembayaran = clone $tanggalPelaksanaan;
-        $batasPembayaran->modify('-1 day');
-        $batasPembayaran->setTime(19, 0, 0);
-        $batasPembayaran->setTimezone(new \DateTimeZone('Asia/Jakarta'));
+        // Batas pembayaran = H-1 pukul 19:00:00 WIB; disimpan sebagai UTC.
+        $batasPembayaran = BatasPembayaran::untuk($tanggalPelaksanaan->format('Y-m-d'));
 
         $nomorPesanan = 'PCT-'.Str::upper(Str::random(8));
 
@@ -102,13 +108,13 @@ class PesananController extends Controller
                 'tanggal_pelaksanaan' => $tanggalPelaksanaan->format('Y-m-d'),
                 'catatan_custom' => null,
                 'biaya_pengiriman' => 0,
-                'total_harga' => 0,
+                'total_harga' => Money::fromCents(0),
                 'status' => 'Dibuat',
                 'batas_pembayaran_pada' => $batasPembayaran->format('Y-m-d H:i:s'),
                 'admin_finalisasi_id' => null,
             ]);
 
-            $totalHarga = 0;
+            $totalHargaCents = 0;
             $processedCartItemIds = [];
             $customDataValue = $validated['custom_karakter'] ?? [];
             $customData = is_array($customDataValue) ? $customDataValue : [];
@@ -146,8 +152,8 @@ class PesananController extends Controller
 
                 $this->validateCheckoutAdditional($menu, $additionalIds);
 
-                $hargaSatuan = (float) $menu->harga_dasar;
-                $subtotalItem = $hargaSatuan * $jumlah;
+                $hargaSatuan = (string) $menu->harga_dasar;
+                $hargaSatuanCents = Money::toCents($hargaSatuan);
 
                 $itemPesanan = ItemPesanan::create([
                     'pesanan_id' => $pesanan->pesanan_id,
@@ -158,7 +164,7 @@ class PesananController extends Controller
                     'nama_menu_snapshot' => $menu->nama_menu,
                 ]);
 
-                $totalHarga += $subtotalItem;
+                $totalHargaCents += $hargaSatuanCents * $jumlah;
 
                 // Additional item per baris item (cake line); harga dibaca current DB.
                 foreach ($additionalIds as $additionalId) {
@@ -166,19 +172,19 @@ class PesananController extends Controller
                         ->where('aktif', true)
                         ->firstOrFail();
 
-                    $hargaAddOn = (float) $additional->harga_default;
-                    $jumlahAddOn = 1;
+                    $hargaAddOn = (string) $additional->harga_default;
+                    $hargaAddOnCents = Money::toCents($hargaAddOn);
 
                     ItemPesananAdditionalItem::create([
                         'item_id' => $itemPesanan->item_id,
                         'additional_id' => $additional->additional_id,
                         'nama_item_snapshot' => $additional->nama_item,
-                        'jumlah' => $jumlahAddOn,
+                        'jumlah' => $jumlah,
                         'harga_satuan_snapshot' => $hargaAddOn,
                         'diedit_oleh_admin' => false,
                     ]);
 
-                    $totalHarga += $hargaAddOn * $jumlahAddOn;
+                    $totalHargaCents += $hargaAddOnCents * $jumlah;
                 }
 
                 // Custom karakter per baris item (maksimal 1).
@@ -221,7 +227,14 @@ class PesananController extends Controller
                     }
                 }
 
-                if ($customForItem !== null || $fotoReferensiPath !== null) {
+                if ($customForItem !== null && $fotoReferensiPath === null) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Foto referensi custom karakter wajib diunggah.',
+                    ]);
+                }
+
+                // Custom hanya dibuat jika checkbox aktif + foto referensi valid.
+                if ($fotoReferensiPath !== null) {
                     $catatanCustom = $customForItem['catatan'] ?? null;
 
                     CustomKarakter::create([
@@ -237,7 +250,7 @@ class PesananController extends Controller
 
             // Update total_harga setelah semua item dihitung
             $pesanan->update([
-                'total_harga' => $totalHarga,
+                'total_harga' => Money::fromCents($totalHargaCents),
             ]);
 
             // Riwayat status awal
@@ -249,7 +262,7 @@ class PesananController extends Controller
                 'pembeli_id' => $pembeli->id,
                 'admin_id' => null,
                 'keterangan' => 'Pesanan dibuat melalui formulir pemesanan.',
-                'diubah_pada' => now('Asia/Jakarta'),
+                'diubah_pada' => Waktu::sekarang(),
             ]);
 
             // Hapus hanya item terpilih yang benar-benar masuk pesanan.
@@ -290,6 +303,7 @@ class PesananController extends Controller
                 'itemPesanan.menu',
                 'itemPesanan.itemPesananAdditionalItem',
                 'itemPesanan.customKarakter',
+                'pembayaran',
             ])
             ->orderByDesc('created_at')
             ->orderByDesc('pesanan_id')
@@ -301,6 +315,7 @@ class PesananController extends Controller
         return Inertia::render('lacak-pesanan', [
             'orders' => $orders,
             'highlightNomorPesanan' => $this->highlightNomorPesanan($request),
+            'paymentMethods' => $this->metodePembayaran->daftar(),
         ]);
     }
 
@@ -426,6 +441,7 @@ class PesananController extends Controller
      * Serialisasi `Pesanan` untuk halaman `lacak-pesanan`.
      *
      * @return array{
+     *     id: string,
      *     orderNumber: string,
      *     nomorPesanan: string,
      *     customerName: string,
@@ -439,6 +455,19 @@ class PesananController extends Controller
      *     tanggalPelaksanaan: string,
      *     batasPembayaranPada: string|null,
      *     biayaPengiriman: float,
+     *     catatanPenolakan: string|null,
+     *     dibatalkanOleh: string|null,
+     *     alasanPembatalan: string|null,
+     *     paymentAttempts: array<int, array{
+     *         pembayaranId: string,
+     *         metodeBayar: string,
+     *         statusValidasi: string,
+     *         diunggahPada: string|null,
+     *         divalidasiPada: string|null,
+     *         catatanValidasi: string|null
+     *     }>,
+     *     canCancel: bool,
+     *     tautanPengiriman: string|null,
      *     items: array<int, array{
      *         itemId: string,
      *         menuId: string,
@@ -504,7 +533,23 @@ class PesananController extends Controller
             ->values()
             ->all();
 
+        $paymentAttempts = $pesanan->pembayaran
+            ->sortByDesc('pembayaran_id')
+            ->map(fn (Pembayaran $bayar): array => [
+                'pembayaranId' => (string) $bayar->pembayaran_id,
+                'metodeBayar' => $bayar->metode_bayar,
+                'statusValidasi' => $bayar->status_validasi,
+                'diunggahPada' => Waktu::keIso($bayar->diunggah_pada),
+                'divalidasiPada' => Waktu::keIso($bayar->divalidasi_pada),
+                'catatanValidasi' => $bayar->catatan_validasi,
+            ])
+            ->values()
+            ->all();
+
+        $kedaluwarsa = BatasPembayaran::sudahLewat($pesanan);
+
         return [
+            'id' => (string) $pesanan->pesanan_id,
             'orderNumber' => $pesanan->nomor_pesanan,
             'nomorPesanan' => $pesanan->nomor_pesanan,
             'customerName' => $pesanan->nama_pembeli,
@@ -518,19 +563,27 @@ class PesananController extends Controller
             'tanggalPelaksanaan' => $pesanan->tanggal_pelaksanaan->format('Y-m-d'),
             'batasPembayaranPada' => $pesanan->batas_pembayaran_pada->toISOString(),
             'biayaPengiriman' => (float) $pesanan->biaya_pengiriman,
+            'catatanPenolakan' => $pesanan->catatan_penolakan,
+            'dibatalkanOleh' => $pesanan->dibatalkan_oleh,
+            'alasanPembatalan' => $pesanan->alasan_pembatalan,
+            'paymentAttempts' => $paymentAttempts,
+            'canCancel' => in_array($pesanan->status, ['Dibuat', 'Diterima'], true)
+                && $pesanan->pembayaran->isEmpty()
+                && ! $kedaluwarsa,
+            'tautanPengiriman' => $pesanan->tautan_pengiriman,
             'items' => $items,
         ];
     }
 
     private function subtotalItem(ItemPesanan $item): float
     {
-        $subtotal = (float) $item->harga_satuan * (int) $item->jumlah;
+        $subtotalCents = Money::toCents($item->harga_satuan) * (int) $item->jumlah;
 
         foreach ($item->itemPesananAdditionalItem as $add) {
-            $subtotal += (float) $add->harga_satuan_snapshot * (int) $add->jumlah;
+            $subtotalCents += Money::toCents($add->harga_satuan_snapshot) * (int) $add->jumlah;
         }
 
-        return $subtotal;
+        return (float) Money::fromCents($subtotalCents);
     }
 
     private function orderImageUrl(ItemPesanan $item): string

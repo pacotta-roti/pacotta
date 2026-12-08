@@ -25,15 +25,13 @@ class ValidasiPembayaranController extends Controller
     ): RedirectResponse {
         $admin = $request->user();
 
-        if (! $admin instanceof User) {
+        if (! $admin instanceof User || ! $admin->is_admin) {
             abort(403);
         }
 
         $this->validasi->validasi(
             $pembayaran,
             $admin,
-            (float) $request->validated('nominal_pembayaran'),
-            (string) $request->validated('referensi_transaksi'),
             $this->teks($request->validated('catatan_validasi')),
         );
 
@@ -41,7 +39,7 @@ class ValidasiPembayaranController extends Controller
 
         return back()->with(
             'success',
-            'Pembayaran pesanan '.$nomor.' dinyatakan valid. Status pesanan menjadi Dibayar.',
+            'Pembayaran pesanan '.$nomor.' dinyatakan valid. Status pesanan menjadi Diproses.',
         );
     }
 
@@ -51,7 +49,7 @@ class ValidasiPembayaranController extends Controller
     ): RedirectResponse {
         $admin = $request->user();
 
-        if (! $admin instanceof User) {
+        if (! $admin instanceof User || ! $admin->is_admin) {
             abort(403);
         }
 
@@ -65,7 +63,7 @@ class ValidasiPembayaranController extends Controller
 
         return back()->with(
             'success',
-            'Bukti pembayaran pesanan '.$nomor.' ditolak. Pembeli dapat mengunggah ulang sebelum batas waktu.',
+            'Bukti pembayaran pesanan '.$nomor.' ditolak. Order tetap Diterima; pembeli dapat mengunggah ulang sebelum batas waktu.',
         );
     }
 

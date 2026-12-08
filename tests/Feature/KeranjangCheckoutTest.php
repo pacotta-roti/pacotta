@@ -94,9 +94,9 @@ class KeranjangCheckoutTest extends TestCase
         $this->assertSame($orderItem->item_id, $orderAdditional->item_id);
         $this->assertSame($additional->additional_id, $orderAdditional->additional_id);
         $this->assertSame('Lilin', $orderAdditional->nama_item_snapshot);
-        $this->assertSame(1, $orderAdditional->jumlah);
+        $this->assertSame(2, $orderAdditional->jumlah);
         $this->assertSame(5000.0, (float) $orderAdditional->harga_satuan_snapshot);
-        $this->assertSame(25000.0, (float) Pesanan::sole()->total_harga);
+        $this->assertSame(30000.0, (float) Pesanan::sole()->total_harga);
     }
 
     public function test_store_rejects_inactive_additional_and_rolls_back_everything(): void
@@ -127,7 +127,7 @@ class KeranjangCheckoutTest extends TestCase
         ]);
     }
 
-    public function test_custom_karakter_without_photo_referensi_is_allowed_and_catatan_item_is_preserved(): void
+    public function test_custom_karakter_without_photo_referensi_is_rejected(): void
     {
         $user = User::factory()->create();
         $menu = $this->createMenu();
@@ -140,12 +140,12 @@ class KeranjangCheckoutTest extends TestCase
                 'foto_referensi_path' => null,
                 'catatan' => 'Catatan custom karakter',
             ]],
-        ])->assertRedirect();
+        ])->assertSessionHasErrors('items');
 
-        $custom = CustomKarakter::sole();
-        $this->assertNull($custom->foto_referensi_path);
-        $this->assertSame('Catatan custom karakter', $custom->catatan);
-        $this->assertSame('Catatan kitchen', ItemPesanan::sole()->catatan_item);
+        $this->assertDatabaseCount('pesanan', 0);
+        $this->assertDatabaseCount('item_pesanan', 0);
+        $this->assertDatabaseCount('custom_karakter', 0);
+        $this->assertDatabaseCount('riwayat_status_pesanan', 0);
     }
 
     public function test_failed_later_item_rolls_back_order_additional_custom_riwayat_and_cart(): void

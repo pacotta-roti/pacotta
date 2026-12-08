@@ -104,7 +104,7 @@ abstract class PembayaranTestCase extends TestCase
         float $total = 150000,
     ): array {
         $pesanan = $this->pesananDiterima($pembeli, [
-            'status' => 'Menunggu Validasi',
+            'status' => 'Diterima',
             'konfirmasi_bayar_pada' => Waktu::sekarang(),
         ], $total);
 
@@ -128,7 +128,7 @@ abstract class PembayaranTestCase extends TestCase
         float $total = 150000,
     ): array {
         $pesanan = $this->pesananDiterima($pembeli, [
-            'status' => 'Bukti Tidak Valid',
+            'status' => 'Diterima',
             'konfirmasi_bayar_pada' => Waktu::sekarang(),
         ], $total);
 

@@ -23,7 +23,7 @@ class PembayaranFactory extends Factory
             'status_validasi' => 'Menunggu',
             'nominal_pembayaran' => null,
             'referensi_transaksi' => null,
-            'diunggah_pada' => now('Asia/Jakarta'),
+            'diunggah_pada' => now(),
             'divalidasi_pada' => null,
             'catatan_validasi' => null,
             'admin_id' => null,

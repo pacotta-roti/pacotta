@@ -46,4 +46,11 @@ class TolakPembayaranRequest extends FormRequest
             'alasan' => 'alasan penolakan',
         ];
     }
+
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('alasan'))) {
+            $this->merge(['alasan' => trim($this->input('alasan'))]);
+        }
+    }
 }

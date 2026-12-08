@@ -10,12 +10,17 @@ use App\Models\ItemPesananAdditionalItem;
 use App\Models\Pesanan;
 use App\Models\RiwayatStatusPesanan;
 use App\Models\User;
+use App\Support\BatasPembayaran;
+use App\Support\Money;
+use App\Support\Waktu;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use InvalidArgumentException;
 
 class KelolaTokoController extends Controller
 {
@@ -91,13 +96,13 @@ class KelolaTokoController extends Controller
             });
 
             // Hitung subtotal dari server (tanpa ongkir dan custom yang belum dihargai)
-            $subtotal = 0.0;
+            $subtotalCents = 0;
 
             foreach ($p->itemPesanan as $item) {
-                $subtotal += (float) $item->harga_satuan * (int) $item->jumlah;
+                $subtotalCents += Money::toCents($item->harga_satuan) * (int) $item->jumlah;
 
                 foreach ($item->itemPesananAdditionalItem as $add) {
-                    $subtotal += (float) $add->harga_satuan_snapshot * (int) $add->jumlah;
+                    $subtotalCents += Money::toCents($add->harga_satuan_snapshot) * (int) $add->jumlah;
                 }
             }
 
@@ -111,7 +116,7 @@ class KelolaTokoController extends Controller
                 'delivery_address' => $p->alamat_pengiriman,
                 'tanggal_pelaksanaan' => $p->tanggal_pelaksanaan,
                 'batas_pembayaran_pada' => $p->batas_pembayaran_pada,
-                'subtotal' => (float) $subtotal,
+                'subtotal' => (float) Money::fromCents($subtotalCents),
                 'biaya_pengiriman' => (float) $p->biaya_pengiriman,
                 'total_harga' => (float) $p->total_harga,
                 'catatan_penolakan' => $p->catatan_penolakan,
@@ -124,7 +129,7 @@ class KelolaTokoController extends Controller
         }
         $statuses = [
             'Semua status' => null,
-            'Menunggu konfirmasi' => 'Dibuat',
+            'Dibuat' => 'Dibuat',
         ];
 
         return Inertia::render('admin/kelola-toko', [
@@ -139,176 +144,259 @@ class KelolaTokoController extends Controller
      * ubah status menjadi Diterima, set deadline H-1 19:00 WIB.
      * Digunakan dari halaman Kelola Toko via ConfirmFinalBillModal.
      */
-    public function konfirmasi(AdminOrderReviewRequest $request): RedirectResponse
+    public function konfirmasi(AdminOrderReviewRequest $request, Pesanan $pesanan): RedirectResponse
     {
         $validated = $request->validated();
 
-        $pesanan = Pesanan::where('pesanan_id', $validated['pesanan_id'])
-            ->where('status', 'Dibuat')
-            ->firstOrFail();
+        if (
+            array_key_exists('pesanan_id', $validated)
+            && $validated['pesanan_id'] !== null
+            && (int) $validated['pesanan_id'] !== $pesanan->pesanan_id
+        ) {
+            throw ValidationException::withMessages([
+                'pesanan' => 'ID pesanan pada route dan payload tidak cocok.',
+            ]);
+        }
 
-        /** @var User $admin */
         $admin = $request->user();
 
-        $biayaPengiriman = (float) ($validated['biaya_pengiriman'] ?? 0);
-
-        // Ongkir hanya berlaku untuk pesanan dengan metode delivery.
-        if ($pesanan->metode_pengambilan !== 'delivery') {
-            $biayaPengiriman = 0.0;
+        if (! $admin instanceof User || ! $admin->is_admin) {
+            abort(403);
         }
 
-        // Simpan ongkir
-        $pesanan->update([
-            'biaya_pengiriman' => $biayaPengiriman,
-        ]);
+        $customHargaInput = $validated['custom_harga'] ?? [];
 
-        // Simpan harga custom per item (jika ada)
-        if (! empty($validated['custom_harga'])) {
-            foreach ($validated['custom_harga'] as $customHarga) {
-                $itemId = (int) $customHarga['item_id'];
-                $hargaFinal = (float) $customHarga['harga_final'];
-
-                $itemPesanan = ItemPesanan::where('item_id', $itemId)
-                    ->where('pesanan_id', $pesanan->pesanan_id)
-                    ->first();
-
-                if ($itemPesanan) {
-                    $custom = $itemPesanan->customKarakter;
-
-                    if ($custom) {
-                        $custom->update([
-                            'harga_final' => $hargaFinal,
-                            'admin_id' => $admin->id,
-                            'ditetapkan_pada' => Carbon::now('Asia/Jakarta'),
-                        ]);
-                    } else {
-                        CustomKarakter::create([
-                            'item_id' => $itemPesanan->item_id,
-                            'foto_referensi_path' => null,
-                            'catatan' => null,
-                            'harga_final' => $hargaFinal,
-                            'admin_id' => $admin->id,
-                            'ditetapkan_pada' => Carbon::now('Asia/Jakarta'),
-                        ]);
-                    }
-                }
-            }
-        }
-
-        // Cek apakah ada custom karakter yang belum dihargai
-        $pesanan->load([
-            'itemPesanan.customKarakter',
-            'itemPesanan.itemPesananAdditionalItem',
-        ]);
-
-        $customBelumDihargai = false;
-
-        foreach ($pesanan->itemPesanan as $item) {
-            if ($item->customKarakter && $item->customKarakter->harga_final === null) {
-                $customBelumDihargai = true;
-            }
-        }
-
-        if ($customBelumDihargai) {
-            return back()->withErrors([
-                'custom_harga' => 'Ada custom karakter yang belum dihargai.',
+        if (! is_array($customHargaInput)) {
+            throw ValidationException::withMessages([
+                'custom_harga' => 'Harga custom harus berupa array.',
             ]);
         }
 
-        // Cek batas pembayaran belum terlewat
-        $now = Carbon::now('Asia/Jakarta');
-        $batasPembayaran = Carbon::parse($pesanan->batas_pembayaran_pada);
-
-        if ($now > $batasPembayaran) {
-            return back()->withErrors([
-                'pesanan_id' => 'Batas pembayaran sudah terlewat.',
-            ]);
-        }
-
-        // Hitung ulang total dari server
-        $totalHarga = 0.0;
-
-        foreach ($pesanan->itemPesanan as $item) {
-            $totalHarga += (float) $item->harga_satuan * (int) $item->jumlah;
-
-            foreach ($item->itemPesananAdditionalItem as $add) {
-                $totalHarga += (float) $add->harga_satuan_snapshot * (int) $add->jumlah;
-            }
-
-            if ($item->customKarakter && $item->customKarakter->harga_final !== null) {
-                $totalHarga += (float) $item->customKarakter->harga_final;
-            }
-        }
-
-        $totalHarga += $biayaPengiriman;
-
-        DB::transaction(function () use (
+        $nomorPesanan = DB::transaction(function () use (
             $pesanan,
             $admin,
-            $totalHarga,
-            $batasPembayaran
-        ) {
-            $pesanan->update([
-                'total_harga' => $totalHarga,
+            $validated,
+            $customHargaInput
+        ): string {
+            $pesananTerkunci = Pesanan::query()
+                ->lockForUpdate()
+                ->findOrFail($pesanan->pesanan_id);
+
+            if ($pesananTerkunci->status !== 'Dibuat') {
+                throw ValidationException::withMessages([
+                    'pesanan' => 'Pesanan tidak lagi berstatus Dibuat.',
+                ]);
+            }
+
+            if (BatasPembayaran::sudahLewat($pesananTerkunci)) {
+                throw ValidationException::withMessages([
+                    'pesanan' => 'Batas pembayaran sudah terlewat.',
+                ]);
+            }
+
+            $pesananTerkunci->load([
+                'itemPesanan.customKarakter',
+                'itemPesanan.itemPesananAdditionalItem',
+            ]);
+
+            /** @var array<int, int> $customInputs */
+            $customInputs = [];
+
+            foreach ($customHargaInput as $customHarga) {
+                if (! is_array($customHarga)) {
+                    throw ValidationException::withMessages([
+                        'custom_harga' => 'Setiap harga custom harus berupa object.',
+                    ]);
+                }
+
+                $itemId = (int) ($customHarga['item_id'] ?? 0);
+                $hargaFinal = $customHarga['harga_final'] ?? null;
+
+                if (array_key_exists($itemId, $customInputs)) {
+                    throw ValidationException::withMessages([
+                        'custom_harga' => 'Harga custom per baris hanya boleh diisi satu kali.',
+                    ]);
+                }
+
+                try {
+                    $customInputs[$itemId] = Money::toCents($hargaFinal);
+                } catch (InvalidArgumentException) {
+                    throw ValidationException::withMessages([
+                        'custom_harga' => 'Harga custom harus berupa angka >= 0 maksimal 2 digit desimal.',
+                    ]);
+                }
+            }
+
+            /** @var array<int, CustomKarakter> $customItems */
+            $customItems = [];
+
+            foreach ($pesananTerkunci->itemPesanan as $item) {
+                $custom = $item->customKarakter;
+
+                if ($custom instanceof CustomKarakter) {
+                    $customItems[$item->item_id] = $custom;
+                }
+            }
+
+            $customItemIds = array_keys($customItems);
+            $providedItemIds = array_keys($customInputs);
+
+            $missingItemIds = array_diff($customItemIds, $providedItemIds);
+            $unknownItemIds = array_diff($providedItemIds, $customItemIds);
+
+            if ($missingItemIds !== [] || $unknownItemIds !== []) {
+                throw ValidationException::withMessages([
+                    'custom_harga' => 'Semua baris custom harus dihargai; item_id custom harus valid.',
+                ]);
+            }
+
+            // Custom hanya boleh dihargai jika record custom + foto referensi valid.
+            foreach ($customItems as $itemId => $custom) {
+                $fotoReferensiPath = $custom->foto_referensi_path;
+
+                if (
+                    ! is_string($fotoReferensiPath)
+                    || trim($fotoReferensiPath) === ''
+                    || ! Storage::disk('local')->fileExists($fotoReferensiPath)
+                ) {
+                    throw ValidationException::withMessages([
+                        'custom_harga' => 'Foto referensi custom karakter wajib tersedia.',
+                    ]);
+                }
+            }
+
+            $totalHargaCents = 0;
+
+            foreach ($pesananTerkunci->itemPesanan as $item) {
+                $itemId = (int) $item->item_id;
+                $jumlah = (int) $item->jumlah;
+
+                $totalHargaCents += Money::toCents($item->harga_satuan) * $jumlah;
+
+                foreach ($item->itemPesananAdditionalItem as $add) {
+                    $totalHargaCents += Money::toCents($add->harga_satuan_snapshot) * (int) $add->jumlah;
+                }
+
+                if (isset($customInputs[$itemId])) {
+                    $totalHargaCents += $customInputs[$itemId] * $jumlah;
+                }
+            }
+
+            if ($pesananTerkunci->metode_pengambilan === 'delivery') {
+                try {
+                    $biayaPengirimanCents = Money::toCents($validated['biaya_pengiriman'] ?? null);
+                } catch (InvalidArgumentException) {
+                    throw ValidationException::withMessages([
+                        'biaya_pengiriman' => 'Biaya pengiriman harus berupa angka >= 0.',
+                    ]);
+                }
+            } else {
+                // Pick-up tidak dikenakan ongkir, walaupun payload mengirim angka.
+                $biayaPengirimanCents = 0;
+            }
+
+            $totalHargaCents += $biayaPengirimanCents;
+
+            $diubahPada = Waktu::sekarang();
+
+            // Harga custom, shipping, total, status, actor, timestamp,
+            // dan history disimpan dalam satu transaksi.
+            foreach ($customItems as $itemId => $custom) {
+                $custom->update([
+                    'harga_final' => Money::fromCents($customInputs[$itemId]),
+                    'admin_id' => $admin->id,
+                    'ditetapkan_pada' => $diubahPada,
+                ]);
+            }
+
+            $pesananTerkunci->update([
+                'biaya_pengiriman' => Money::fromCents($biayaPengirimanCents),
+                'total_harga' => Money::fromCents($totalHargaCents),
                 'status' => 'Diterima',
-                'difinalisasi_pada' => Carbon::now('Asia/Jakarta'),
+                'difinalisasi_pada' => $diubahPada,
                 'admin_finalisasi_id' => $admin->id,
-                'batas_pembayaran_pada' => $batasPembayaran->format('Y-m-d H:i:s'),
             ]);
 
             RiwayatStatusPesanan::create([
-                'pesanan_id' => $pesanan->pesanan_id,
+                'pesanan_id' => $pesananTerkunci->pesanan_id,
                 'status_lama' => 'Dibuat',
                 'status_baru' => 'Diterima',
                 'diubah_oleh' => 'Admin',
                 'admin_id' => $admin->id,
                 'keterangan' => 'Pesanan dikonfirmasi. Harga dan deadline terkunci.',
-                'diubah_pada' => Carbon::now('Asia/Jakarta'),
+                'diubah_pada' => $diubahPada,
             ]);
+
+            return $pesananTerkunci->nomor_pesanan;
         });
 
         return redirect()
             ->route('admin.daftar-pesanan')
-            ->with('success', 'Pesanan '.$pesanan->nomor_pesanan.' dikonfirmasi. Status: Diterima.');
+            ->with('success', 'Pesanan '.$nomorPesanan.' dikonfirmasi. Status: Diterima.');
     }
 
     /**
      * Tolak pesanan dengan alasan wajib.
      */
-    public function tolak(AdminOrderReviewRequest $request): RedirectResponse
+    public function tolak(AdminOrderReviewRequest $request, Pesanan $pesanan): RedirectResponse
     {
         $validated = $request->validated();
 
-        $pesanan = Pesanan::where('pesanan_id', $validated['pesanan_id'])
-            ->where('status', 'Dibuat')
-            ->firstOrFail();
+        if (
+            array_key_exists('pesanan_id', $validated)
+            && $validated['pesanan_id'] !== null
+            && (int) $validated['pesanan_id'] !== $pesanan->pesanan_id
+        ) {
+            throw ValidationException::withMessages([
+                'pesanan' => 'ID pesanan pada route dan payload tidak cocok.',
+            ]);
+        }
 
-        /** @var User $admin */
         $admin = $request->user();
 
-        DB::transaction(function () use (
-            $pesanan,
-            $admin,
-            $validated
-        ) {
-            $pesanan->update([
+        if (! $admin instanceof User || ! $admin->is_admin) {
+            abort(403);
+        }
+
+        $nomorPesanan = DB::transaction(function () use ($pesanan, $admin, $validated): string {
+            $pesananTerkunci = Pesanan::query()
+                ->lockForUpdate()
+                ->findOrFail($pesanan->pesanan_id);
+
+            if ($pesananTerkunci->status !== 'Dibuat') {
+                throw ValidationException::withMessages([
+                    'pesanan' => 'Pesanan tidak lagi berstatus Dibuat.',
+                ]);
+            }
+
+            if (BatasPembayaran::sudahLewat($pesananTerkunci)) {
+                throw ValidationException::withMessages([
+                    'pesanan' => 'Batas pembayaran sudah terlewat.',
+                ]);
+            }
+
+            $alasanPenolakan = trim((string) $validated['alasan_penolakan']);
+
+            $pesananTerkunci->update([
                 'status' => 'Ditolak',
-                'catatan_penolakan' => $validated['alasan_penolakan'],
+                'catatan_penolakan' => $alasanPenolakan,
             ]);
 
             RiwayatStatusPesanan::create([
-                'pesanan_id' => $pesanan->pesanan_id,
+                'pesanan_id' => $pesananTerkunci->pesanan_id,
                 'status_lama' => 'Dibuat',
                 'status_baru' => 'Ditolak',
                 'diubah_oleh' => 'Admin',
                 'admin_id' => $admin->id,
-                'keterangan' => 'Pesanan ditolak oleh admin: '.$validated['alasan_penolakan'],
-                'diubah_pada' => Carbon::now('Asia/Jakarta'),
+                'keterangan' => 'Pesanan ditolak oleh admin: '.$alasanPenolakan,
+                'diubah_pada' => Waktu::sekarang(),
             ]);
+
+            return $pesananTerkunci->nomor_pesanan;
         });
 
         return redirect()
             ->route('admin.kelola-toko')
-            ->with('success', 'Pesanan '.$pesanan->nomor_pesanan.' ditolak.');
+            ->with('success', 'Pesanan '.$nomorPesanan.' ditolak.');
     }
 }

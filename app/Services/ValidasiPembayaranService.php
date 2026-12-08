@@ -12,18 +12,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Keputusan admin atas bukti pembayaran (SKPL FR-15, FR-16).
+ * Keputusan admin atas proof pembayaran.
  *
- * Validasi hanya sah bila:
- * - pesanan masih `Menunggu Validasi` dan bukti masih `Menunggu`;
- * - waktu server belum melewati batas pembayaran;
- * - nominal sama dengan total final yang terkunci;
- * - referensi transaksi belum dipakai pembayaran lain;
- * - hanya satu pembayaran valid per pesanan.
- *
- * Seperti alur pembeli, pembatalan otomatis harus tetap tersimpan walau
- * keputusan admin ditolak. Karena itu sentinel `null` dikembalikan dari
- * dalam transaksi, dan pengecualian dilempar setelah commit.
+ * Accept proof atomik: latest attempt `Menunggu` → `Valid`, payment timestamps,
+ * order `Diterima` → `Diproses`, + history. Reject proof hanya mengubah attempt.
  */
 final class ValidasiPembayaranService
 {
@@ -34,63 +26,42 @@ final class ValidasiPembayaranService
     public function validasi(
         Pembayaran $pembayaran,
         User $admin,
-        float $nominal,
-        string $referensi,
-        ?string $catatan,
+        ?string $catatan = null,
     ): Pembayaran {
-        $hasil = DB::transaction(function () use ($pembayaran, $admin, $nominal, $referensi, $catatan): ?Pembayaran {
+        $hasil = DB::transaction(function () use ($pembayaran, $admin, $catatan): ?Pembayaran {
             [$pesanan, $terkunci] = $this->kunci($pembayaran);
 
             if ($this->batalkanBilaKedaluwarsa($pesanan)) {
                 return null;
             }
 
-            $this->pastikanBisaDiputuskan($pesanan, $terkunci);
+            $this->pastikanBisaDiputuskan($pesanan, $terkunci, $pembayaran);
 
-            if (! $this->nominalSesuai($nominal, (float) $pesanan->total_harga)) {
-                throw ValidationException::withMessages([
-                    'nominal_pembayaran' => 'Nominal pembayaran harus sama dengan total final pesanan.',
-                ]);
-            }
-
-            $referensi = trim($referensi);
-
-            $referensiDipakai = Pembayaran::query()
-                ->where('referensi_transaksi', $referensi)
-                ->where('pembayaran_id', '!=', $terkunci->pembayaran_id)
-                ->exists();
-
-            if ($referensiDipakai) {
-                throw ValidationException::withMessages([
-                    'referensi_transaksi' => 'Referensi transaksi sudah dipakai pembayaran lain.',
-                ]);
-            }
-
+            $diubahPada = Waktu::sekarang();
             $statusLama = $pesanan->status;
 
             $terkunci->update([
                 'status_validasi' => 'Valid',
-                'nominal_pembayaran' => $nominal,
-                'referensi_transaksi' => $referensi,
-                'divalidasi_pada' => Waktu::sekarang(),
+                'divalidasi_pada' => $diubahPada,
                 'admin_id' => $admin->id,
-                'catatan_validasi' => $catatan,
+                'catatan_validasi' => $this->teks($catatan),
             ]);
 
             $pesanan->update([
-                'status' => 'Dibayar',
-                'dibayar_pada' => Waktu::sekarang(),
+                'status' => 'Diproses',
+                'dibayar_pada' => $diubahPada,
             ]);
 
-            RiwayatStatusPesanan::catat(
-                $pesanan,
-                $statusLama,
-                'Dibayar',
-                'Admin',
-                null,
-                $admin,
-                'Pembayaran divalidasi admin. Pesanan dikunci.',
-            );
+            RiwayatStatusPesanan::create([
+                'pesanan_id' => $pesanan->pesanan_id,
+                'status_lama' => $statusLama,
+                'status_baru' => 'Diproses',
+                'diubah_oleh' => 'Admin',
+                'pembeli_id' => null,
+                'admin_id' => $admin->id,
+                'keterangan' => 'Bukti pembayaran valid + dana diterima. Pesanan langsung Diproses.',
+                'diubah_pada' => $diubahPada,
+            ]);
 
             return $terkunci->refresh();
         });
@@ -109,6 +80,14 @@ final class ValidasiPembayaranService
         User $admin,
         string $alasan,
     ): Pembayaran {
+        $alasan = trim($alasan);
+
+        if ($alasan === '') {
+            throw ValidationException::withMessages([
+                'alasan' => 'Alasan penolakan wajib diisi.',
+            ]);
+        }
+
         $hasil = DB::transaction(function () use ($pembayaran, $admin, $alasan): ?Pembayaran {
             [$pesanan, $terkunci] = $this->kunci($pembayaran);
 
@@ -116,9 +95,7 @@ final class ValidasiPembayaranService
                 return null;
             }
 
-            $this->pastikanBisaDiputuskan($pesanan, $terkunci);
-
-            $statusLama = $pesanan->status;
+            $this->pastikanBisaDiputuskan($pesanan, $terkunci, $pembayaran);
 
             $terkunci->update([
                 'status_validasi' => 'Tidak Valid',
@@ -127,19 +104,11 @@ final class ValidasiPembayaranService
                 'catatan_validasi' => $alasan,
             ]);
 
-            $pesanan->update([
-                'status' => 'Bukti Tidak Valid',
-            ]);
-
-            RiwayatStatusPesanan::catat(
-                $pesanan,
-                $statusLama,
-                'Bukti Tidak Valid',
-                'Admin',
-                null,
-                $admin,
-                'Bukti pembayaran ditolak: '.$alasan,
-            );
+            // Order status tetap `Diterima`; tidak ada fake order history.
+            // Jika deadline sudah lewat, expiry menangani Dibatalkan setelah reject.
+            if ($this->pembatalan->batalkanJikaKedaluwarsa($pesanan->refresh())) {
+                return $terkunci->refresh();
+            }
 
             return $terkunci->refresh();
         });
@@ -153,9 +122,12 @@ final class ValidasiPembayaranService
         return $hasil;
     }
 
-    private function pastikanBisaDiputuskan(Pesanan $pesanan, Pembayaran $pembayaran): void
-    {
-        if ($pesanan->status !== 'Menunggu Validasi') {
+    private function pastikanBisaDiputuskan(
+        Pesanan $pesanan,
+        Pembayaran $pembayaran,
+        Pembayaran $pembayaranDiminta,
+    ): void {
+        if ($pesanan->status !== 'Diterima') {
             throw ValidationException::withMessages([
                 'pesanan' => 'Pesanan tidak sedang menunggu validasi pembayaran.',
             ]);
@@ -167,23 +139,48 @@ final class ValidasiPembayaranService
             ]);
         }
 
-        if (BatasPembayaran::sudahLewat($pesanan)) {
+        if ($pembayaran->pembayaran_id !== $pembayaranDiminta->pembayaran_id) {
             throw ValidationException::withMessages([
-                'pesanan' => 'Batas pembayaran sudah terlewat; validasi tidak dapat diselesaikan.',
+                'pembayaran' => 'Validasi hanya boleh untuk attempt terbaru.',
             ]);
         }
+
+        if ($pembayaran->pesanan_id !== $pesanan->pesanan_id) {
+            throw ValidationException::withMessages([
+                'pembayaran' => 'Bukti pembayaran tidak cocok dengan pesanan.',
+            ]);
+        }
+
+        $deadline = BatasPembayaran::untukPesanan($pesanan);
+        $diunggahPada = $pembayaran->diunggah_pada;
+
+        if ($diunggahPada->getTimestamp() > $deadline->getTimestamp()) {
+            throw ValidationException::withMessages([
+                'pembayaran' => 'Bukti pembayaran diunggah terlambat.',
+            ]);
+        }
+
+        // Conflict1 Opsi A: jangan menolak admin hanya karena admin terlambat,
+        // selama scheduler tidak membatalkan order + proof timely `Menunggu`.
+    }
+
+    private function teks(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        return $value !== '' ? $value : null;
     }
 
     /**
-     * Batalkan pesanan bila batas pembayaran sudah lewat.
-     *
-     * @return bool `true` bila pesanan berstatus Dibatalkan dan pemrosesan
-     *              harus dihentikan.
+     * @return bool `true` bila pesanan berstatus Dibatalkan dan proses dihentikan.
      */
     private function batalkanBilaKedaluwarsa(Pesanan $pesanan): bool
     {
         $this->pembatalan->batalkanJikaKedaluwarsa($pesanan);
-
         $pesanan->refresh();
 
         return $pesanan->status === 'Dibatalkan';
@@ -194,21 +191,17 @@ final class ValidasiPembayaranService
      */
     private function kunci(Pembayaran $pembayaran): array
     {
-        // Urutan lock selalu pesanan lalu pembayaran agar konsisten dengan
-        // alur pembeli dan terhindar dari deadlock.
+        // Lock order first + payment second; pilih attempt terbaru di server.
         $pesanan = Pesanan::query()
             ->lockForUpdate()
             ->findOrFail($pembayaran->pesanan_id);
 
         $terkunci = Pembayaran::query()
+            ->where('pesanan_id', $pesanan->pesanan_id)
+            ->orderByDesc('pembayaran_id')
             ->lockForUpdate()
-            ->findOrFail($pembayaran->pembayaran_id);
+            ->firstOrFail();
 
         return [$pesanan, $terkunci];
-    }
-
-    private function nominalSesuai(float $nominal, float $total): bool
-    {
-        return abs(round($nominal, 2) - round($total, 2)) < 0.005;
     }
 }

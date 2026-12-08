@@ -33,7 +33,6 @@ class PesananFactory extends Factory
             'total_harga' => 0,
             'status' => 'Dibuat',
             'batas_pembayaran_pada' => BatasPembayaran::untuk($tanggalPelaksanaan)
-                ->setTimezone(BatasPembayaran::ZONA_WAKTU)
                 ->format('Y-m-d H:i:s'),
             'admin_finalisasi_id' => null,
         ];
@@ -46,7 +45,7 @@ class PesananFactory extends Factory
     {
         return $this->state(fn (): array => [
             'status' => 'Diterima',
-            'difinalisasi_pada' => now('Asia/Jakarta'),
+            'difinalisasi_pada' => now(),
         ]);
     }
 

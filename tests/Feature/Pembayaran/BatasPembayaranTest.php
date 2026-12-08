@@ -24,9 +24,15 @@ class BatasPembayaranTest extends PembayaranTestCase
     {
         $pesanan = $this->pesanan($this->pembeli(), [
             'tanggal_pelaksanaan' => '2026-12-10',
+            'batas_pembayaran_pada' => BatasPembayaran::untuk('2026-12-10'),
         ]);
 
         try {
+            CarbonImmutable::setTestNow(
+                CarbonImmutable::parse('2026-12-09 18:59:59', 'Asia/Jakarta'),
+            );
+            $this->assertFalse(BatasPembayaran::sudahLewat($pesanan));
+
             CarbonImmutable::setTestNow(
                 CarbonImmutable::parse('2026-12-09 19:00:00', 'Asia/Jakarta'),
             );

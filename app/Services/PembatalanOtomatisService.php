@@ -2,23 +2,23 @@
 
 namespace App\Services;
 
+use App\Models\Pembayaran;
 use App\Models\Pesanan;
 use App\Models\RiwayatStatusPesanan;
 use App\Support\BatasPembayaran;
 use App\Support\Waktu;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Pembatalan otomatis karena melewati batas pembayaran (SKPL FR-32).
+ * Pembatalan otomatis karena melewati batas pembayaran.
  *
- * Aturan:
- * - Berlaku untuk `Dibuat`, `Diterima`, `Menunggu Validasi`, `Bukti Tidak Valid`.
- *   Pesanan `Dibuat` yang tidak pernah ditinjau admin tetap harus dibatalkan.
- * - `Dibayar` tidak pernah dibatalkan, termasuk bila divalidasi tepat waktu.
- * - Bukti yang masih `Menunggu` ditandai `Kedaluwarsa`, bukan `Valid`.
- * - Idempoten: status dicek ulang di dalam transaksi + row lock sehingga
- *   pemrosesan berulang tidak membuat riwayat ganda.
+ * - `Dibuat` dan `Diterima` adalah status yang dapat di-cancel.
+ * - Order `Diterima` + attempt `Menunggu` yang diunggah tepat waktu dilindungi
+ *   agar admin terlambat memeriksa tidak membatalkan order otomatis.
+ * - Proof `Tidak Valid`, no proof, proof terlambat, atau attempt `Tidak Valid`
+ *   + deadline lewat mengikuti expiry `Dibatalkan`.
+ * - Tidak ada transisi payment `Kedaluwarsa`.
+ * - Idempoten + concurrency-safe + history append-only.
  */
 final class PembatalanOtomatisService
 {
@@ -26,8 +26,6 @@ final class PembatalanOtomatisService
     public const STATUS_DAPAT_DIBATALKAN = [
         'Dibuat',
         'Diterima',
-        'Menunggu Validasi',
-        'Bukti Tidak Valid',
     ];
 
     public const ALASAN = 'Batas waktu pembayaran terlewat.';
@@ -38,15 +36,10 @@ final class PembatalanOtomatisService
      */
     public function batalkanKedaluwarsa(?int $pembeliId = null): int
     {
-        // Batas pembayaran selalu H-1 19.00 WIB, sehingga kandidat hanya
-        // pesanan dengan pelaksanaan paling lambat besok (WIB).
-        $batasTanggal = CarbonImmutable::now(BatasPembayaran::ZONA_WAKTU)
-            ->addDay()
-            ->toDateString();
-
+        // Filter kandidat + evaluasi cutoff tepat di `BatasPembayaran`.
+        // Jangan memakai pembandingan DATE terhadap kolom datetime database.
         $query = Pesanan::query()
-            ->whereIn('status', self::STATUS_DAPAT_DIBATALKAN)
-            ->where('tanggal_pelaksanaan', '<=', $batasTanggal);
+            ->whereIn('status', self::STATUS_DAPAT_DIBATALKAN);
 
         if ($pembeliId !== null) {
             $query->where('pembeli_id', $pembeliId);
@@ -91,13 +84,16 @@ final class PembatalanOtomatisService
                 return false;
             }
 
-            // Cek ulang setelah memperoleh row lock: request lain mungkin
-            // sudah membatalkan atau membayar pesanan ini.
+            // Re-check status + timely payment after obtaining row lock.
             if (! in_array($pesanan->status, self::STATUS_DAPAT_DIBATALKAN, true)) {
                 return false;
             }
 
             if (! BatasPembayaran::sudahLewat($pesanan)) {
+                return false;
+            }
+
+            if ($pesanan->status === 'Diterima' && $this->memilikiBuktiMenungguTepatWaktu($pesanan)) {
                 return false;
             }
 
@@ -110,14 +106,9 @@ final class PembatalanOtomatisService
                 'alasan_pembatalan' => self::ALASAN,
             ]);
 
-            $pesanan->pembayaran()
-                ->where('status_validasi', 'Menunggu')
-                ->update([
-                    'status_validasi' => 'Kedaluwarsa',
-                    'divalidasi_pada' => Waktu::sekarang(),
-                    'catatan_validasi' => 'Kedaluwarsa otomatis: batas pembayaran terlewat.',
-                ]);
-
+            // Tidak mengubah attempt `Menunggu` → `Kedaluwarsa`.
+            // Karena order hanya di-cancel bila tidak ada `Menunggu` timely,
+            // attempt pending yang masih ada bukan attempt yang dilindungi.
             RiwayatStatusPesanan::catat(
                 $pesanan,
                 $statusLama,
@@ -130,5 +121,17 @@ final class PembatalanOtomatisService
 
             return true;
         });
+    }
+
+    private function memilikiBuktiMenungguTepatWaktu(Pesanan $pesanan): bool
+    {
+        $deadline = BatasPembayaran::untukPesanan($pesanan)->getTimestamp();
+
+        return $pesanan->pembayaran()
+            ->where('status_validasi', 'Menunggu')
+            ->get(['status_validasi', 'diunggah_pada'])
+            ->contains(function (Pembayaran $pembayaran) use ($deadline): bool {
+                return $pembayaran->diunggah_pada->getTimestamp() <= $deadline;
+            });
     }
 }
