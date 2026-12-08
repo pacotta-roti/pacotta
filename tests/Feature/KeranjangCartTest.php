@@ -1,0 +1,422 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\AdditionalItem;
+use App\Models\KeranjangItem;
+use App\Models\Menu;
+use App\Models\User;
+use App\Services\CartService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class KeranjangCartTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guest_cannot_view_or_mutate_cart(): void
+    {
+        $menu = $this->createMenu();
+
+        $this->get('/keranjang')->assertRedirect(route('login'));
+
+        $this->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+        ])->assertRedirect(route('login'));
+
+        $this->patch('/keranjang/selected-all', ['dicentang' => true])
+            ->assertRedirect(route('login'));
+        $this->patch('/keranjang/items/1', ['jumlah' => 2])
+            ->assertRedirect(route('login'));
+        $this->delete('/keranjang/items/1')->assertRedirect(route('login'));
+        $this->delete('/keranjang/items')->assertRedirect(route('login'));
+
+        $this->assertDatabaseCount('keranjang_item', 0);
+    }
+
+    public function test_inactive_user_cannot_view_or_mutate_cart(): void
+    {
+        $user = User::factory()->inactive()->create();
+        $menu = $this->createMenu();
+
+        $this->actingAs($user);
+
+        $this->get('/keranjang')->assertRedirect(route('login'));
+        $this->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+        ])->assertRedirect(route('login'));
+
+        $this->assertDatabaseCount('keranjang_item', 0);
+    }
+
+    public function test_active_user_can_view_only_own_cart_items(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $menu = $this->createMenu();
+
+        KeranjangItem::create([
+            'user_id' => $user->id,
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'dicentang' => true,
+        ]);
+        KeranjangItem::create([
+            'user_id' => $other->id,
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 5,
+            'dicentang' => true,
+        ]);
+
+        $this->actingAs($user);
+
+        $this->get('/keranjang')->assertOk();
+        $this->get('/keranjang');
+
+        $items = app(CartService::class)->forCurrentUser($user);
+        $this->assertCount(1, $items);
+        $this->assertSame(1, $items[0]['quantity']);
+        $this->assertSame((string) $menu->menu_id, $items[0]['productId']);
+    }
+
+    public function test_store_creates_cart_item_for_authenticated_user_with_valid_additional(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu(['harga_dasar' => 12000]);
+        $additional = $this->createAdditional(['harga_default' => 5000]);
+        $menu->additionalItems()->attach($additional->additional_id);
+
+        $response = $this->actingAs($user)->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 3,
+            'additional_ids' => [$additional->additional_id],
+            'catatan_item' => 'Happy birthday, Naya',
+            'dicentang' => true,
+        ]);
+
+        $response->assertRedirect();
+
+        $item = KeranjangItem::sole();
+        $this->assertSame($user->id, $item->user_id);
+        $this->assertSame($menu->menu_id, $item->menu_id);
+        $this->assertSame(3, $item->jumlah);
+        $this->assertTrue($item->dicentang);
+        $this->assertSame('Happy birthday, Naya', $item->catatan_item);
+
+        $this->assertDatabaseHas('keranjang_item_additional_item', [
+            'keranjang_item_id' => $item->keranjang_item_id,
+            'additional_id' => $additional->additional_id,
+        ]);
+    }
+
+    public function test_store_applies_defaults_and_ignores_client_supplied_user_price_and_product_fields(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $this->actingAs($user)->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'user_id' => 99999,
+            'harga' => 1,
+            'harga_satuan' => 1,
+            'product' => ['name' => 'Palsu'],
+            'productId' => 99999,
+            'nama_menu_snapshot' => 'Palsu',
+        ])->assertRedirect();
+
+        $item = KeranjangItem::sole();
+        $this->assertSame($user->id, $item->user_id);
+        $this->assertTrue($item->dicentang);
+        $this->assertSame($menu->menu_id, $item->menu_id);
+
+        $this->assertSame(
+            (float) $menu->harga_dasar,
+            (float) app(CartService::class)->forCurrentUser($user)[0]['product']['price']
+        );
+    }
+
+    public function test_store_rejects_invalid_quantity_menu_and_additional_data(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $additional = $this->createAdditional();
+        $otherMenu = $this->createMenu(['nama_menu' => 'Menu lain']);
+        $otherMenu->additionalItems()->attach($additional->additional_id);
+
+        $menu->additionalItems()->attach($additional->additional_id);
+
+        $cases = [
+            ['menu_id' => $menu->menu_id, 'jumlah' => 0],
+            ['menu_id' => $menu->menu_id, 'jumlah' => -1],
+            ['menu_id' => $menu->menu_id, 'jumlah' => 1.5],
+            ['menu_id' => 99999, 'jumlah' => 1],
+            ['menu_id' => $menu->menu_id, 'jumlah' => 1, 'additional_ids' => [99999]],
+            ['menu_id' => $menu->menu_id, 'jumlah' => 1, 'additional_ids' => [$additional->additional_id, $additional->additional_id]],
+            ['menu_id' => $menu->menu_id, 'jumlah' => 1, 'additional_ids' => ['abc']],
+        ];
+
+        foreach ($cases as $case) {
+            $this->actingAs($user)->post('/keranjang/items', $case)
+                ->assertSessionHasErrors();
+        }
+
+        $this->assertDatabaseCount('keranjang_item', 0);
+    }
+
+    public function test_store_rejects_unavailable_deleted_menu_inactive_or_unattached_additional(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $additional = $this->createAdditional();
+
+        $unavailable = $this->createMenu(['nama_menu' => 'Habis', 'tersedia' => false]);
+        $deleted = $this->createMenu(['nama_menu' => 'Dihapus']);
+        $deleted->delete();
+
+        $inactiveAdditional = $this->createAdditional(['kode' => 'PISAU_KUE', 'aktif' => false]);
+        $menu->additionalItems()->attach($inactiveAdditional->additional_id);
+
+        foreach ([
+            ['menu_id' => $unavailable->menu_id, 'jumlah' => 1],
+            ['menu_id' => $deleted->menu_id, 'jumlah' => 1],
+            [
+                'menu_id' => $menu->menu_id,
+                'jumlah' => 1,
+                'additional_ids' => [$additional->additional_id],
+            ],
+            [
+                'menu_id' => $menu->menu_id,
+                'jumlah' => 1,
+                'additional_ids' => [$inactiveAdditional->additional_id],
+            ],
+        ] as $case) {
+            $this->actingAs($user)->post('/keranjang/items', $case)
+                ->assertSessionHasErrors();
+        }
+
+        $this->assertDatabaseCount('keranjang_item', 0);
+    }
+
+    public function test_update_quantity_additional_selected_and_notes(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $additionalOne = $this->createAdditional();
+        $additionalTwo = $this->createAdditional(['kode' => 'PISAU_KUE', 'nama_item' => 'Pisau kue']);
+        $menu->additionalItems()->attach([$additionalOne->additional_id, $additionalTwo->additional_id]);
+
+        $item = KeranjangItem::create([
+            'user_id' => $user->id,
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'dicentang' => true,
+        ]);
+        $item->additionalItems()->sync([$additionalOne->additional_id]);
+
+        $url = route('keranjang.items.update', ['keranjang_item' => $item->keranjang_item_id]);
+
+        $this->actingAs($user)->patch($url, [
+            'jumlah' => 4,
+            'additional_ids' => [$additionalTwo->additional_id],
+            'dicentang' => false,
+            'catatan_item' => 'Kurang manis',
+        ])->assertRedirect();
+
+        $item->refresh();
+        $this->assertSame(4, $item->jumlah);
+        $this->assertFalse($item->dicentang);
+        $this->assertSame('Kurang manis', $item->catatan_item);
+
+        $this->assertDatabaseMissing('keranjang_item_additional_item', [
+            'keranjang_item_id' => $item->keranjang_item_id,
+            'additional_id' => $additionalOne->additional_id,
+        ]);
+        $this->assertDatabaseHas('keranjang_item_additional_item', [
+            'keranjang_item_id' => $item->keranjang_item_id,
+            'additional_id' => $additionalTwo->additional_id,
+        ]);
+    }
+
+    public function test_update_rejects_invalid_additional_and_negative_quantity_without_partial_changes(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $item = KeranjangItem::create([
+            'user_id' => $user->id,
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 2,
+            'dicentang' => true,
+            'catatan_item' => 'Asli',
+        ]);
+
+        $url = route('keranjang.items.update', ['keranjang_item' => $item->keranjang_item_id]);
+
+        $this->actingAs($user)->patch($url, ['jumlah' => -1])->assertSessionHasErrors('jumlah');
+        $this->actingAs($user)->patch($url, [
+            'jumlah' => 5,
+            'additional_ids' => [99999],
+            'catatan_item' => 'Berubah',
+        ])->assertSessionHasErrors('additional_ids');
+
+        $item->refresh();
+        $this->assertSame(2, $item->jumlah);
+        $this->assertSame('Asli', $item->catatan_item);
+    }
+
+    public function test_quantity_zero_removes_item_and_pivot_rows(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $additional = $this->createAdditional();
+        $menu->additionalItems()->attach($additional->additional_id);
+
+        $item = KeranjangItem::create([
+            'user_id' => $user->id,
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'dicentang' => true,
+        ]);
+        $item->additionalItems()->sync([$additional->additional_id]);
+        $itemId = $item->keranjang_item_id;
+
+        $this->actingAs($user)->patch(
+            route('keranjang.items.update', ['keranjang_item' => $itemId]),
+            ['jumlah' => 0]
+        )->assertRedirect();
+
+        $this->assertDatabaseMissing('keranjang_item', ['keranjang_item_id' => $itemId]);
+        $this->assertDatabaseMissing('keranjang_item_additional_item', ['keranjang_item_id' => $itemId]);
+    }
+
+    public function test_set_all_selected_only_changes_current_users_selected_flags(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $ownOne = $this->createCartItem($user, $menu, 1, true);
+        $ownTwo = $this->createCartItem($user, $menu, 1, false);
+        $otherItem = $this->createCartItem($other, $menu, 1, true);
+
+        $this->actingAs($user)->patch('/keranjang/selected-all', ['dicentang' => false])
+            ->assertRedirect();
+
+        $this->assertFalse($ownOne->refresh()->dicentang);
+        $this->assertFalse($ownTwo->refresh()->dicentang);
+        $this->assertTrue($otherItem->refresh()->dicentang);
+
+        $this->actingAs($user)->patch('/keranjang/selected-all', ['dicentang' => true]);
+        $this->assertTrue($ownOne->refresh()->dicentang);
+        $this->assertTrue($ownTwo->refresh()->dicentang);
+        $this->assertTrue($otherItem->refresh()->dicentang);
+    }
+
+    public function test_remove_is_scoped_to_current_user(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $own = $this->createCartItem($user, $menu, 1, true);
+        $foreign = $this->createCartItem($other, $menu, 1, true);
+
+        $this->actingAs($user);
+
+        $this->patch(route('keranjang.items.update', ['keranjang_item' => $foreign->keranjang_item_id]), [
+            'jumlah' => 3,
+        ])->assertNotFound();
+        $this->delete(route('keranjang.items.destroy', ['keranjang_item' => $foreign->keranjang_item_id]))
+            ->assertNotFound();
+
+        $this->delete(route('keranjang.items.destroy', ['keranjang_item' => $own->keranjang_item_id]))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('keranjang_item', ['keranjang_item_id' => $own->keranjang_item_id]);
+        $this->assertDatabaseHas('keranjang_item', ['keranjang_item_id' => $foreign->keranjang_item_id]);
+    }
+
+    public function test_destroy_all_only_removes_current_users_items(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $this->createCartItem($user, $menu, 1, true);
+        $this->createCartItem($user, $menu, 1, false);
+        $otherItem = $this->createCartItem($other, $menu, 1, true);
+
+        $this->actingAs($user)->delete('/keranjang/items')->assertRedirect();
+
+        $this->assertSame(0, KeranjangItem::where('user_id', $user->id)->count());
+        $this->assertDatabaseHas('keranjang_item', ['keranjang_item_id' => $otherItem->keranjang_item_id]);
+    }
+
+    public function test_same_menu_with_different_additional_creates_separate_rows_per_user(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $additional = $this->createAdditional();
+        $menu->additionalItems()->attach($additional->additional_id);
+
+        $this->actingAs($user);
+
+        $this->post('/keranjang/items', ['menu_id' => $menu->menu_id, 'jumlah' => 1]);
+        $this->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'additional_ids' => [$additional->additional_id],
+        ]);
+        $this->post('/keranjang/items', ['menu_id' => $menu->menu_id, 'jumlah' => 1]);
+
+        $this->assertSame(3, KeranjangItem::where('user_id', $user->id)->count());
+        $this->assertSame(1, DB::table('keranjang_item_additional_item')->count());
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createMenu(array $attributes = []): Menu
+    {
+        return Menu::query()->create([
+            'nama_menu' => 'Strawberry Cake',
+            'deskripsi' => 'Kue stroberi',
+            'harga_dasar' => 10000,
+            'gambar_menu' => null,
+            'kategori' => 'Cake',
+            'tersedia' => true,
+            ...$attributes,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    private function createAdditional(array $attributes = []): AdditionalItem
+    {
+        return AdditionalItem::query()->create([
+            'kode' => 'LILIN',
+            'nama_item' => 'Lilin',
+            'harga_default' => 5000,
+            'aktif' => true,
+            ...$attributes,
+        ]);
+    }
+
+    private function createCartItem(
+        User $user,
+        Menu $menu,
+        int $quantity,
+        bool $selected,
+    ): KeranjangItem {
+        return KeranjangItem::create([
+            'user_id' => $user->id,
+            'menu_id' => $menu->menu_id,
+            'jumlah' => $quantity,
+            'dicentang' => $selected,
+        ]);
+    }
+}

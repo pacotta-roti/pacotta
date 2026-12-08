@@ -2,7 +2,312 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\KeranjangItem;
+use App\Models\Menu;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
 class CartController extends Controller
 {
-    //
+    public function page(): Response
+    {
+        return Inertia::render('keranjang');
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $user = $this->user($request);
+
+        $validated = $request->validate([
+            'menu_id' => ['required', 'integer'],
+            'jumlah' => ['required', 'integer', 'min:1'],
+            'additional_ids' => ['sometimes', 'array'],
+            'additional_ids.*' => ['integer', 'distinct'],
+            'catatan_item' => ['nullable', 'string'],
+            'dicentang' => ['sometimes', 'boolean'],
+        ]);
+
+        $menuIdValue = $validated['menu_id'] ?? null;
+        $menuId = filter_var($menuIdValue, FILTER_VALIDATE_INT);
+
+        if ($menuId === false) {
+            throw ValidationException::withMessages([
+                'menu_id' => 'Menu tidak valid.',
+            ]);
+        }
+
+        $quantityValue = $validated['jumlah'] ?? null;
+        $quantity = filter_var($quantityValue, FILTER_VALIDATE_INT);
+
+        if ($quantity === false || $quantity < 1) {
+            throw ValidationException::withMessages([
+                'jumlah' => 'Jumlah minimal 1.',
+            ]);
+        }
+
+        $menu = Menu::query()
+            ->where('menu_id', $menuId)
+            ->whereNull('deleted_at')
+            ->first();
+
+        if (! $menu instanceof Menu) {
+            throw ValidationException::withMessages([
+                'menu_id' => 'Menu tidak ditemukan.',
+            ]);
+        }
+
+        if (! $menu->tersedia) {
+            throw ValidationException::withMessages([
+                'menu_id' => 'Menu sedang tidak tersedia.',
+            ]);
+        }
+
+        $additionalIds = $this->integerList($validated['additional_ids'] ?? []);
+        $this->validateAdditionalIds($menu, $additionalIds);
+
+        $noteValue = $validated['catatan_item'] ?? null;
+        $note = is_string($noteValue) ? $noteValue : null;
+
+        $selected = array_key_exists('dicentang', $validated)
+            ? $request->boolean('dicentang')
+            : true;
+
+        DB::transaction(function () use (
+            $user,
+            $menu,
+            $quantity,
+            $additionalIds,
+            $note,
+            $selected,
+        ): void {
+            $item = KeranjangItem::create([
+                'user_id' => $user->id,
+                'menu_id' => $menu->menu_id,
+                'jumlah' => $quantity,
+                'dicentang' => $selected,
+                'catatan_item' => $note,
+            ]);
+
+            $item->additionalItems()->sync($additionalIds);
+        });
+
+        return back();
+    }
+
+    public function update(Request $request, int $keranjang_item): RedirectResponse
+    {
+        $user = $this->user($request);
+
+        $validated = $request->validate([
+            'jumlah' => ['sometimes', 'integer', 'min:0'],
+            'additional_ids' => ['sometimes', 'array'],
+            'additional_ids.*' => ['integer', 'distinct'],
+            'dicentang' => ['sometimes', 'boolean'],
+            'catatan_item' => ['sometimes', 'nullable', 'string'],
+        ]);
+
+        $hasQuantity = array_key_exists('jumlah', $validated);
+        $quantity = null;
+
+        if ($hasQuantity) {
+            $quantityValue = $validated['jumlah'];
+            $quantity = filter_var($quantityValue, FILTER_VALIDATE_INT);
+
+            if ($quantity === false || $quantity < 0) {
+                throw ValidationException::withMessages([
+                    'jumlah' => 'Jumlah tidak valid.',
+                ]);
+            }
+        }
+
+        $hasAdditional = array_key_exists('additional_ids', $validated);
+        $additionalIds = [];
+
+        if ($hasAdditional) {
+            $additionalIds = $this->integerList($validated['additional_ids']);
+        }
+
+        DB::transaction(function () use (
+            $request,
+            $user,
+            $keranjang_item,
+            $validated,
+            $hasQuantity,
+            $quantity,
+            $hasAdditional,
+            $additionalIds,
+        ): void {
+            $item = $user->keranjangItems()
+                ->where('keranjang_item_id', $keranjang_item)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($hasQuantity && $quantity === 0) {
+                $item->delete();
+
+                return;
+            }
+
+            if ($quantity !== null) {
+                $item->jumlah = $quantity;
+            }
+
+            if (array_key_exists('dicentang', $validated)) {
+                $item->dicentang = $request->boolean('dicentang');
+            }
+
+            if (array_key_exists('catatan_item', $validated)) {
+                $note = $validated['catatan_item'];
+
+                if ($note !== null && ! is_string($note)) {
+                    throw ValidationException::withMessages([
+                        'catatan_item' => 'Catatan tidak valid.',
+                    ]);
+                }
+
+                $item->catatan_item = $note;
+            }
+
+            if ($hasAdditional) {
+                $menu = Menu::query()
+                    ->where('menu_id', $item->menu_id)
+                    ->whereNull('deleted_at')
+                    ->first();
+
+                if (! $menu instanceof Menu) {
+                    throw ValidationException::withMessages([
+                        'menu_id' => 'Menu tidak ditemukan.',
+                    ]);
+                }
+
+                $this->validateAdditionalIds($menu, $additionalIds);
+                $item->additionalItems()->sync($additionalIds);
+            }
+
+            $item->save();
+        });
+
+        return back();
+    }
+
+    public function setAllSelected(Request $request): RedirectResponse
+    {
+        $user = $this->user($request);
+
+        $validated = $request->validate([
+            'dicentang' => ['required', 'boolean'],
+        ]);
+
+        $selected = $request->boolean('dicentang');
+
+        // Validasi tetap memakai key `dicentang`, sumber value diambil request.
+        if (! array_key_exists('dicentang', $validated)) {
+            throw ValidationException::withMessages([
+                'dicentang' => 'Pilihan checkout tidak valid.',
+            ]);
+        }
+
+        $user->keranjangItems()->update(['dicentang' => $selected]);
+
+        return back();
+    }
+
+    public function destroy(Request $request, int $keranjang_item): RedirectResponse
+    {
+        $user = $this->user($request);
+        $item = $user->keranjangItems()->findOrFail($keranjang_item);
+        $item->delete();
+
+        return back();
+    }
+
+    public function destroyAll(Request $request): RedirectResponse
+    {
+        $user = $this->user($request);
+        $user->keranjangItems()->delete();
+
+        return back();
+    }
+
+    private function user(Request $request): User
+    {
+        $user = $request->user();
+
+        if (! $user instanceof User) {
+            abort(401);
+        }
+
+        return $user;
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function integerList(mixed $value): array
+    {
+        if ($value === null || $value === []) {
+            return [];
+        }
+
+        if (! is_array($value)) {
+            throw ValidationException::withMessages([
+                'additional_ids' => 'Daftar additional item tidak valid.',
+            ]);
+        }
+
+        $integers = [];
+
+        foreach ($value as $itemValue) {
+            $integer = filter_var($itemValue, FILTER_VALIDATE_INT);
+
+            if ($integer === false) {
+                throw ValidationException::withMessages([
+                    'additional_ids' => 'Additional item tidak valid.',
+                ]);
+            }
+
+            $integers[] = $integer;
+        }
+
+        return $integers;
+    }
+
+    /**
+     * @param  list<int>  $additionalIds
+     */
+    private function validateAdditionalIds(Menu $menu, array $additionalIds): void
+    {
+        if ($additionalIds === []) {
+            return;
+        }
+
+        if (count($additionalIds) !== count(array_unique($additionalIds))) {
+            throw ValidationException::withMessages([
+                'additional_ids' => 'Additional item tidak boleh dipilih dua kali.',
+            ]);
+        }
+
+        $matchingCount = DB::table('menu_additional_item')
+            ->join(
+                'additional_item',
+                'additional_item.additional_id',
+                '=',
+                'menu_additional_item.additional_id'
+            )
+            ->where('menu_additional_item.menu_id', $menu->menu_id)
+            ->where('additional_item.aktif', true)
+            ->whereIn('menu_additional_item.additional_id', $additionalIds)
+            ->count();
+
+        if ($matchingCount !== count($additionalIds)) {
+            throw ValidationException::withMessages([
+                'additional_ids' => 'Additional item tidak valid untuk menu ini.',
+            ]);
+        }
+    }
 }

@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\ValidasiPembayaranController;
 use App\Http\Controllers\Auth\CustomerAuthController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\BuktiPembayaranController;
+use App\Http\Controllers\CartController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PembayaranController;
@@ -94,10 +95,23 @@ Route::get('/product-images/{filename}', [
 // Storefront
 Route::get('/', [CatalogController::class, 'index'])
     ->name('katalog');
-Route::inertia('/keranjang', 'keranjang')->name('keranjang');
 
 // Fitur yang membutuhkan akun pembeli aktif.
 Route::middleware(['auth', 'active'])->group(function (): void {
+    Route::get('/keranjang', [CartController::class, 'page'])
+        ->name('keranjang');
+
+    Route::post('/keranjang/items', [CartController::class, 'store'])
+        ->name('keranjang.items.store');
+    Route::patch('/keranjang/selected-all', [CartController::class, 'setAllSelected'])
+        ->name('keranjang.selected-all');
+    Route::patch('/keranjang/items/{keranjang_item}', [CartController::class, 'update'])
+        ->name('keranjang.items.update');
+    Route::delete('/keranjang/items', [CartController::class, 'destroyAll'])
+        ->name('keranjang.items.destroy-all');
+    Route::delete('/keranjang/items/{keranjang_item}', [CartController::class, 'destroy'])
+        ->name('keranjang.items.destroy');
+
     Route::post('/logout', [CustomerAuthController::class, 'destroy'])
         ->name('logout');
     Route::put('/akun/password', [CustomerAuthController::class, 'updatePassword'])
