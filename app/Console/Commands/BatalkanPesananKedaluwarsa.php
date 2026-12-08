@@ -12,7 +12,7 @@ class BatalkanPesananKedaluwarsa extends Command
 {
     protected $signature = 'pembayaran:batalkan-kedaluwarsa';
 
-    protected $description = 'Batalkan pesanan kedaluwarsa H-1 19.00 WIB tanpa membatalkan proof timely yang masih menunggu validasi.';
+    protected $description = 'Batalkan pesanan melewati batas pembayaran H-1 19.00 WIB tanpa membatalkan proof timely yang masih menunggu validasi.';
 
     public function handle(PembatalanOtomatisService $pembatalan): int
     {

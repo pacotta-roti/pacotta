@@ -3,8 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\KirimPesananRequest;
 use App\Models\Pembayaran;
 use App\Models\Pesanan;
+use App\Models\User;
+use App\Services\PengirimanPesananService;
+use App\Support\Waktu;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,6 +55,27 @@ class DaftarPesananController extends Controller
             ),
         );
 
+        // Pemantauan hari ini dihitung terpisah agar tidak terpengaruh
+        // pagination + filter daftar + halaman aktif. Tanggal bisnis WIB.
+        $hariIni = CarbonImmutable::now(Waktu::ZONA_WAKTU)->toDateString();
+
+        $harusSegeraDikirim = Pesanan::with([
+            'pembeli',
+            'itemPesanan.menu',
+            'itemPesanan.itemPesananAdditionalItem.additionalItem',
+            'itemPesanan.customKarakter',
+            'pembayaran',
+            'adminFinalisasi',
+        ])
+            ->where('status', 'Diproses')
+            ->whereDate('tanggal_pelaksanaan', $hariIni)
+            ->orderBy('created_at')
+            ->orderByDesc('pesanan_id')
+            ->get()
+            ->map(fn (Pesanan $p): array => $this->mapPesananToArray($p))
+            ->values()
+            ->all();
+
         $statuses = [
             'Semua status' => null,
             'Diterima' => 'Diterima',
@@ -62,9 +89,54 @@ class DaftarPesananController extends Controller
 
         return Inertia::render('admin/daftar-pesanan', [
             'orders' => $pesanan,
+            'harusSegeraDikirim' => $harusSegeraDikirim,
             'statuses' => $statuses,
             'filters' => $request->only(['search', 'status']),
         ]);
+    }
+
+    public function kirim(
+        KirimPesananRequest $request,
+        Pesanan $pesanan,
+        PengirimanPesananService $pengiriman,
+    ): RedirectResponse {
+        $admin = $request->user();
+
+        if (! $admin instanceof User || ! $admin->is_admin) {
+            abort(403);
+        }
+
+        $tautanPengiriman = $request->validated('tautan_pengiriman');
+
+        $hasil = $pengiriman->kirim(
+            $pesanan,
+            $admin,
+            is_string($tautanPengiriman) ? $tautanPengiriman : null,
+        );
+
+        return back()->with(
+            'success',
+            'Pesanan '.$hasil->nomor_pesanan.' statusnya menjadi '.$hasil->status.'.',
+        );
+    }
+
+    public function selesai(
+        Request $request,
+        Pesanan $pesanan,
+        PengirimanPesananService $pengiriman,
+    ): RedirectResponse {
+        $admin = $request->user();
+
+        if (! $admin instanceof User || ! $admin->is_admin) {
+            abort(403);
+        }
+
+        $hasil = $pengiriman->selesai($pesanan, $admin);
+
+        return back()->with(
+            'success',
+            'Pesanan '.$hasil->nomor_pesanan.' berhasil ditandai Selesai.',
+        );
     }
 
     /**
@@ -173,6 +245,7 @@ class DaftarPesananController extends Controller
             'catatan_validasi' => $bayar->catatan_validasi,
             'admin_id' => $bayar->admin_id,
             'bukti_url' => route('admin.pembayaran.bukti', $bayar->pembayaran_id),
+            'bukti_is_pdf' => str_ends_with(strtolower($bayar->file_bukti), '.pdf'),
         ];
     }
 
@@ -190,7 +263,7 @@ class DaftarPesananController extends Controller
             'customer_email' => $pesanan->pembeli?->email,
             'delivery_type' => $pesanan->metode_pengambilan,
             'delivery_address' => $pesanan->alamat_pengiriman,
-            'tanggal_pelaksanaan' => $pesanan->tanggal_pelaksanaan,
+            'tanggal_pelaksanaan' => $pesanan->tanggal_pelaksanaan->format('Y-m-d'),
             'batas_pembayaran_pada' => $pesanan->batas_pembayaran_pada,
             'total_harga' => (float) $pesanan->total_harga,
             'biaya_pengiriman' => (float) $pesanan->biaya_pengiriman,

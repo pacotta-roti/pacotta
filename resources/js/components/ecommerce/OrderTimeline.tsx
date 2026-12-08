@@ -18,16 +18,20 @@ export function OrderTimeline({
     const isDikirimOrDiambil =
         currentStatus === 'Dikirim' || currentStatus === 'Diambil';
 
+    const stepFourLabel =
+        currentStatus === 'Dikirim'
+            ? 'Dikirim'
+            : currentStatus === 'Diambil'
+              ? 'Siap Diambil'
+              : 'Dikirim / Siap Diambil';
+
     const steps: OrderTimelineStep[] = [
         { step: 1, label: 'Dibuat', statusKey: 'Dibuat' },
         { step: 2, label: 'Diterima', statusKey: 'Diterima' },
         { step: 3, label: 'Diproses', statusKey: 'Diproses' },
         {
             step: 4,
-            label:
-                isDikirimOrDiambil || currentStatus === 'Selesai'
-                    ? 'Dikirim / diambil'
-                    : 'Dikirim / Siap Diambil',
+            label: stepFourLabel,
             statusKey: isDikirimOrDiambil ? currentStatus : 'Dikirim',
         },
         { step: 5, label: 'Selesai', statusKey: 'Selesai' },

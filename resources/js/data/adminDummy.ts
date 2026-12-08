@@ -109,7 +109,10 @@ export interface AdminOrderItem {
     description: string;
     toppingLabel?: string; // Contoh: "Topping: stroberi segar"
     customLabel?: string; // Contoh: "Custom: krim putih, dekorasi stroberi, tanpa tulisan."
+    customPrice?: number | null; // Harga custom per kue; 0 = gratis, null = belum ditetapkan.
+    customReference?: CustomReferenceInfo;
     toppingsText?: string;
+    additionalSubtotal?: number;
     quantity: number;
     unitPrice: number;
     image: string;
@@ -142,6 +145,7 @@ export interface AdminOrder {
     total: number;
     currentTotalLabel?: string; // Contoh: "Total saat ini Rp210.000"
     paymentProofUrl?: string | null;
+    paymentProofIsPdf?: boolean;
     trackingLinkText?: string; // Contoh: "Diisi saat Kirim pesanan"
     customReference?: CustomReferenceInfo;
     notes?: string;

@@ -38,6 +38,17 @@ class RiwayatStatusPesanan extends Model
         'diubah_pada' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::updating(static function (): never {
+            throw new \RuntimeException('Riwayat status pesanan append-only: tidak dapat diubah.');
+        });
+
+        static::deleting(static function (): never {
+            throw new \RuntimeException('Riwayat status pesanan append-only: tidak dapat dihapus.');
+        });
+    }
+
     /**
      * Catat satu transisi status. Tabel ini append-only, jadi selalu
      * dibuatkan baris baru dan tidak pernah diubah/dihapus.

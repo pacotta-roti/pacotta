@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Support\BatasPembayaran;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -142,15 +143,14 @@ class OrderRequest extends FormRequest
                 return;
             }
 
-            // Batas pembayaran = H-1 pukul 19:00:00 WIB
-            $batasPembayaran = clone $tanggalPelaksanaan;
-            $batasPembayaran = $batasPembayaran->modify('-1 day');
-            $batasPembayaran = $batasPembayaran->setTime(19, 0, 0);
-            $batasPembayaran->setTimezone(new \DateTimeZone('Asia/Jakarta'));
+            // Batas pembayaran = H-1 pukul 19:00:00 WIB; dikembalikan sebagai UTC.
+            $batasPembayaran = BatasPembayaran::untuk(
+                $tanggalPelaksanaan->format('Y-m-d')
+            );
 
             $now = now('Asia/Jakarta');
 
-            if ($now > $batasPembayaran) {
+            if ($now->getTimestamp() > $batasPembayaran->getTimestamp()) {
                 $validator->errors()->add(
                     'tanggal_pelaksanaan',
                     'Tanggal pelaksanaan tidak valid: batas pembayaran (H-1 pukul 19.00 WIB) sudah terlewat. Pilih tanggal berikutnya.'

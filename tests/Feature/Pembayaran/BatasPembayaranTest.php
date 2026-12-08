@@ -20,6 +20,23 @@ class BatasPembayaranTest extends PembayaranTestCase
         $this->assertSame('2026-12-09T12:00:00+00:00', $batas->toIso8601String());
     }
 
+    public function test_memakai_batas_pembayaran_pada_terpenuhi_bukan_menghitung_ulang_dari_tanggal(): void
+    {
+        $pesanan = $this->pesanan($this->pembeli(), [
+            'tanggal_pelaksanaan' => '2026-12-10',
+            'batas_pembayaran_pada' => BatasPembayaran::untuk('2026-12-10'),
+        ]);
+
+        $stored = CarbonImmutable::parse('2026-12-08T12:00:00+00:00');
+        $pesanan->batas_pembayaran_pada = $stored;
+        $pesanan->tanggal_pelaksanaan = CarbonImmutable::parse('2026-12-30');
+
+        $this->assertSame(
+            $stored->getTimestamp(),
+            BatasPembayaran::untukPesanan($pesanan)->getTimestamp(),
+        );
+    }
+
     public function test_tepat_19_wib_masih_diperbolehkan_dan_sedetik_setelahnya_ditolak(): void
     {
         $pesanan = $this->pesanan($this->pembeli(), [
