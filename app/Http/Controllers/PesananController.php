@@ -7,10 +7,12 @@ use App\Models\AdditionalItem;
 use App\Models\CustomKarakter;
 use App\Models\ItemPesanan;
 use App\Models\ItemPesananAdditionalItem;
+use App\Models\KeranjangItem;
 use App\Models\Menu;
 use App\Models\Pesanan;
 use App\Models\RiwayatStatusPesanan;
 use App\Models\User;
+use App\Services\CartService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,10 +27,17 @@ class PesananController extends Controller
     /**
      * Tampilkan halaman formulir pemesanan.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
+        $user = $request->user();
+        $cartItems = [];
+
+        if ($user instanceof User) {
+            $cartItems = app(CartService::class)->selectedForCheckout($user);
+        }
+
         return Inertia::render('pemesanan', [
-            'cartItems' => [],
+            'cartItems' => $cartItems,
         ]);
     }
 
@@ -68,7 +77,21 @@ class PesananController extends Controller
             $tanggalPelaksanaan,
             $batasPembayaran,
             $nomorPesanan
-        ) {
+        ): void {
+            $keranjangItems = $pembeli->keranjangItems()
+                ->with(['menu', 'additionalItems'])
+                ->where('dicentang', true)
+                ->whereHas('menu')
+                ->lockForUpdate()
+                ->orderBy('keranjang_item_id')
+                ->get();
+
+            if ($keranjangItems->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'items' => 'Minimal satu item kue wajib dipilih.',
+                ]);
+            }
+
             $pesanan = Pesanan::create([
                 'pembeli_id' => $pembeli->id,
                 'nomor_pesanan' => $nomorPesanan,
@@ -86,36 +109,65 @@ class PesananController extends Controller
             ]);
 
             $totalHarga = 0;
+            $processedCartItemIds = [];
+            $customDataValue = $validated['custom_karakter'] ?? [];
+            $customData = is_array($customDataValue) ? $customDataValue : [];
 
-            foreach ($validated['items'] as $itemData) {
-                $menu = Menu::where('menu_id', $itemData['menu_id'])
-                    ->whereNull('deleted_at')
-                    ->firstOrFail();
+            foreach ($keranjangItems as $keranjangItem) {
+                $menu = $keranjangItem->menu;
+
+                if (! $menu instanceof Menu) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Menu keranjang tidak ditemukan.',
+                    ]);
+                }
+
+                if (! $menu->tersedia) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Menu sedang tidak tersedia: '.$menu->nama_menu,
+                    ]);
+                }
+
+                $jumlah = (int) $keranjangItem->jumlah;
+
+                if ($jumlah < 1) {
+                    throw ValidationException::withMessages([
+                        'items' => 'Jumlah keranjang tidak valid.',
+                    ]);
+                }
+
+                $keranjangItemId = (int) $keranjangItem->keranjang_item_id;
+                $processedCartItemIds[] = $keranjangItemId;
+
+                $additionalIds = [];
+                foreach ($keranjangItem->additionalItems as $additionalItem) {
+                    $additionalIds[] = (int) $additionalItem->additional_id;
+                }
+
+                $this->validateCheckoutAdditional($menu, $additionalIds);
 
                 $hargaSatuan = (float) $menu->harga_dasar;
-                $subtotalItem = $hargaSatuan * (int) $itemData['jumlah'];
+                $subtotalItem = $hargaSatuan * $jumlah;
 
                 $itemPesanan = ItemPesanan::create([
                     'pesanan_id' => $pesanan->pesanan_id,
                     'menu_id' => $menu->menu_id,
-                    'jumlah' => (int) $itemData['jumlah'],
-                    'catatan_item' => $itemData['catatan_item'] ?? null,
+                    'jumlah' => $jumlah,
+                    'catatan_item' => $keranjangItem->catatan_item,
                     'harga_satuan' => $hargaSatuan,
                     'nama_menu_snapshot' => $menu->nama_menu,
                 ]);
 
                 $totalHarga += $subtotalItem;
 
-                // Additional item per baris item (cake line)
-                $additionalItems = $itemData['additional_items'] ?? [];
-
-                foreach ($additionalItems as $addData) {
-                    $additional = AdditionalItem::where('additional_id', $addData['additional_id'])
+                // Additional item per baris item (cake line); harga dibaca current DB.
+                foreach ($additionalIds as $additionalId) {
+                    $additional = AdditionalItem::where('additional_id', $additionalId)
                         ->where('aktif', true)
                         ->firstOrFail();
 
                     $hargaAddOn = (float) $additional->harga_default;
-                    $jumlahAddOn = (int) ($addData['jumlah'] ?? 1);
+                    $jumlahAddOn = 1;
 
                     ItemPesananAdditionalItem::create([
                         'item_id' => $itemPesanan->item_id,
@@ -129,22 +181,35 @@ class PesananController extends Controller
                     $totalHarga += $hargaAddOn * $jumlahAddOn;
                 }
 
-                // Custom karakter per baris item (maksimal 1)
-                $customData = $validated['custom_karakter'] ?? [];
+                // Custom karakter per baris item (maksimal 1).
                 $customForItem = null;
 
-                foreach ($customData as $c) {
-                    if ((int) $c['item_id'] === $itemPesanan->item_id) {
-                        $customForItem = $c;
-                        break;
+                foreach ($customData as $customKarakter) {
+                    if (! is_array($customKarakter)) {
+                        continue;
                     }
+
+                    $customItemId = filter_var(
+                        $customKarakter['item_id'] ?? null,
+                        FILTER_VALIDATE_INT
+                    );
+
+                    if ($customItemId === false || $customItemId !== $keranjangItemId) {
+                        continue;
+                    }
+
+                    $customForItem = $customKarakter;
+                    break;
                 }
 
-                if ($customForItem) {
+                if ($customForItem !== null) {
+                    $fotoReferensiPath = $customForItem['foto_referensi_path'] ?? null;
+                    $catatanCustom = $customForItem['catatan'] ?? null;
+
                     CustomKarakter::create([
                         'item_id' => $itemPesanan->item_id,
-                        'foto_referensi_path' => $customForItem['foto_referensi_path'] ?? null,
-                        'catatan' => $customForItem['catatan'] ?? null,
+                        'foto_referensi_path' => is_string($fotoReferensiPath) ? $fotoReferensiPath : null,
+                        'catatan' => is_string($catatanCustom) ? $catatanCustom : null,
                         'harga_final' => null, // Belum ditetapkan admin
                         'admin_id' => null,
                         'ditetapkan_pada' => null,
@@ -168,6 +233,12 @@ class PesananController extends Controller
                 'keterangan' => 'Pesanan dibuat melalui formulir pemesanan.',
                 'diubah_pada' => now('Asia/Jakarta'),
             ]);
+
+            // Hapus hanya item terpilih yang benar-benar masuk pesanan.
+            KeranjangItem::query()
+                ->where('user_id', $pembeli->id)
+                ->whereIn('keranjang_item_id', $processedCartItemIds)
+                ->delete();
         });
 
         // Jangan auto-redirect ke /lacak-pesanan; frontend munculkan popup.
@@ -213,6 +284,40 @@ class PesananController extends Controller
             'orders' => $orders,
             'highlightNomorPesanan' => $this->highlightNomorPesanan($request),
         ]);
+    }
+
+    /**
+     * @param  list<int>  $additionalIds
+     */
+    private function validateCheckoutAdditional(Menu $menu, array $additionalIds): void
+    {
+        if ($additionalIds === []) {
+            return;
+        }
+
+        if (count($additionalIds) !== count(array_unique($additionalIds))) {
+            throw ValidationException::withMessages([
+                'items' => 'Additional item tidak boleh dipilih dua kali.',
+            ]);
+        }
+
+        $matchingCount = DB::table('menu_additional_item')
+            ->join(
+                'additional_item',
+                'additional_item.additional_id',
+                '=',
+                'menu_additional_item.additional_id'
+            )
+            ->where('menu_additional_item.menu_id', $menu->menu_id)
+            ->where('additional_item.aktif', true)
+            ->whereIn('menu_additional_item.additional_id', $additionalIds)
+            ->count();
+
+        if ($matchingCount !== count($additionalIds)) {
+            throw ValidationException::withMessages([
+                'items' => 'Additional item tidak valid untuk menu ini.',
+            ]);
+        }
     }
 
     /**

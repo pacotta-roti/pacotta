@@ -1,13 +1,12 @@
 ﻿// src/pages/Pemesanan.tsx
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ArrowLeft, Info } from 'lucide-react';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { OrderConfirmationModal } from '@/components/popups/OrderConfirmationModal';
 import { OrderSummaryCard } from '@/components/ecommerce/OrderSummaryCard';
 import { dummyStore, formatRupiah } from '@/data/dummy';
-import { readCart } from '@/lib/cart';
-import type { Auth, CartItem, CartAdditional } from '@/types';
+import type { Auth, CartItem } from '@/types';
 
 type DeliveryOption = 'delivery' | 'pick_up';
 
@@ -24,16 +23,6 @@ interface OrderFormErrors {
     scheduledDate?: string;
 }
 
-interface OrderItemPayload {
-    menu_id: number;
-    jumlah: number;
-    catatan_item?: string | null;
-    additional_items: Array<{
-        additional_id: number;
-        jumlah: number;
-    }>;
-}
-
 interface CustomKarakterPayload {
     item_id: number;
     foto_referensi_path?: string | null;
@@ -45,7 +34,6 @@ interface OrderSubmitPayload {
     metode_pengambilan: DeliveryOption;
     alamat_pengiriman?: string | null;
     tanggal_pelaksanaan: string;
-    items: OrderItemPayload[];
     custom_karakter?: CustomKarakterPayload[];
 }
 
@@ -55,20 +43,13 @@ export default function Pemesanan() {
     const page = usePage<{
         auth: Auth;
         adminWhatsappNumber?: string;
+        cartItems?: CartItem[];
         flash?: { nomor_pesanan?: string | null };
     }>();
 
-    const [storedItems, setStoredItems] = useState<CartItem[] | null>(null);
-    const [isCartReady, setIsCartReady] = useState(false);
-
-    // Muat cart items dari localStorage `pacotta_cart` (item dicentang).
-    useEffect(() => {
-        const cartItems = readCart().filter((item) => item.selected);
-        setStoredItems(cartItems);
-        setIsCartReady(true);
-    }, []);
-
-    const items: CartItem[] = storedItems ?? [];
+    // Source checkout adalah keranjang DB; `PesananController@create`
+    // hanya mengirim baris `selected` milik user yang login.
+    const items: CartItem[] = page.props.cartItems ?? [];
 
     const totalCartCount = useMemo(
         () =>
@@ -90,7 +71,6 @@ export default function Pemesanan() {
 
     const [errors, setErrors] = useState<OrderFormErrors>({});
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
-    const [orderNumber, setOrderNumber] = useState('');
 
     const updateField = <K extends keyof OrderFormState>(
         field: K,
@@ -132,27 +112,9 @@ export default function Pemesanan() {
     const [submitError, setSubmitError] = useState<string | null>(null);
 
     const buildOrderPayload = (): OrderSubmitPayload => {
-        const itemsPayload: OrderItemPayload[] = items.map((item: CartItem) => {
-            const additionalItems = (item.additional ?? []).map(
-                (additional: CartAdditional) => ({
-                    additional_id:
-                        additional.additionalId ??
-                        (parseInt(additional.id, 10) || 0),
-                    jumlah: 1,
-                }),
-            );
-
-            return {
-                menu_id: parseInt(item.productId, 10),
-                jumlah: item.quantity,
-                catatan_item: item.notes ?? null,
-                additional_items: additionalItems,
-            };
-        });
-
         const customKarakterPayload: CustomKarakterPayload[] = items
-            .map((item: CartItem, index: number) => ({
-                item_id: index + 1,
+            .map((item: CartItem) => ({
+                item_id: Number(item.id),
                 foto_referensi_path: null,
                 catatan: item.notes ?? null,
             }))
@@ -168,7 +130,6 @@ export default function Pemesanan() {
                     ? form.deliveryAddress.trim() || null
                     : null,
             tanggal_pelaksanaan: form.scheduledDate.trim(),
-            items: itemsPayload,
             custom_karakter:
                 customKarakterPayload.length > 0
                     ? customKarakterPayload
@@ -182,7 +143,7 @@ export default function Pemesanan() {
         e.preventDefault();
         setSubmitError(null);
 
-        if (!isCartReady || items.length === 0) return;
+        if (items.length === 0) return;
         if (!validate()) return;
 
         setIsSubmitting(true);
@@ -198,16 +159,8 @@ export default function Pemesanan() {
                 >,
                 {
                     preserveScroll: true,
-                    onSuccess: (newPage) => {
+                    onSuccess: () => {
                         setIsSubmitting(false);
-                        const flash = (newPage.props.flash ?? {}) as {
-                            nomor_pesanan?: string | null;
-                        };
-                        const nomor =
-                            flash.nomor_pesanan ??
-                            page.props.flash?.nomor_pesanan ??
-                            '';
-                        setOrderNumber(nomor);
                         setIsConfirmModalOpen(true);
                     },
                     onError: (errors) => {

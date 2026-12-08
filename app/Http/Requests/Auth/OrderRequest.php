@@ -39,10 +39,6 @@ class OrderRequest extends FormRequest
                 'date_format:Y-m-d',
                 'after_or_equal:tomorrow',
             ],
-            'items' => ['required', 'array', 'min:1'],
-            'items.*.menu_id' => ['required', 'integer', 'exists:menu,menu_id'],
-            'items.*.jumlah' => ['required', 'integer', 'min:1'],
-            'items.*.catatan_item' => ['nullable', 'string'],
             'custom_karakter' => ['nullable', 'array'],
             'custom_karakter.*.item_id' => ['nullable', 'integer'],
             'custom_karakter.*.foto_referensi_path' => [
@@ -68,11 +64,6 @@ class OrderRequest extends FormRequest
             'tanggal_pelaksanaan.required' => 'Tanggal pelaksanaan wajib diisi.',
             'tanggal_pelaksanaan.date_format' => 'Tanggal pelaksanaan harus format YYYY-MM-DD.',
             'tanggal_pelaksanaan.after_or_equal' => 'Tanggal pelaksanaan minimal H+1 (hari berikutnya).',
-            'items.required' => 'Minimal satu item kue wajib dipilih.',
-            'items.min' => 'Minimal satu item kue wajib dipilih.',
-            'items.*.menu_id.required' => 'Menu wajib dipilih untuk setiap item.',
-            'items.*.jumlah.required' => 'Jumlah wajib diisi untuk setiap item.',
-            'items.*.jumlah.min' => 'Jumlah minimal 1 untuk setiap item.',
         ];
     }
 
@@ -87,9 +78,6 @@ class OrderRequest extends FormRequest
             'metode_pengambilan' => 'cara menerima pesanan',
             'alamat_pengiriman' => 'alamat pengiriman',
             'tanggal_pelaksanaan' => 'tanggal pelaksanaan',
-            'items' => 'item pesanan',
-            'items.*.menu_id' => 'menu',
-            'items.*.jumlah' => 'jumlah',
             'custom_karakter' => 'custom karakter',
             'custom_karakter.*.item_id' => 'item kue',
             'custom_karakter.*.foto_referensi_path' => 'foto referensi',
