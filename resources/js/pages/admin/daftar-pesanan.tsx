@@ -27,6 +27,44 @@ function orderDetail(order: BackendOrder): AdminOrder {
         return sum + item.harga_satuan * item.jumlah + additional;
     }, 0);
 
+    const customCost = order.items.reduce(
+        (sum, item) =>
+            sum + (item.custom_karakter?.harga_final ?? 0) * item.jumlah,
+        0,
+    );
+
+    const items = order.items.map((item) => {
+        const custom = item.custom_karakter;
+        const additionalSubtotal = item.additional_items.reduce(
+            (sum, add) => sum + add.harga_satuan * add.jumlah,
+            0,
+        );
+        const customReferenceImage = custom?.foto_referensi_url;
+
+        return {
+            id: item.item_id,
+            name: item.nama_menu,
+            description: item.catatan_item ?? '',
+            quantity: item.jumlah,
+            unitPrice: item.harga_satuan,
+            image: '/images/strawberry-shortcake.png',
+            toppingLabel: item.additional_items
+                .map((additional) => additional.nama_item)
+                .join(', '),
+            additionalSubtotal,
+            customLabel: custom?.catatan ?? undefined,
+            customPrice: custom ? custom.harga_final : undefined,
+            customReference: customReferenceImage
+                ? {
+                      title: `Custom ${item.nama_menu}`,
+                      description: custom?.catatan ?? 'Tanpa catatan.',
+                      fileLabel: 'Foto referensi custom',
+                      image: customReferenceImage,
+                  }
+                : undefined,
+        };
+    });
+
     return {
         id: order.id,
         orderNumber: order.order_number,
@@ -39,21 +77,12 @@ function orderDetail(order: BackendOrder): AdminOrder {
         createdDateGroup: scheduleLabel(order.created_at),
         status: 'Menunggu konfirmasi',
         subtotal,
+        customCost,
         total: order.total_harga,
         shippingCost: order.biaya_pengiriman,
-        items: order.items.map((item) => ({
-            id: item.item_id,
-            name: item.nama_menu,
-            description: item.catatan_item ?? '',
-            quantity: item.jumlah,
-            unitPrice: item.harga_satuan,
-            image: '/images/strawberry-shortcake.png',
-            toppingLabel: item.additional_items
-                .map((additional) => additional.nama_item)
-                .join(', '),
-            customLabel: item.custom_karakter?.catatan ?? undefined,
-        })),
+        items,
         paymentProofUrl: latestPembayaran(order)?.bukti_url ?? null,
+        paymentProofIsPdf: latestPembayaran(order)?.bukti_is_pdf ?? false,
         trackingLink: order.tautan_pengiriman ?? undefined,
     };
 }
@@ -79,6 +108,7 @@ interface BackendPaymentAttempt {
     catatan_validasi: string | null;
     admin_id: number | null;
     bukti_url: string;
+    bukti_is_pdf?: boolean;
 }
 
 interface BackendOrderItem {
@@ -130,6 +160,7 @@ interface BackendOrder {
 }
 
 interface DaftarPesananPageProps {
+    harusSegeraDikirim?: BackendOrder[];
     orders: {
         data: BackendOrder[];
         current_page: number;
@@ -226,17 +257,7 @@ export default function DaftarPesanan() {
         return groups;
     }, [filteredOrders]);
 
-    const urgentOrders = useMemo(
-        () =>
-            orders.filter(
-                (o) =>
-                    o.status === 'Dibuat' &&
-                    o.batas_pembayaran_pada &&
-                    new Date(o.batas_pembayaran_pada) <
-                        new Date(Date.now() + 24 * 60 * 60 * 1000),
-            ),
-        [orders],
-    );
+    const harusSegeraDikirim = page.props.harusSegeraDikirim ?? [];
 
     const kpiCards = useMemo(() => {
         const statusCount: Record<string, number> = {};
@@ -247,7 +268,7 @@ export default function DaftarPesanan() {
             {
                 label: 'Dibuat',
                 value: statusCount['Dibuat'] || 0,
-                subtext: 'Perlu review admin',
+                subtext: 'Menunggu review Kelola Toko',
                 subColor: 'text-[#B45309]',
             },
             {
@@ -257,21 +278,21 @@ export default function DaftarPesanan() {
                 subColor: 'text-[#2563EB]',
             },
             {
-                label: 'Menunggu Validasi',
-                value: statusCount['Menunggu Validasi'] || 0,
-                subtext: 'Cek bukti pembayaran',
+                label: 'Diproses',
+                value: statusCount['Diproses'] || 0,
+                subtext: 'Proses pembuatan',
                 subColor: 'text-[#7C3AED]',
             },
             {
-                label: 'Dibayar',
-                value: statusCount['Dibayar'] || 0,
-                subtext: 'Sudah lunas',
+                label: 'Selesai',
+                value: statusCount['Selesai'] || 0,
+                subtext: 'Serah terima selesai',
                 subColor: 'text-[#16A34A]',
             },
             {
                 label: 'Dibatalkan',
-                value: statusCount['Ditolak'] || 0,
-                subtext: 'Ditolak atau sistem',
+                value: statusCount['Dibatalkan'] || 0,
+                subtext: 'Pembeli atau sistem',
                 subColor: 'text-[#7A7275]',
             },
         ];
@@ -327,6 +348,54 @@ export default function DaftarPesanan() {
                         validationError(
                             errors,
                             'Gagal menolak bukti pembayaran.',
+                        ),
+                    );
+                },
+            },
+        );
+    };
+
+    const handleShip = (orderId: string, trackingLink: string) => {
+        const pickUp = shipModalOrder?.delivery_type === 'pick_up';
+
+        router.post(
+            `/admin/daftar-pesanan/${encodeURIComponent(orderId)}/kirim`,
+            {
+                tautan_pengiriman: trackingLink.trim() || null,
+            },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setShipModalOrder(null);
+                    showToast(
+                        pickUp
+                            ? 'Pesanan ditandai Siap Diambil.'
+                            : 'Pesanan ditandai Dikirim.',
+                    );
+                },
+                onError: (errors) => {
+                    showToast(
+                        validationError(errors, 'Gagal mengirim pesanan.'),
+                    );
+                },
+            },
+        );
+    };
+
+    const handleSelesai = (orderId: string) => {
+        router.post(
+            `/admin/daftar-pesanan/${encodeURIComponent(orderId)}/selesai`,
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    showToast('Pesanan ditandai Selesai.');
+                },
+                onError: (errors) => {
+                    showToast(
+                        validationError(
+                            errors,
+                            'Gagal menandai pesanan selesai.',
                         ),
                     );
                 },
@@ -393,6 +462,30 @@ export default function DaftarPesanan() {
             );
         }
 
+        if (order.status === 'Diproses') {
+            return (
+                <button
+                    type="button"
+                    onClick={() => setShipModalOrder(order)}
+                    className="inline-flex cursor-pointer items-center rounded-lg bg-[#D91B5C] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#BE164F]"
+                >
+                    Kirim pesanan
+                </button>
+            );
+        }
+
+        if (order.status === 'Dikirim' || order.status === 'Diambil') {
+            return (
+                <button
+                    type="button"
+                    onClick={() => handleSelesai(order.id)}
+                    className="inline-flex cursor-pointer items-center rounded-lg bg-[#D91B5C] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#BE164F]"
+                >
+                    Pesanan selesai
+                </button>
+            );
+        }
+
         return (
             <span className="text-[11px] text-[#7A7275]">{order.status}</span>
         );
@@ -451,6 +544,30 @@ export default function DaftarPesanan() {
             );
         }
 
+        if (order.status === 'Diproses') {
+            return (
+                <button
+                    type="button"
+                    onClick={() => setShipModalOrder(order)}
+                    className="inline-flex w-full cursor-pointer items-center justify-center rounded-xl bg-[#D91B5C] px-4 py-2 text-xs font-semibold text-white"
+                >
+                    Kirim pesanan
+                </button>
+            );
+        }
+
+        if (order.status === 'Dikirim' || order.status === 'Diambil') {
+            return (
+                <button
+                    type="button"
+                    onClick={() => handleSelesai(order.id)}
+                    className="inline-flex w-full cursor-pointer items-center justify-center rounded-xl bg-[#D91B5C] px-4 py-2 text-xs font-semibold text-white"
+                >
+                    Pesanan selesai
+                </button>
+            );
+        }
+
         return <span className="text-xs text-[#7A7275]">{order.status}</span>;
     };
 
@@ -502,24 +619,24 @@ export default function DaftarPesanan() {
                 ))}
             </div>
 
-            {/* Urgent Orders (Dibuat dengan deadline mendekat) */}
+            {/* Harus segera dikirim: Diproses + tanggal pelaksanaan hari ini WIB. */}
             <section className="mt-8">
                 <div className="flex items-baseline justify-between">
                     <div>
                         <h2 className="text-lg font-bold text-[#1E1E1E] sm:text-xl">
-                            Perlu Review Admin
+                            Harus segera dikirim
                         </h2>
                         <p className="mt-0.5 text-xs text-[#8A8A8E]">
-                            Pesanan dengan status Dibuat yang belum ditinjwa
-                            admin.
+                            Pesanan dengan status Diproses dengan tanggal
+                            pelaksanaan hari ini.
                         </p>
                     </div>
                     <span className="text-xs font-medium text-[#D91B5C]">
-                        {urgentOrders.length} pesanan
+                        {harusSegeraDikirim.length} pesanan
                     </span>
                 </div>
 
-                {urgentOrders.length > 0 ? (
+                {harusSegeraDikirim.length > 0 ? (
                     <div className="mt-4 overflow-hidden rounded-[20px] border border-[#F6ECEF] bg-white">
                         <table className="w-full border-collapse text-left">
                             <thead>
@@ -538,7 +655,7 @@ export default function DaftarPesanan() {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[#F7EEF1] text-xs">
-                                {urgentOrders.map((order) => (
+                                {harusSegeraDikirim.map((order) => (
                                     <tr key={order.id}>
                                         <td className="px-4 py-4 font-semibold whitespace-nowrap text-[#1E1E1E]">
                                             {order.order_number}
@@ -549,7 +666,9 @@ export default function DaftarPesanan() {
                                             </p>
                                         </td>
                                         <td className="px-4 py-4 text-[#6E6A6C]">
-                                            {order.tanggal_pelaksanaan}
+                                            {scheduleLabel(
+                                                order.tanggal_pelaksanaan,
+                                            )}
                                         </td>
                                         <td className="px-4 py-4 font-medium text-[#1E1E1E]">
                                             {formatRpNoSpace(order.total_harga)}
@@ -564,7 +683,7 @@ export default function DaftarPesanan() {
                     </div>
                 ) : (
                     <div className="mt-3 rounded-2xl border border-[#F6ECEF] bg-white px-5 py-4 text-xs text-[#8A8A8E]">
-                        Tidak ada pesanan yang perlu review admin saat ini.
+                        Tidak ada pesanan yang harus segera dikirim saat ini.
                     </div>
                 )}
             </section>
@@ -668,7 +787,9 @@ export default function DaftarPesanan() {
                                                 </p>
                                             </td>
                                             <td className="px-5 py-4 text-[#6E6A6C]">
-                                                {order.tanggal_pelaksanaan}
+                                                {scheduleLabel(
+                                                    order.tanggal_pelaksanaan,
+                                                )}
                                             </td>
                                             <td className="px-5 py-4 font-medium text-[#1E1E1E]">
                                                 {formatRpNoSpace(
@@ -738,7 +859,9 @@ export default function DaftarPesanan() {
                                         </div>
 
                                         <p className="mt-1 text-xs text-[#8A8A8E]">
-                                            {order.tanggal_pelaksanaan}
+                                            {scheduleLabel(
+                                                order.tanggal_pelaksanaan,
+                                            )}
                                         </p>
 
                                         <div className="mt-3.5 flex items-center justify-between">
@@ -771,14 +894,9 @@ export default function DaftarPesanan() {
             />
 
             <ShipOrderModal
-                order={shipModalOrder as any}
+                order={shipModalOrder ? orderDetail(shipModalOrder) : null}
                 onClose={() => setShipModalOrder(null)}
-                onShip={() => {
-                    // Fulfillment di Phase 7
-                    showToast(
-                        'Fitur pengiriman akan tersedia di fase berikutnya.',
-                    );
-                }}
+                onShip={handleShip}
             />
 
             <OrderDetailModal

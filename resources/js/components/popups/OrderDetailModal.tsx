@@ -1,13 +1,21 @@
 import { PopupDialog } from '@/components/popups/PopupDialog';
-import {
-    formatRpNoSpace,
-    formatRupiah,
-    type AdminOrder,
-} from '@/data/adminDummy';
+import { formatRpNoSpace, type AdminOrder } from '@/data/adminDummy';
 
 export interface OrderDetailModalProps {
     order: AdminOrder | null;
     onClose: () => void;
+}
+
+function safeTrackingLink(value: string | null | undefined): string | null {
+    if (!value?.trim()) return null;
+
+    try {
+        const url = new URL(value.trim());
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+        return value.trim();
+    } catch {
+        return null;
+    }
 }
 
 export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
@@ -18,17 +26,11 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
         : order.scheduleDateLabel;
 
     const shippingLabel =
-        order.shippingDisplay ??
-        (order.shippingCost !== undefined
-            ? formatRupiah(order.shippingCost)
-            : 'Rp. 0');
-
-    const currentTotalText =
-        order.currentTotalLabel ??
-        `Total saat ini ${formatRpNoSpace(order.total)}`;
+        order.shippingDisplay ?? formatRpNoSpace(order.shippingCost ?? 0);
 
     const statusDateText =
         order.statusSubtitle ?? `Dibuat · ${order.createdDateGroup}`;
+    const trackingLink = safeTrackingLink(order.trackingLink);
 
     return (
         <PopupDialog
@@ -124,7 +126,14 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
 
                     <div className="mt-3.5 space-y-3">
                         {order.items.map((item) => {
-                            const itemSubtotal = item.unitPrice * item.quantity;
+                            const itemAdditionalSubtotal =
+                                item.additionalSubtotal ?? 0;
+                            const itemCustomSubtotal =
+                                (item.customPrice ?? 0) * item.quantity;
+                            const itemSubtotal =
+                                item.unitPrice * item.quantity +
+                                itemAdditionalSubtotal +
+                                itemCustomSubtotal;
                             const titleText = item.variantLabel
                                 ? `${item.quantity} × ${item.name} · ${item.variantLabel}`
                                 : `${item.quantity} × ${item.name}`;
@@ -149,45 +158,105 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                                         </p>
                                     )}
 
+                                    {itemAdditionalSubtotal > 0 && (
+                                        <p className="mt-1 text-xs text-[#7A7275]">
+                                            Additional:{' '}
+                                            {formatRpNoSpace(
+                                                itemAdditionalSubtotal,
+                                            )}
+                                        </p>
+                                    )}
+
                                     {item.customLabel && (
                                         <p className="mt-1 text-xs text-[#7A7275]">
-                                            {item.customLabel}
+                                            Catatan custom: {item.customLabel}
+                                        </p>
+                                    )}
+
+                                    {item.customPrice !== undefined && (
+                                        <p className="mt-1 text-xs text-[#7A7275]">
+                                            {item.customPrice === null
+                                                ? 'Custom per kue belum ditetapkan'
+                                                : `Custom per kue ${formatRpNoSpace(item.customPrice)} · total ${formatRpNoSpace(itemCustomSubtotal)}`}
                                         </p>
                                     )}
 
                                     {!item.toppingLabel &&
                                         !item.customLabel &&
+                                        item.customPrice === undefined &&
                                         item.toppingsText && (
                                             <p className="mt-1.5 text-xs text-[#7A7275]">
                                                 {item.toppingsText}
                                             </p>
                                         )}
+
+                                    {/* Referensi Gambar Custom */}
+                                    {item.customReference && (
+                                        <div className="mt-3 flex items-start gap-4 rounded-2xl bg-[#FDF2F5] p-4">
+                                            {item.customReference.image && (
+                                                <img
+                                                    src={
+                                                        item.customReference
+                                                            .image
+                                                    }
+                                                    alt={
+                                                        item.customReference
+                                                            .title
+                                                    }
+                                                    className="h-20 w-20 shrink-0 rounded-xl object-cover sm:h-24 sm:w-24"
+                                                />
+                                            )}
+
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-xs font-bold text-[#1E1E1E] sm:text-sm">
+                                                    {item.customReference.title}
+                                                </p>
+                                                <p className="mt-1 text-xs leading-relaxed whitespace-pre-line text-[#7A7275]">
+                                                    {
+                                                        item.customReference
+                                                            .description
+                                                    }
+                                                </p>
+                                                <p className="mt-2.5 text-[11px] text-[#8E8588]">
+                                                    {
+                                                        item.customReference
+                                                            .fileLabel
+                                                    }
+                                                </p>
+                                            </div>
+                                        </div>
+                                    )}
                                 </div>
                             );
                         })}
 
                         {/* Referensi Gambar Custom */}
-                        {order.customReference && (
-                            <div className="flex items-start gap-4 rounded-2xl bg-[#FDF2F5] p-4">
-                                <img
-                                    src={order.customReference.image}
-                                    alt={order.customReference.title}
-                                    className="h-20 w-20 shrink-0 rounded-xl object-cover sm:h-24 sm:w-24"
-                                />
+                        {order.customReference &&
+                            !order.items.some(
+                                (item) => item.customReference !== undefined,
+                            ) && (
+                                <div className="flex items-start gap-4 rounded-2xl bg-[#FDF2F5] p-4">
+                                    {order.customReference.image && (
+                                        <img
+                                            src={order.customReference.image}
+                                            alt={order.customReference.title}
+                                            className="h-20 w-20 shrink-0 rounded-xl object-cover sm:h-24 sm:w-24"
+                                        />
+                                    )}
 
-                                <div className="min-w-0 flex-1">
-                                    <p className="text-xs font-bold text-[#1E1E1E] sm:text-sm">
-                                        {order.customReference.title}
-                                    </p>
-                                    <p className="mt-1 text-xs leading-relaxed whitespace-pre-line text-[#7A7275]">
-                                        {order.customReference.description}
-                                    </p>
-                                    <p className="mt-2.5 text-[11px] text-[#8E8588]">
-                                        {order.customReference.fileLabel}
-                                    </p>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="text-xs font-bold text-[#1E1E1E] sm:text-sm">
+                                            {order.customReference.title}
+                                        </p>
+                                        <p className="mt-1 text-xs leading-relaxed whitespace-pre-line text-[#7A7275]">
+                                            {order.customReference.description}
+                                        </p>
+                                        <p className="mt-2.5 text-[11px] text-[#8E8588]">
+                                            {order.customReference.fileLabel}
+                                        </p>
+                                    </div>
                                 </div>
-                            </div>
-                        )}
+                            )}
                     </div>
                 </div>
 
@@ -201,11 +270,29 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                     </div>
 
                     <div className="mt-2 flex items-center justify-between gap-3">
+                        <span className="text-[#8E8588]">Custom</span>
+                        <span className="font-bold text-[#1E1E1E]">
+                            {order.customCost === undefined
+                                ? 'Belum ditetapkan'
+                                : formatRpNoSpace(order.customCost)}
+                        </span>
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                        <span className="text-[#8E8588]">Ongkir</span>
+                        <span className="font-bold text-[#1E1E1E]">
+                            {shippingLabel}
+                        </span>
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between gap-3 border-t border-[#F3DCE4] pt-2">
                         <span className="text-[#8E8588]">
-                            Ongkir: {shippingLabel}
+                            {order.customCost === undefined
+                                ? 'Subtotal sementara'
+                                : 'Total pembayaran'}
                         </span>
                         <span className="font-bold text-[#1E1E1E]">
-                            {currentTotalText}
+                            {formatRpNoSpace(order.total)}
                         </span>
                     </div>
                 </div>
@@ -217,12 +304,28 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                     </h3>
 
                     {order.paymentProofUrl ? (
-                        <div className="mt-2.5 overflow-hidden rounded-xl border border-[#F5ECEF]">
-                            <img
-                                src={order.paymentProofUrl}
-                                alt={`Bukti pembayaran ${order.orderNumber}`}
-                                className="max-h-48 w-full bg-[#FFFAFC] object-contain"
-                            />
+                        <div className="mt-2.5 space-y-2.5">
+                            <a
+                                href={order.paymentProofUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center rounded-xl border border-[#F3DCE4] bg-white px-4 py-2 text-xs font-semibold text-[#D91B5C] transition hover:bg-[#FDF2F5]"
+                            >
+                                Lihat Bukti Bayar
+                            </a>
+                            {order.paymentProofIsPdf ? (
+                                <p className="text-xs text-[#7A7275]">
+                                    Bukti format PDF dibuka di tab baru.
+                                </p>
+                            ) : (
+                                <div className="overflow-hidden rounded-xl border border-[#F5ECEF]">
+                                    <img
+                                        src={order.paymentProofUrl}
+                                        alt={`Bukti pembayaran ${order.orderNumber}`}
+                                        className="max-h-48 w-full bg-[#FFFAFC] object-contain"
+                                    />
+                                </div>
+                            )}
                         </div>
                     ) : (
                         <div className="mt-2">
@@ -239,17 +342,26 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                 {/* Link Jasa Pengiriman */}
                 <div className="mt-5 flex items-center justify-between gap-4 border-b border-[#F8EEF1] pb-4 text-xs">
                     <span className="text-[#8E8588]">Link jasa pengiriman</span>
-                    <span className="font-medium text-[#1E1E1E]">
-                        {order.trackingLink ??
-                            order.trackingLinkText ??
-                            'Diisi saat Kirim pesanan'}
-                    </span>
+                    {trackingLink ? (
+                        <a
+                            href={trackingLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-semibold text-[#D91B5C] hover:underline"
+                        >
+                            Lacak Pengiriman Kue mu di sini!
+                        </a>
+                    ) : (
+                        <span className="font-medium text-[#1E1E1E]">
+                            Belum ada tautan pengiriman
+                        </span>
+                    )}
                 </div>
 
                 {/* Catatan Kaki */}
                 <p className="mt-3.5 text-[11px] text-[#9A9497]">
-                    Data kontak, rincian kue, dan referensi custom adalah
-                    contoh.
+                    Data kontak, rincian kue, dan referensi custom diambil dari
+                    pesanan.
                 </p>
             </div>
         </PopupDialog>

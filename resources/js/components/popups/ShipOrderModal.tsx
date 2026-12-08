@@ -24,13 +24,23 @@ export function ShipOrderModal({
 
     if (!order) return null;
 
+    const pickUp = order.deliveryType === 'Pick-up';
+
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!link.trim()) {
-            setError('Masukkan link jasa pengiriman Shopee.');
+
+        if (pickUp) {
+            onShip(order.id, '');
             return;
         }
-        onShip(order.id, link.trim());
+
+        const trackingLink = link.trim();
+        if (!trackingLink) {
+            setError('Masukkan link jasa pengiriman Shopee Instant.');
+            return;
+        }
+
+        onShip(order.id, trackingLink);
     };
 
     return (
@@ -56,31 +66,51 @@ export function ShipOrderModal({
                     {order.orderNumber} · {order.customerName}
                 </p>
 
-                <div className="mt-5">
-                    <label
-                        htmlFor="shopee-tracking-link"
-                        className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
-                    >
-                        Link jasa pengiriman Shopee{' '}
-                        <span className="text-[#D91B5C]">*</span>
-                    </label>
-                    <input
-                        id="shopee-tracking-link"
-                        type="url"
-                        placeholder="https://s.shopee.co.id/..."
-                        value={link}
-                        onChange={(e) => {
-                            setLink(e.target.value);
-                            if (error) setError('');
-                        }}
-                        className="w-full rounded-2xl border border-[#F3DCE4] bg-white px-4 py-3 text-sm text-[#1E1E1E] placeholder:text-[#A39B9E] focus:border-[#D91B5C] focus:outline-none"
-                    />
-                    {error && (
-                        <p className="mt-1.5 text-[11px] text-[#D91B5C]">
-                            {error}
+                {pickUp ? (
+                    <div className="mt-5 rounded-2xl border border-[#F3DCE4] bg-[#FDF2F5] px-4 py-4">
+                        <p className="text-xs font-semibold text-[#1E1E1E]">
+                            Metode pengambilan
                         </p>
-                    )}
-                </div>
+                        <p className="mt-1.5 text-sm leading-relaxed text-[#52524E]">
+                            Kue akan ditandai{' '}
+                            <strong className="font-semibold text-[#D91B5C]">
+                                Siap Diambil
+                            </strong>
+                            . Pesanan selesai hanya setelah diserahkan kepada
+                            pembeli.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="mt-5">
+                        <p className="mb-2 block text-xs font-semibold text-[#1E1E1E]">
+                            Jasa pengiriman: Shopee Instant
+                        </p>
+                        <label
+                            htmlFor="shopee-tracking-link"
+                            className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
+                        >
+                            Link jasa pengiriman Shopee Instant{' '}
+                            <span className="text-[#D91B5C]">*</span>
+                        </label>
+                        <input
+                            id="shopee-tracking-link"
+                            type="url"
+                            required
+                            placeholder="https://s.shopee.co.id/..."
+                            value={link}
+                            onChange={(e) => {
+                                setLink(e.target.value);
+                                if (error) setError('');
+                            }}
+                            className="w-full rounded-2xl border border-[#F3DCE4] bg-white px-4 py-3 text-sm text-[#1E1E1E] placeholder:text-[#A39B9E] focus:border-[#D91B5C] focus:outline-none"
+                        />
+                        {error && (
+                            <p className="mt-1.5 text-[11px] text-[#D91B5C]">
+                                {error}
+                            </p>
+                        )}
+                    </div>
+                )}
 
                 <div className="mt-6 grid grid-cols-2 gap-3">
                     <button

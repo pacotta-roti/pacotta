@@ -42,10 +42,14 @@ final class BatasPembayaran
 
     /**
      * Batas pembayaran untuk sebuah pesanan.
+     *
+     * `batas_pembayaran_pada` sudah dihitung + disimpan saat order dibuat.
+     * Data lama yang inkonsisten memerlukan audit + backfill terpisah; jangan
+     * menghitung ulang dari `tanggal_pelaksanaan` sebagai pengganti data ini.
      */
     public static function untukPesanan(Pesanan $pesanan): CarbonImmutable
     {
-        return self::untuk($pesanan->tanggal_pelaksanaan);
+        return CarbonImmutable::instance($pesanan->batas_pembayaran_pada)->utc();
     }
 
     /**

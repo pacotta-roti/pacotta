@@ -32,8 +32,9 @@ class PesananFactory extends Factory
             'biaya_pengiriman' => 0,
             'total_harga' => 0,
             'status' => 'Dibuat',
-            'batas_pembayaran_pada' => BatasPembayaran::untuk($tanggalPelaksanaan)
-                ->format('Y-m-d H:i:s'),
+            'batas_pembayaran_pada' => fn (array $attributes): string => BatasPembayaran::untuk(
+                $attributes['tanggal_pelaksanaan'] ?? $tanggalPelaksanaan,
+            )->format('Y-m-d H:i:s'),
             'admin_finalisasi_id' => null,
         ];
     }
@@ -46,17 +47,6 @@ class PesananFactory extends Factory
         return $this->state(fn (): array => [
             'status' => 'Diterima',
             'difinalisasi_pada' => now(),
-        ]);
-    }
-
-    /**
-     * Pesanan dengan bukti pembayaran menunggu validasi admin.
-     */
-    public function menungguValidasi(): static
-    {
-        return $this->state(fn (): array => [
-            'status' => 'Menunggu Validasi',
-            'konfirmasi_bayar_pada' => now('Asia/Jakarta'),
         ]);
     }
 }

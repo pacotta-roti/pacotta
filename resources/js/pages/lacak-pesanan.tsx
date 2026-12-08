@@ -119,6 +119,18 @@ function qrisImageSource(path: string | undefined): string {
     return path.startsWith('/') ? path : `/${path}`;
 }
 
+function safeTrackingLink(value: string | null | undefined): string | null {
+    if (!value?.trim()) return null;
+
+    try {
+        const url = new URL(value.trim());
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+        return value.trim();
+    } catch {
+        return null;
+    }
+}
+
 function getCancellationInfo(order: TrackedOrder): {
     variant: CancellationVariant;
     timelineLabel: string;
@@ -466,6 +478,10 @@ function TrackedOrderDetail({
     const methodLabel = deliveryLabel(order);
     const cancelled = isCancelledStatus(order.status);
     const cancellationInfo = cancelled ? getCancellationInfo(order) : null;
+    const shippingTrackingLink =
+        order.status === 'Dikirim'
+            ? safeTrackingLink(order.tautanPengiriman)
+            : null;
 
     const canCancel = order.canCancel === true;
     const isCompactRightCard =
@@ -976,15 +992,15 @@ function TrackedOrderDetail({
                             )}
 
                             <div className="mt-6 space-y-2.5">
-                                {order.status === 'Dikirim' && (
+                                {shippingTrackingLink && (
                                     <a
-                                        href="#lacak-pengiriman"
+                                        href={shippingTrackingLink}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="flex w-full items-center justify-between rounded-xl bg-[#E11D48] px-4 py-3 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
                                     >
                                         <span>
-                                            Lacak Pengiriman Kue mu disini
+                                            Lacak Pengiriman Kue mu di sini!
                                         </span>
                                         <svg
                                             className="h-3.5 w-3.5 text-white"
@@ -1075,14 +1091,14 @@ function TrackedOrderDetail({
 
                     {/* Mobile actions */}
                     <div className="mt-4 space-y-2.5 lg:hidden">
-                        {order.status === 'Dikirim' && (
+                        {shippingTrackingLink && (
                             <a
-                                href="#lacak-pengiriman"
+                                href={shippingTrackingLink}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="flex w-full items-center justify-between rounded-2xl bg-[#E11D48] px-5 py-4 text-xs font-semibold text-white transition hover:bg-[#BE123C]"
                             >
-                                <span>Lacak Pengiriman Kue mu disini</span>
+                                <span>Lacak Pengiriman Kue mu di sini!</span>
                                 <svg
                                     className="h-3.5 w-3.5 text-white"
                                     viewBox="0 0 24 24"

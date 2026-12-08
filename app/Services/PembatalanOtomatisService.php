@@ -120,18 +120,20 @@ final class PembatalanOtomatisService
             );
 
             return true;
-        });
+        }, attempts: 3);
     }
 
     private function memilikiBuktiMenungguTepatWaktu(Pesanan $pesanan): bool
     {
         $deadline = BatasPembayaran::untukPesanan($pesanan)->getTimestamp();
 
-        return $pesanan->pembayaran()
-            ->where('status_validasi', 'Menunggu')
-            ->get(['status_validasi', 'diunggah_pada'])
-            ->contains(function (Pembayaran $pembayaran) use ($deadline): bool {
-                return $pembayaran->diunggah_pada->getTimestamp() <= $deadline;
-            });
+        /** @var Pembayaran|null $attemptTerbaru */
+        $attemptTerbaru = $pesanan->pembayaran()
+            ->orderByDesc('pembayaran_id')
+            ->first(['pembayaran_id', 'status_validasi', 'diunggah_pada']);
+
+        return $attemptTerbaru instanceof Pembayaran
+            && $attemptTerbaru->status_validasi === 'Menunggu'
+            && $attemptTerbaru->diunggah_pada->getTimestamp() <= $deadline;
     }
 }

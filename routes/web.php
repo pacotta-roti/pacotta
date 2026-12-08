@@ -175,6 +175,8 @@ Route::prefix('admin')
         // Daftar pesanan — pesanan yang sudah disetujui (status bukan Dibuat)
         Route::get('/daftar-pesanan', [DaftarPesananController::class, 'index'])->name('daftar-pesanan');
         Route::get('/daftar-pesanan/{pesanan}', [DaftarPesananController::class, 'show'])->name('daftar-pesanan.show');
+        Route::post('/daftar-pesanan/{pesanan}/kirim', [DaftarPesananController::class, 'kirim'])->name('daftar-pesanan.kirim');
+        Route::post('/daftar-pesanan/{pesanan}/selesai', [DaftarPesananController::class, 'selesai'])->name('daftar-pesanan.selesai');
 
         // Pembayaran — validasi dana manual (FR-15, FR-16) dan rekonsiliasi (FR-35)
         Route::post('/pembayaran/{pembayaran}/validasi', [ValidasiPembayaranController::class, 'validasi'])
