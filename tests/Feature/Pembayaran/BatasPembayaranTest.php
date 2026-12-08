@@ -1,0 +1,43 @@
+<?php
+
+namespace Tests\Feature\Pembayaran;
+
+use App\Support\BatasPembayaran;
+use Carbon\CarbonImmutable;
+
+class BatasPembayaranTest extends PembayaranTestCase
+{
+    public function test_batas_adalah_h_minus_satu_pukul_19_wib(): void
+    {
+        $batas = BatasPembayaran::untuk('2026-12-10');
+
+        $this->assertSame(
+            '2026-12-09T19:00:00+07:00',
+            $batas->setTimezone('Asia/Jakarta')->toIso8601String(),
+        );
+
+        // Disimpan/dibandingkan dalam UTC agar konsisten dengan config app.
+        $this->assertSame('2026-12-09T12:00:00+00:00', $batas->toIso8601String());
+    }
+
+    public function test_tepat_19_wib_masih_diperbolehkan_dan_sedetik_setelahnya_ditolak(): void
+    {
+        $pesanan = $this->pesanan($this->pembeli(), [
+            'tanggal_pelaksanaan' => '2026-12-10',
+        ]);
+
+        try {
+            CarbonImmutable::setTestNow(
+                CarbonImmutable::parse('2026-12-09 19:00:00', 'Asia/Jakarta'),
+            );
+            $this->assertFalse(BatasPembayaran::sudahLewat($pesanan));
+
+            CarbonImmutable::setTestNow(
+                CarbonImmutable::parse('2026-12-09 19:00:01', 'Asia/Jakarta'),
+            );
+            $this->assertTrue(BatasPembayaran::sudahLewat($pesanan));
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
+    }
+}

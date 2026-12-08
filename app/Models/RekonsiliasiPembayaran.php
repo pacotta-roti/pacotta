@@ -12,6 +12,15 @@ class RekonsiliasiPembayaran extends Model
     /** @use HasFactory<RekonsiliasiPembayaranFactory> */
     use HasFactory;
 
+    /** @var list<string> */
+    public const JENIS_MASALAH = [
+        'Terlambat',
+        'Kurang',
+        'Lebih',
+        'Ganda',
+        'Dana Masuk Sebelum Pembatalan',
+    ];
+
     protected $table = 'rekonsiliasi_pembayaran';
 
     protected $primaryKey = 'rekonsiliasi_id';
