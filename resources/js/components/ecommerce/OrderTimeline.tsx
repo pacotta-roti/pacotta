@@ -8,9 +8,13 @@ export interface OrderTimelineStep {
 
 export interface OrderTimelineProps {
     currentStatus: OrderStatus;
+    cancellationLabel?: string | null;
 }
 
-export function OrderTimeline({ currentStatus }: OrderTimelineProps) {
+export function OrderTimeline({
+    currentStatus,
+    cancellationLabel = null,
+}: OrderTimelineProps) {
     const isDikirimOrDiambil =
         currentStatus === 'Dikirim' || currentStatus === 'Diambil';
 
@@ -35,6 +39,12 @@ export function OrderTimeline({ currentStatus }: OrderTimelineProps) {
 
     return (
         <div className="mt-6 rounded-2xl border border-[#F3E8EC] bg-white px-4 py-7 sm:px-12 sm:py-8">
+            {cancellationLabel && (
+                <p className="mb-4 text-center text-xs font-medium text-[#706F6C]">
+                    {cancellationLabel}
+                </p>
+            )}
+
             <div className="relative flex items-start justify-between">
                 <div className="absolute top-4 right-[10%] left-[10%] h-[2px] bg-[#FCE7F3]">
                     <div

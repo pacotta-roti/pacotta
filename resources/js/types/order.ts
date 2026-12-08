@@ -74,5 +74,8 @@ export type TrackedOrder = {
     tanggalPelaksanaan: string;
     batasPembayaranPada: string | null;
     biayaPengiriman: number;
+    dibatalkanOleh?: string | null;
+    catatanPenolakan?: string | null;
+    alasanPembatalan?: string | null;
     items: TrackedOrderItem[];
 };
