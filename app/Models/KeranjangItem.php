@@ -18,6 +18,7 @@ class KeranjangItem extends Model
         'jumlah',
         'dicentang',
         'catatan_item',
+        'foto_referensi_path',
     ];
 
     protected $casts = [

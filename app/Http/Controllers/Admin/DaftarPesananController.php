@@ -114,6 +114,9 @@ class DaftarPesananController extends Controller
                 'custom_karakter' => $custom ? [
                     'custom_id' => (string) $custom->custom_id,
                     'foto_referensi_path' => $custom->foto_referensi_path,
+                    'foto_referensi_url' => is_string($custom->foto_referensi_path) && $custom->foto_referensi_path !== ''
+                        ? route('admin.custom-karakter.foto', $custom->custom_id)
+                        : null,
                     'catatan' => $custom->catatan,
                     'harga_final' => $custom->harga_final !== null
                         ? (float) $custom->harga_final
@@ -219,6 +222,9 @@ class DaftarPesananController extends Controller
                     'custom_karakter' => $custom ? [
                         'custom_id' => (string) $custom->custom_id,
                         'foto_referensi_path' => $custom->foto_referensi_path,
+                        'foto_referensi_url' => is_string($custom->foto_referensi_path) && $custom->foto_referensi_path !== ''
+                            ? route('admin.custom-karakter.foto', $custom->custom_id)
+                            : null,
                         'catatan' => $custom->catatan,
                         'harga_final' => $custom->harga_final !== null
                             ? (float) $custom->harga_final

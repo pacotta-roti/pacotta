@@ -10,6 +10,8 @@ export interface AddCartItemPayload {
     additionalIds: number[];
     notes?: string;
     selected?: boolean;
+    customDesign?: boolean;
+    referenceFile?: File | null;
 }
 
 export interface UseCartResult {
@@ -62,9 +64,14 @@ export function useCart(): UseCartResult {
                         additional_ids: item.additionalIds,
                         catatan_item: item.notes ?? null,
                         dicentang: item.selected ?? true,
+                        custom_design: item.customDesign ?? false,
+                        ...(item.customDesign && item.referenceFile
+                            ? { reference_file: item.referenceFile }
+                            : {}),
                     },
                     {
                         ...PRESERVE_SCROLL,
+                        forceFormData: true,
                         onSuccess: () => resolve(),
                         onError: () =>
                             reject(

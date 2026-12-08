@@ -13,6 +13,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class KeranjangCheckoutTest extends TestCase
@@ -311,17 +312,23 @@ class KeranjangCheckoutTest extends TestCase
 
     public function test_custom_karakter_item_id_matches_created_order_item_and_fields_are_preserved(): void
     {
+        Storage::fake('local');
+
         $user = User::factory()->create();
         $menu = $this->createMenu();
 
         $item = $this->createCartItem($user, $menu, 1, true, 'Catatan item');
         $other = $this->createCartItem($user, $menu, 1, true);
 
+        $referencePath = 'custom-karakter/'.$user->id.'/referensi.png';
+        Storage::disk('local')->put($referencePath, 'referensi');
+        $item->update(['foto_referensi_path' => $referencePath]);
+
         $this->actingAs($user)->post('/pemesanan', [
             ...$this->orderPayload(),
             'custom_karakter' => [[
                 'item_id' => $item->keranjang_item_id,
-                'foto_referensi_path' => 'custom/referensi.png',
+                'foto_referensi_path' => 'custom/referensi-palsu.png',
                 'catatan' => 'Catatan custom karakter',
             ]],
         ])->assertRedirect();
@@ -331,7 +338,8 @@ class KeranjangCheckoutTest extends TestCase
 
         $this->assertSame($menu->menu_id, $customOrderItem->menu_id);
         $this->assertSame('Catatan item', $customOrderItem->catatan_item);
-        $this->assertSame('custom/referensi.png', $custom->foto_referensi_path);
+        $this->assertSame($referencePath, $custom->foto_referensi_path);
+        $this->assertNotSame('custom/referensi-palsu.png', $custom->foto_referensi_path);
         $this->assertSame('Catatan custom karakter', $custom->catatan);
         $this->assertNull($custom->harga_final);
         $this->assertNull($custom->admin_id);
@@ -341,6 +349,67 @@ class KeranjangCheckoutTest extends TestCase
         // ke `item_pesanan.item_id`, bukan `$index + 1`.
         $this->assertSame(2, ItemPesanan::count());
         $this->assertSame(1, CustomKarakter::count());
+    }
+
+    public function test_checked_custom_design_reference_creates_custom_karakter_without_kitchen_note(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $item = $this->createCartItem($user, $menu, 1, true);
+        $referencePath = 'custom-karakter/'.$user->id.'/referensi.pdf';
+
+        Storage::disk('local')->put($referencePath, '%PDF-1.4');
+        $item->update(['foto_referensi_path' => $referencePath]);
+
+        $this->actingAs($user)->post('/pemesanan', $this->orderPayload())
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $custom = CustomKarakter::sole();
+        $this->assertSame($referencePath, $custom->foto_referensi_path);
+        $this->assertNull($custom->catatan);
+        $this->assertNull(ItemPesanan::sole()->catatan_item);
+        $this->assertDatabaseMissing('keranjang_item', [
+            'keranjang_item_id' => $item->keranjang_item_id,
+        ]);
+        $this->assertTrue(Storage::disk('local')->exists($referencePath));
+        $this->assertSame(1, CustomKarakter::count());
+    }
+
+    public function test_checkout_rejects_unsafe_or_missing_custom_reference_and_rolls_back(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        foreach ([
+            'custom/referensi.png',
+            'custom-karakter/../referensi.png',
+            'custom-karakter/'.$user->id.'/../referensi.png',
+            'custom-karakter/'.$user->id.'/referensi.svg',
+            '/custom-karakter/referensi.png',
+            'custom-karakter\\referensi.png',
+            'custom-karakter/'.$user->id.'/referensi.png',
+        ] as $referencePath) {
+            $item = $this->createCartItem($user, $menu, 1, true);
+            $item->update(['foto_referensi_path' => $referencePath]);
+
+            $this->actingAs($user)->post('/pemesanan', $this->orderPayload())
+                ->assertSessionHasErrors('items');
+
+            $this->assertDatabaseCount('pesanan', 0);
+            $this->assertDatabaseCount('item_pesanan', 0);
+            $this->assertDatabaseCount('custom_karakter', 0);
+            $this->assertDatabaseCount('riwayat_status_pesanan', 0);
+            $this->assertDatabaseHas('keranjang_item', [
+                'keranjang_item_id' => $item->keranjang_item_id,
+                'dicentang' => true,
+            ]);
+
+            $item->delete();
+        }
     }
 
     public function test_success_removes_only_processed_checked_items_and_pivot_rows_preserves_unchecked_and_other_users(): void

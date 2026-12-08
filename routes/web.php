@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminAuthController;
+use App\Http\Controllers\Admin\CustomKarakterReferenceController;
 use App\Http\Controllers\Admin\DaftarPesananController;
 use App\Http\Controllers\Admin\KelolaTokoController;
 use App\Http\Controllers\Admin\RekonsiliasiPembayaranController;
@@ -153,6 +154,11 @@ Route::prefix('admin')
     ->name('admin.')
     ->middleware(['active', 'admin'])
     ->group(function () {
+        Route::get('/custom-karakter/{custom_karakter}/foto', [
+            CustomKarakterReferenceController::class,
+            'show',
+        ])->name('custom-karakter.foto');
+
         Route::post('/logout', [AdminAuthController::class, 'destroy'])
             ->name('logout');
         Route::put('/password', [AdminAuthController::class, 'updatePassword'])

@@ -28,7 +28,8 @@ interface BackendOrderItem {
   }>;
   custom_karakter: {
     custom_id: string;
-    foto_referensi_path: string;
+    foto_referensi_path: string | null;
+    foto_referensi_url: string | null;
     catatan: string | null;
     harga_final: number | null;
     ditetapkan_pada: string | null;

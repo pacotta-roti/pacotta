@@ -8,7 +8,9 @@ use App\Models\Menu;
 use App\Models\User;
 use App\Services\CartService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class KeranjangCartTest extends TestCase
@@ -453,6 +455,154 @@ class KeranjangCartTest extends TestCase
 
         $this->assertSame(3, KeranjangItem::where('user_id', $user->id)->count());
         $this->assertSame(1, DB::table('keranjang_item_additional_item')->count());
+    }
+
+    public function test_custom_design_unchecked_does_not_require_reference_file(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $this->actingAs($user)->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'custom_design' => false,
+            'catatan_item' => 'Catatan tetap',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $item = KeranjangItem::sole();
+        $this->assertNull($item->foto_referensi_path);
+        $this->assertSame('Catatan tetap', $item->catatan_item);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_custom_design_checked_requires_reference_file(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        foreach ([null, ''] as $referenceFile) {
+            $payload = [
+                'menu_id' => $menu->menu_id,
+                'jumlah' => 1,
+                'custom_design' => true,
+                'reference_file' => $referenceFile,
+            ];
+
+            $this->actingAs($user)->post('/keranjang/items', $payload)
+                ->assertSessionHasErrors('reference_file');
+        }
+
+        $this->actingAs($user)->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'custom_design' => true,
+        ])->assertSessionHasErrors('reference_file');
+
+        $this->assertDatabaseCount('keranjang_item', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_custom_design_checked_stores_private_reference_and_ignores_client_path(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $this->actingAs($user)->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 2,
+            'custom_design' => true,
+            'reference_file' => UploadedFile::fake()->image('referensi-pembeli.png'),
+            'foto_referensi_path' => 'menu/palsu.png',
+            'user_id' => 99999,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $item = KeranjangItem::sole();
+        $path = $item->foto_referensi_path;
+
+        $this->assertIsString($path);
+        $this->assertStringStartsWith('custom-karakter/'.$user->id.'/', $path);
+        $this->assertNotSame('menu/palsu.png', $path);
+        $this->assertNotSame('referensi-pembeli.png', basename($path));
+        $this->assertSame($user->id, $item->user_id);
+        $this->assertTrue(Storage::disk('local')->exists($path));
+        $this->assertSame([], Storage::disk('public')->allFiles());
+    }
+
+    public function test_custom_design_checked_accepts_jpg_jpeg_png_and_pdf_references(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $files = [
+            UploadedFile::fake()->image('referensi.jpg'),
+            UploadedFile::fake()->image('referensi.jpeg'),
+            UploadedFile::fake()->image('referensi.png'),
+            UploadedFile::fake()->createWithContent(
+                'referensi.pdf',
+                "%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF",
+            ),
+        ];
+
+        foreach ($files as $file) {
+            $this->actingAs($user)->post('/keranjang/items', [
+                'menu_id' => $menu->menu_id,
+                'jumlah' => 1,
+                'custom_design' => true,
+                'reference_file' => $file,
+            ])->assertSessionHasNoErrors()->assertRedirect();
+        }
+
+        $this->assertSame(4, KeranjangItem::count());
+    }
+
+    public function test_custom_design_checked_rejects_unsupported_empty_and_oversized_references(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $files = [
+            UploadedFile::fake()->createWithContent('referensi.svg', '<svg></svg>'),
+            UploadedFile::fake()->createWithContent('referensi.gif', 'GIF89a'),
+            UploadedFile::fake()->createWithContent('referensi.txt', 'text'),
+            UploadedFile::fake()->createWithContent('referensi.pdf.exe', 'MZ'),
+            UploadedFile::fake()->createWithContent('referensi.pdf', ''),
+            UploadedFile::fake()->image('referensi.png')->size(5121),
+        ];
+
+        foreach ($files as $file) {
+            $this->actingAs($user)->post('/keranjang/items', [
+                'menu_id' => $menu->menu_id,
+                'jumlah' => 1,
+                'custom_design' => true,
+                'reference_file' => $file,
+            ])->assertSessionHasErrors('reference_file');
+        }
+
+        $this->assertDatabaseCount('keranjang_item', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_custom_design_unchecked_does_not_store_supplied_reference_file(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $this->actingAs($user)->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'custom_design' => false,
+            'reference_file' => UploadedFile::fake()->image('referensi.png'),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertNull(KeranjangItem::sole()->foto_referensi_path);
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     /**

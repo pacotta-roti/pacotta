@@ -7,7 +7,9 @@ use App\Models\Menu;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,6 +24,7 @@ class CartController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $user = $this->user($request);
+        $customDesign = $request->boolean('custom_design');
 
         $validated = $request->validate([
             'menu_id' => ['required', 'integer'],
@@ -30,6 +33,7 @@ class CartController extends Controller
             'additional_ids.*' => ['integer', 'distinct'],
             'catatan_item' => ['nullable', 'string'],
             'dicentang' => ['sometimes', 'boolean'],
+            'custom_design' => ['sometimes', 'boolean'],
         ]);
 
         $menuIdValue = $validated['menu_id'] ?? null;
@@ -77,24 +81,76 @@ class CartController extends Controller
             ? $request->boolean('dicentang')
             : true;
 
-        DB::transaction(function () use (
-            $user,
-            $menu,
-            $quantity,
-            $additionalIds,
-            $note,
-            $selected,
-        ): void {
-            $item = KeranjangItem::create([
-                'user_id' => $user->id,
-                'menu_id' => $menu->menu_id,
-                'jumlah' => $quantity,
-                'dicentang' => $selected,
-                'catatan_item' => $note,
-            ]);
+        $referencePath = null;
 
-            $item->additionalItems()->sync($additionalIds);
-        });
+        try {
+            if ($customDesign) {
+                $request->validate([
+                    'reference_file' => [
+                        'required',
+                        'file',
+                        'mimes:jpg,jpeg,png,pdf',
+                        'max:5120',
+                    ],
+                ]);
+
+                $referenceFile = $request->file('reference_file');
+
+                if (! $referenceFile instanceof UploadedFile) {
+                    throw ValidationException::withMessages([
+                        'reference_file' => 'Foto referensi wajib diupload.',
+                    ]);
+                }
+
+                $referenceFileSize = $referenceFile->getSize();
+
+                if ($referenceFileSize === false || $referenceFileSize < 1) {
+                    throw ValidationException::withMessages([
+                        'reference_file' => 'Berkas referensi kosong.',
+                    ]);
+                }
+
+                $storedReferencePath = $referenceFile->store(
+                    'custom-karakter/'.$user->id,
+                    'local',
+                );
+
+                if (! is_string($storedReferencePath) || $storedReferencePath === '') {
+                    throw ValidationException::withMessages([
+                        'reference_file' => 'Foto referensi gagal disimpan.',
+                    ]);
+                }
+
+                $referencePath = $storedReferencePath;
+            }
+
+            DB::transaction(function () use (
+                $user,
+                $menu,
+                $quantity,
+                $additionalIds,
+                $note,
+                $selected,
+                $referencePath,
+            ): void {
+                $item = KeranjangItem::create([
+                    'user_id' => $user->id,
+                    'menu_id' => $menu->menu_id,
+                    'jumlah' => $quantity,
+                    'dicentang' => $selected,
+                    'catatan_item' => $note,
+                    'foto_referensi_path' => $referencePath,
+                ]);
+
+                $item->additionalItems()->sync($additionalIds);
+            });
+        } catch (\Throwable $exception) {
+            if ($referencePath !== null) {
+                Storage::disk('local')->delete($referencePath);
+            }
+
+            throw $exception;
+        }
 
         return back();
     }

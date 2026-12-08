@@ -65,8 +65,6 @@ export default function Katalog({ products, categories }: KatalogProps) {
 
         const kitchenNote = payload.kitchenNote?.trim();
 
-        // `referenceFile`/`enableCustomDesign`
-        // tidak disimpan; kustomisasi dilanjutkan via WhatsApp admin.
         try {
             await addItem({
                 productId: payload.product.id,
@@ -74,6 +72,11 @@ export default function Katalog({ products, categories }: KatalogProps) {
                 additionalIds: Array.from(new Set(selectedAdditionalIds)),
                 notes: kitchenNote || undefined,
                 selected: true,
+                customDesign: payload.enableCustomDesign,
+                referenceFile:
+                    payload.enableCustomDesign && payload.referenceFile
+                        ? payload.referenceFile
+                        : null,
             });
         } catch {
             // Tetap di panel kustomisasi; jangan arahkan bila POST gagal.

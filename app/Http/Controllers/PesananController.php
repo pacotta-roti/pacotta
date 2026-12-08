@@ -202,13 +202,31 @@ class PesananController extends Controller
                     break;
                 }
 
-                if ($customForItem !== null) {
-                    $fotoReferensiPath = $customForItem['foto_referensi_path'] ?? null;
+                $keranjangReferencePath = $keranjangItem->foto_referensi_path;
+                $fotoReferensiPath = null;
+
+                if (is_string($keranjangReferencePath) && trim($keranjangReferencePath) !== '') {
+                    $fotoReferensiPath = $keranjangReferencePath;
+
+                    if (! $this->isSafeCustomReferencePath($fotoReferensiPath)) {
+                        throw ValidationException::withMessages([
+                            'items' => 'Path referensi custom karakter tidak valid.',
+                        ]);
+                    }
+
+                    if (! Storage::disk('local')->fileExists($fotoReferensiPath)) {
+                        throw ValidationException::withMessages([
+                            'items' => 'Foto referensi custom karakter tidak ditemukan.',
+                        ]);
+                    }
+                }
+
+                if ($customForItem !== null || $fotoReferensiPath !== null) {
                     $catatanCustom = $customForItem['catatan'] ?? null;
 
                     CustomKarakter::create([
                         'item_id' => $itemPesanan->item_id,
-                        'foto_referensi_path' => is_string($fotoReferensiPath) ? $fotoReferensiPath : null,
+                        'foto_referensi_path' => $fotoReferensiPath,
                         'catatan' => is_string($catatanCustom) ? $catatanCustom : null,
                         'harga_final' => null, // Belum ditetapkan admin
                         'admin_id' => null,
@@ -284,6 +302,32 @@ class PesananController extends Controller
             'orders' => $orders,
             'highlightNomorPesanan' => $this->highlightNomorPesanan($request),
         ]);
+    }
+
+    private function isSafeCustomReferencePath(string $path): bool
+    {
+        if (
+            $path === ''
+            || str_contains($path, "\0")
+            || str_contains($path, '\\')
+            || str_starts_with($path, '/')
+            || preg_match('/^[A-Za-z]:/', $path) === 1
+            || ! str_starts_with($path, 'custom-karakter/')
+        ) {
+            return false;
+        }
+
+        $segments = explode('/', $path);
+
+        foreach ($segments as $segment) {
+            if ($segment === '' || $segment === '.' || $segment === '..') {
+                return false;
+            }
+        }
+
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return in_array($extension, ['jpg', 'jpeg', 'png', 'pdf'], true);
     }
 
     /**

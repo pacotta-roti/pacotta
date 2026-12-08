@@ -23,6 +23,22 @@ interface CustomizationPanelProps {
 }
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_REFERENCE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf'];
+const ALLOWED_REFERENCE_MIME_TYPES = [
+    'image/jpeg',
+    'image/png',
+    'application/pdf',
+];
+
+function isSupportedReferenceFile(file: File): boolean {
+    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+    const mimeType = file.type.toLowerCase();
+
+    return (
+        ALLOWED_REFERENCE_EXTENSIONS.includes(extension) &&
+        (mimeType === '' || ALLOWED_REFERENCE_MIME_TYPES.includes(mimeType))
+    );
+}
 
 export function CustomizationPanel({
     product,
@@ -32,7 +48,7 @@ export function CustomizationPanel({
     const [selectedAdditionalItemIds, setSelectedAdditionalItemIds] = useState<
         string[]
     >([]);
-    const [enableCustomDesign, setEnableCustomDesign] = useState(true);
+    const [enableCustomDesign, setEnableCustomDesign] = useState(false);
     const [referenceFile, setReferenceFile] = useState<File | null>(null);
     const [fileError, setFileError] = useState<string | null>(null);
     const [kitchenNote, setKitchenNote] = useState('');
@@ -53,10 +69,29 @@ export function CustomizationPanel({
         setFileError(null);
         if (!file) return;
 
+        if (file.size === 0) {
+            setReferenceFile(null);
+            e.target.value = '';
+            setFileError('Berkas kosong. Pilih berkas referensi lain.');
+            return;
+        }
+
         if (file.size > MAX_FILE_SIZE_BYTES) {
+            setReferenceFile(null);
+            e.target.value = '';
             setFileError('Ukuran berkas melebihi batas maksimal 5 MB.');
             return;
         }
+
+        if (!isSupportedReferenceFile(file)) {
+            setReferenceFile(null);
+            e.target.value = '';
+            setFileError(
+                'Format berkas tidak didukung. Gunakan JPG, JPEG, PNG, atau PDF.',
+            );
+            return;
+        }
+
         setReferenceFile(file);
     };
 
@@ -75,11 +110,20 @@ export function CustomizationPanel({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        setFileError(null);
+
+        if (enableCustomDesign && referenceFile === null) {
+            setFileError(
+                'Foto referensi wajib diupload bila custom design dicentang.',
+            );
+            return;
+        }
+
         onAddToCart({
             product,
             selectedAdditionalItems,
             enableCustomDesign,
-            referenceFile,
+            referenceFile: enableCustomDesign ? referenceFile : null,
             kitchenNote,
             quantity,
             subtotal,
@@ -207,7 +251,18 @@ export function CustomizationPanel({
                         role="checkbox"
                         aria-checked={enableCustomDesign}
                         aria-label="Aktifkan custom design"
-                        onClick={() => setEnableCustomDesign((prev) => !prev)}
+                        onClick={() => {
+                            const nextEnabled = !enableCustomDesign;
+                            setEnableCustomDesign(nextEnabled);
+                            setFileError(null);
+
+                            if (!nextEnabled) {
+                                setReferenceFile(null);
+                                if (fileInputRef.current) {
+                                    fileInputRef.current.value = '';
+                                }
+                            }
+                        }}
                         className={`flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors ${
                             enableCustomDesign
                                 ? 'border-[#D91B5C] bg-[#D91B5C] text-white'
@@ -226,6 +281,11 @@ export function CustomizationPanel({
                             ref={fileInputRef}
                             type="file"
                             accept=".jpg,.jpeg,.png,.pdf"
+                            aria-required={enableCustomDesign}
+                            aria-invalid={fileError !== null}
+                            aria-describedby={
+                                fileError ? 'custom-reference-error' : undefined
+                            }
                             onChange={handleFileChange}
                             className="hidden"
                         />
@@ -242,7 +302,8 @@ export function CustomizationPanel({
                                             : 'Unggah File Referensi'}
                                     </p>
                                     <p className="text-[10px] leading-tight text-[#9A9A9A]">
-                                        JPG, PNG, atau PDF · Maksimal 5 MB
+                                        JPG, JPEG, PNG, atau PDF · Maksimal 5 MB
+                                        · Wajib jika dicentang
                                     </p>
                                 </div>
                             </div>
@@ -252,6 +313,7 @@ export function CustomizationPanel({
                                     type="button"
                                     onClick={() => {
                                         setReferenceFile(null);
+                                        setFileError(null);
                                         if (fileInputRef.current)
                                             fileInputRef.current.value = '';
                                     }}
@@ -274,7 +336,10 @@ export function CustomizationPanel({
                         </div>
 
                         {fileError && (
-                            <p className="mt-1.5 text-[11px] text-[#D91B5C]">
+                            <p
+                                id="custom-reference-error"
+                                className="mt-1.5 text-[11px] text-[#D91B5C]"
+                            >
                                 {fileError}
                             </p>
                         )}
