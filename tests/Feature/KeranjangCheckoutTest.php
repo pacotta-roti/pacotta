@@ -126,6 +126,71 @@ class KeranjangCheckoutTest extends TestCase
         ]);
     }
 
+    public function test_custom_karakter_without_photo_referensi_is_allowed_and_catatan_item_is_preserved(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $item = $this->createCartItem($user, $menu, 1, true, 'Catatan kitchen');
+
+        $this->actingAs($user)->post('/pemesanan', [
+            ...$this->orderPayload(),
+            'custom_karakter' => [[
+                'item_id' => $item->keranjang_item_id,
+                'foto_referensi_path' => null,
+                'catatan' => 'Catatan custom karakter',
+            ]],
+        ])->assertRedirect();
+
+        $custom = CustomKarakter::sole();
+        $this->assertNull($custom->foto_referensi_path);
+        $this->assertSame('Catatan custom karakter', $custom->catatan);
+        $this->assertSame('Catatan kitchen', ItemPesanan::sole()->catatan_item);
+    }
+
+    public function test_failed_later_item_rolls_back_order_additional_custom_riwayat_and_cart(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $additional = $this->createAdditional();
+        $inactiveAdditional = $this->createAdditional(['kode' => 'PISAU_KUE', 'aktif' => false]);
+        $menu->additionalItems()->attach([
+            $additional->additional_id,
+            $inactiveAdditional->additional_id,
+        ]);
+
+        $valid = $this->createCartItem($user, $menu, 1, true, 'Valid kitchen note');
+        $valid->additionalItems()->sync([$additional->additional_id]);
+
+        $invalid = $this->createCartItem($user, $menu, 1, true, 'Invalid later');
+        $invalid->additionalItems()->sync([$inactiveAdditional->additional_id]);
+
+        $this->actingAs($user)->post('/pemesanan', [
+            ...$this->orderPayload(),
+            'custom_karakter' => [[
+                'item_id' => $valid->keranjang_item_id,
+                'foto_referensi_path' => null,
+                'catatan' => 'Custom untuk item valid',
+            ]],
+        ])->assertSessionHasErrors();
+
+        $this->assertDatabaseCount('pesanan', 0);
+        $this->assertDatabaseCount('item_pesanan', 0);
+        $this->assertDatabaseCount('item_pesanan_additional_item', 0);
+        $this->assertDatabaseCount('custom_karakter', 0);
+        $this->assertDatabaseCount('riwayat_status_pesanan', 0);
+
+        $this->assertDatabaseHas('keranjang_item', ['keranjang_item_id' => $valid->keranjang_item_id]);
+        $this->assertDatabaseHas('keranjang_item', ['keranjang_item_id' => $invalid->keranjang_item_id]);
+        $this->assertDatabaseHas('keranjang_item_additional_item', [
+            'keranjang_item_id' => $valid->keranjang_item_id,
+            'additional_id' => $additional->additional_id,
+        ]);
+        $this->assertDatabaseHas('keranjang_item_additional_item', [
+            'keranjang_item_id' => $invalid->keranjang_item_id,
+            'additional_id' => $inactiveAdditional->additional_id,
+        ]);
+    }
+
     public function test_store_rejects_additional_not_attached_to_menu(): void
     {
         $user = User::factory()->create();
@@ -154,6 +219,21 @@ class KeranjangCheckoutTest extends TestCase
         $item = $this->createCartItem($user, $menu, 1, true);
 
         $menu->update(['tersedia' => false]);
+
+        $this->actingAs($user)->post('/pemesanan', $this->orderPayload())
+            ->assertSessionHasErrors();
+
+        $this->assertDatabaseCount('pesanan', 0);
+        $this->assertDatabaseHas('keranjang_item', ['keranjang_item_id' => $item->keranjang_item_id]);
+    }
+
+    public function test_store_rejects_soft_deleted_menu_and_does_not_remove_cart(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $item = $this->createCartItem($user, $menu, 1, true);
+
+        $menu->delete();
 
         $this->actingAs($user)->post('/pemesanan', $this->orderPayload())
             ->assertSessionHasErrors();

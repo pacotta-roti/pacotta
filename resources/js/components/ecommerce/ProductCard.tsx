@@ -1,7 +1,9 @@
 // src/components/ecommerce/ProductCard.tsx
-import { Plus } from "lucide-react";
-import { formatRupiah } from "@/lib/format";
-import type { CatalogProduct } from "@/types/product";
+import { router, usePage } from '@inertiajs/react';
+import { Plus } from 'lucide-react';
+import { formatRupiah } from '@/lib/format';
+import type { Auth } from '@/types';
+import type { CatalogProduct } from '@/types/product';
 
 export interface ProductCardProps {
     product: CatalogProduct;
@@ -14,12 +16,23 @@ export function ProductCard({
     isSelected = false,
     onSelect,
 }: ProductCardProps) {
+    const page = usePage<{ auth: Auth }>();
+
+    const handleSelect = () => {
+        if (!page.props.auth?.user) {
+            router.visit('/login');
+            return;
+        }
+
+        onSelect(product);
+    };
+
     return (
         <article
             className={`group flex flex-col rounded-2xl border bg-white p-2.5 transition-all duration-200 sm:p-3 ${
                 isSelected
-                    ? "border-[#D91B5C]/40 shadow-sm ring-1 ring-[#D91B5C]/25"
-                    : "border-[#F0F0F0] hover:border-[#E2E2E2]"
+                    ? 'border-[#D91B5C]/40 shadow-sm ring-1 ring-[#D91B5C]/25'
+                    : 'border-[#F0F0F0] hover:border-[#E2E2E2]'
             }`}
         >
             <div className="relative mb-3 aspect-square overflow-hidden rounded-xl bg-[#F7F4F3] sm:aspect-[4/3]">
@@ -50,7 +63,7 @@ export function ProductCard({
                     <span className="text-[13px] font-bold text-[#1E1E1E] sm:text-sm">
                         {product.price > 0
                             ? formatRupiah(product.price)
-                            : "Harga belum ditentukan"}
+                            : 'Harga belum ditentukan'}
                     </span>
 
                     <button
@@ -58,11 +71,11 @@ export function ProductCard({
                         disabled={!product.available}
                         aria-label={`Pilih dan kustomisasi ${product.name}`}
                         aria-pressed={isSelected}
-                        onClick={() => onSelect(product)}
+                        onClick={handleSelect}
                         className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                             isSelected
-                                ? "border-[#D91B5C] bg-[#D91B5C] text-white"
-                                : "border-[#F6E2E9] bg-[#FFF7FA] text-[#D91B5C] hover:bg-[#D91B5C] hover:text-white"
+                                ? 'border-[#D91B5C] bg-[#D91B5C] text-white'
+                                : 'border-[#F6E2E9] bg-[#FFF7FA] text-[#D91B5C] hover:bg-[#D91B5C] hover:text-white'
                         }`}
                     >
                         <Plus className="h-3.5 w-3.5" strokeWidth={2.4} />

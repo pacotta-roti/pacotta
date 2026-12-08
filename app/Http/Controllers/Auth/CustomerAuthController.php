@@ -11,10 +11,38 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class CustomerAuthController extends Controller
 {
     use UpdatesUserPassword;
+
+    /**
+     * Tampilkan halaman login pembeli + simpan tujuan return lokal.
+     */
+    public function showLogin(Request $request): Response
+    {
+        $sessionIntended = $request->session()->get('url.intended');
+
+        if (is_string($sessionIntended)
+            && $this->isAdminReturnUrl($sessionIntended)
+            && ! $this->isAdminLoginReturnUrl($sessionIntended)) {
+            // Jangan ambil alih intended admin; admin punya portal login sendiri.
+            return Inertia::render('auth/login');
+        }
+
+        $previous = url()->previous(route('katalog'));
+        $candidate = is_string($sessionIntended) && $sessionIntended !== ''
+            ? $sessionIntended
+            : $previous;
+        $fallback = route('katalog');
+        $intended = $this->safeCustomerReturnUrl($request, $candidate, $fallback);
+
+        $request->session()->put('url.intended', $intended);
+
+        return Inertia::render('auth/login');
+    }
 
     /**
      * Daftarkan akun pembeli baru.
@@ -47,7 +75,26 @@ class CustomerAuthController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('katalog'));
+        $fallback = route('katalog');
+        $sessionIntended = $request->session()->get('url.intended');
+
+        if (is_string($sessionIntended) && $this->isAdminReturnUrl($sessionIntended)) {
+            // Customer login tidak boleh mengambil alih intended admin.
+            if ($this->isAdminLoginReturnUrl($sessionIntended)) {
+                $request->session()->forget('url.intended');
+            }
+
+            return redirect($fallback);
+        }
+
+        $intended = $request->session()->pull('url.intended', $fallback);
+        $returnUrl = $this->safeCustomerReturnUrl(
+            $request,
+            is_string($intended) ? $intended : null,
+            $fallback,
+        );
+
+        return redirect($returnUrl);
     }
 
     /**
@@ -73,5 +120,119 @@ class CustomerAuthController extends Controller
         $this->persistPasswordChange($request);
 
         return back()->with('success', 'Password berhasil diperbarui.');
+    }
+
+    private function safeCustomerReturnUrl(
+        Request $request,
+        ?string $value,
+        string $fallback,
+    ): string {
+        $value = trim($value ?? '');
+
+        if ($value === '') {
+            return $fallback;
+        }
+
+        $decodedForChecks = rawurldecode($value);
+
+        if (str_contains($value, "\r")
+            || str_contains($value, "\n")
+            || str_contains($value, "\0")
+            || str_contains($value, '\\')
+            || str_contains($decodedForChecks, '\\')) {
+            return $fallback;
+        }
+
+        if ($this->isReservedReturnUrl($value)) {
+            return $fallback;
+        }
+
+        if (str_starts_with($value, '/')) {
+            if (str_starts_with($value, '//') || str_starts_with($decodedForChecks, '//')) {
+                return $fallback;
+            }
+
+            return $value;
+        }
+
+        $parts = parse_url($value);
+
+        if ($parts === false
+            || ! isset($parts['scheme'], $parts['host'])) {
+            return $fallback;
+        }
+
+        if (isset($parts['user']) || isset($parts['pass'])) {
+            return $fallback;
+        }
+
+        $scheme = strtolower($parts['scheme']);
+
+        if (! in_array($scheme, ['http', 'https'], true)) {
+            return $fallback;
+        }
+
+        $origin = $scheme.'://'.strtolower($parts['host']);
+
+        if (isset($parts['port'])) {
+            $origin .= ':'.$parts['port'];
+        }
+
+        if ($origin !== $request->getSchemeAndHttpHost()) {
+            return $fallback;
+        }
+
+        return $value;
+    }
+
+    private function isReservedReturnUrl(string $value): bool
+    {
+        $path = parse_url($value, PHP_URL_PATH);
+
+        if (! is_string($path) || $path === '') {
+            $path = '/';
+        }
+
+        $path = strtolower(rawurldecode($path));
+
+        if ($path === '/login' || str_starts_with($path, '/login/')) {
+            return true;
+        }
+
+        if ($path === '/admin/login' || str_starts_with($path, '/admin/login/')) {
+            return true;
+        }
+
+        if ($this->isAdminReturnUrl($value)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    private function isAdminReturnUrl(string $value): bool
+    {
+        $path = parse_url($value, PHP_URL_PATH);
+
+        if (! is_string($path) || $path === '') {
+            return false;
+        }
+
+        $path = strtolower(rawurldecode($path));
+
+        return $path === '/admin' || str_starts_with($path, '/admin/');
+    }
+
+    private function isAdminLoginReturnUrl(string $value): bool
+    {
+        $path = parse_url($value, PHP_URL_PATH);
+
+        if (! is_string($path) || $path === '') {
+            return false;
+        }
+
+        $path = strtolower(rawurldecode($path));
+
+        return $path === '/admin/login' || str_starts_with($path, '/admin/login/');
     }
 }

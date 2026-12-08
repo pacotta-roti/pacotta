@@ -39,7 +39,8 @@ use Illuminate\Support\Facades\Route;
 | Direktori halaman: resources/js/pages/auth/
 */
 Route::middleware('guest')->group(function (): void {
-    Route::inertia('/login', 'auth/login')->name('login');
+    Route::get('/login', [CustomerAuthController::class, 'showLogin'])
+        ->name('login');
     Route::post('/login', [CustomerAuthController::class, 'store'])
         ->name('login.store');
 

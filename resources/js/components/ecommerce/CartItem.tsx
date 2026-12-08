@@ -2,7 +2,7 @@
 import { Check, Minus, Plus } from 'lucide-react';
 import React, { useState } from 'react';
 import { Checkbox } from '@/components/ui/Checkbox';
-import { defaultAdditional, formatRupiah } from '@/data/dummy';
+import { formatRupiah } from '@/data/dummy';
 import type { CartItem as CartItemType, CartAdditional } from '@/types';
 
 export interface CartItemProps {
@@ -39,11 +39,31 @@ export function CartItem({
 
     const additionalSummary = item.additional.map((a) => a.label).join(' · ');
 
-    // Daftar additional untuk produk ini bila ada (DB), fallback dummy.
-    const availableAdditional =
-        ((item.product as { additionalItems?: CartAdditional[] })
-            .additionalItems as CartAdditional[] | undefined) ??
-        defaultAdditional;
+    // Additional per produk dari DB; tidak ada fallback dummy.
+    const availableAdditional: CartAdditional[] =
+        (
+            item.product as {
+                additionalItems?: Array<{
+                    id: string;
+                    label: string;
+                    price: number;
+                    additionalId?: number;
+                }>;
+            }
+        ).additionalItems?.map((additional) => {
+            const numericId = Number(additional.id);
+
+            return {
+                id: additional.id,
+                label: additional.label,
+                price: additional.price,
+                additionalId:
+                    additional.additionalId ??
+                    (Number.isInteger(numericId) && numericId > 0
+                        ? numericId
+                        : undefined),
+            };
+        }) ?? [];
 
     return (
         <article

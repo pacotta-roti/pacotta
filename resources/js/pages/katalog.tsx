@@ -9,6 +9,7 @@ import {
     type CustomOrderPayload,
 } from '@/components/ecommerce/CustomizationPanel';
 import { useCart } from '@/hooks/useCart';
+import type { Auth } from '@/types';
 import type { CatalogProduct } from '@/types/product';
 
 interface KatalogProps {
@@ -16,13 +17,9 @@ interface KatalogProps {
     categories: string[];
 }
 
-function numericAdditionalId(id: string): number | undefined {
-    const parsed = Number(id);
-    return Number.isFinite(parsed) ? parsed : undefined;
-}
-
 export default function Katalog({ products, categories }: KatalogProps) {
-    const { flash } = usePage<{
+    const { flash, auth } = usePage<{
+        auth: Auth;
         flash?: { success?: string | null };
     }>().props;
 
@@ -56,13 +53,15 @@ export default function Katalog({ products, categories }: KatalogProps) {
     };
 
     const handleAddToCart = async (payload: CustomOrderPayload) => {
+        if (!auth?.user) {
+            router.visit('/login');
+            return;
+        }
+
         // Hanya "additional" (tidak ada topping). Kitchen note -> catatan kue.
         const selectedAdditionalIds = payload.selectedAdditionalItems
-            .map((item) => numericAdditionalId(item.id))
-            .filter(
-                (id): id is number =>
-                    id !== undefined && Number.isInteger(id) && id > 0,
-            );
+            .map((item) => Number(item.id))
+            .filter((id): id is number => Number.isInteger(id) && id > 0);
 
         const kitchenNote = payload.kitchenNote?.trim();
 
@@ -76,12 +75,13 @@ export default function Katalog({ products, categories }: KatalogProps) {
                 notes: kitchenNote || undefined,
                 selected: true,
             });
-
-            // POST sukses + keranjang di DB baru diarahkan ke halaman keranjang.
-            router.visit('/keranjang');
         } catch {
             // Tetap di panel kustomisasi; jangan arahkan bila POST gagal.
+            return;
         }
+
+        // POST sukses + keranjang di DB baru diarahkan ke halaman keranjang.
+        router.visit('/keranjang');
     };
 
     const isPanelOpen = selectedProduct !== null;

@@ -1,5 +1,5 @@
 ﻿// src/pages/Keranjang.tsx
-import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import React, { useMemo } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
@@ -8,12 +8,10 @@ import { CartSummary } from '@/components/ecommerce/CartSummary';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { useCart } from '@/hooks/useCart';
 import { additionalPerCake } from '@/lib/cart';
-import type { Auth, CartAdditional } from '@/types';
+import type { CartAdditional } from '@/types';
 
 export default function Keranjang() {
-    const page = usePage<{ auth: Auth }>();
-
-    // Keranjang dari localStorage (`pacotta_cart`), bukan dummyCart.
+    // Keranjang dari database milik pembeli, bukan localStorage.
     const {
         cart,
         selectedItems,
@@ -80,15 +78,7 @@ export default function Keranjang() {
     const handleCheckout = () => {
         if (selectedCakeCount === 0) return;
 
-        // Saat klik checkout: belum login -> /login; login -> form pemesanan.
-        const isAuthenticated = Boolean(page.props.auth?.user);
-
-        if (!isAuthenticated) {
-            router.visit('/login');
-            return;
-        }
-
-        // Cart tetap di localStorage; /pemesanan membaca `pacotta_cart`.
+        // Halaman + checkout sudah `auth` + `active`; /pemesanan membaca DB selected.
         router.visit('/pemesanan', {
             preserveScroll: true,
         });
