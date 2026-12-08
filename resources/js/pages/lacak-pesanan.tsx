@@ -1,47 +1,50 @@
-import { Head } from '@inertiajs/react';
-import React from 'react';
-import { OrderTimeline } from '@/components/ecommerce/OrderTimeline';
-import { AppLayout } from '@/components/layout/AppLayout';
-import { formatRupiah } from '@/lib/format';
-import type { OrderStatus, TrackedOrder } from '@/types';
+import { Head, router } from "@inertiajs/react";
+import React from "react";
+import { OrderTimeline } from "@/components/ecommerce/OrderTimeline";
+import { AppLayout } from "@/components/layout/AppLayout";
+import { formatRupiah } from "@/lib/format";
+import type { OrderStatus, TrackedOrder } from "@/types";
 
 interface LacakPesananProps {
     /** Fase 5: pesanan milik `auth.user`, diurutkan terbaru lebih dulu. */
     orders: TrackedOrder[];
     /** `nomor_pesanan` yang ditandai (mis. pesanan baru dibuat). */
     highlightNomorPesanan?: string | null;
+    /** Opsional: handler kustom saat pembatalan pesanan dikonfirmasi. */
+    onCancelOrder?: (order: TrackedOrder) => void;
 }
 
-type StatusPanel = 'diproses' | 'dikirim' | 'diambil' | 'selesai' | 'lainnya';
+type StatusPanel = "diproses" | "dikirim" | "diambil" | "selesai" | "lainnya";
 
 function formatDate(value: string | null | undefined): string {
-    if (!value) return '-';
-    const date = new Date(value.includes('T') ? value : `${value}T00:00:00`);
+    if (!value) return "-";
+    const date = new Date(value.includes("T") ? value : `${value}T00:00:00`);
     if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleDateString('id-ID', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
+    return date.toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
     });
 }
 
 function statusPanel(status: string): StatusPanel {
     const s = status.toLowerCase();
-    if (s === 'dikirim') return 'dikirim';
-    if (s === 'diambil') return 'diambil';
-    if (s === 'selesai') return 'selesai';
-    if (s === 'ditolak' || s === 'dibatalkan') return 'lainnya';
+    if (s === "dikirim") return "dikirim";
+    if (s === "diambil") return "diambil";
+    if (s === "selesai") return "selesai";
+    if (s === "ditolak" || s === "dibatalkan") return "lainnya";
     // Dibuat / Diterima / Diproses / lainnya -> panel "diproses".
-    return 'diproses';
+    return "diproses";
 }
 
 function deliveryLabel(order: TrackedOrder): string {
-    return order.metodePengambilan === 'delivery' ? 'DELIVERY' : 'PICK UP';
+    return order.metodePengambilan === "delivery" ? "DELIVERY" : "PICK UP";
 }
 
 export default function LacakPesanan({
     orders,
     highlightNomorPesanan = null,
+    onCancelOrder,
 }: LacakPesananProps) {
     const orderList = React.useMemo(() => orders ?? [], [orders]);
 
@@ -54,12 +57,12 @@ export default function LacakPesanan({
             if (found) return found;
         }
         const diproses = orderList.find(
-            (o) => o.status.toLowerCase() === 'diproses',
+            (o) => o.status.toLowerCase() === "diproses",
         );
         return diproses ?? orderList[0];
     }, [orderList, highlightNomorPesanan]);
 
-    const [searchOrder, setSearchOrder] = React.useState('');
+    const [searchOrder, setSearchOrder] = React.useState("");
     const [selectedOrder, setSelectedOrder] =
         React.useState<TrackedOrder | null>(initialOrder);
     const [highlightedNumber, setHighlightedNumber] = React.useState<
@@ -86,9 +89,9 @@ export default function LacakPesanan({
                 setIsDropdownOpen(false);
             }
         };
-        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener("mousedown", handleClickOutside);
         return () =>
-            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener("mousedown", handleClickOutside);
     }, []);
 
     const handleSearch = (e: React.FormEvent) => {
@@ -101,7 +104,7 @@ export default function LacakPesanan({
             setSelectedOrder(order);
             setIsDropdownOpen(false);
         } else {
-            alert('Pesanan tidak ditemukan. Periksa kembali nomor pesanan.');
+            alert("Pesanan tidak ditemukan. Periksa kembali nomor pesanan.");
         }
     };
 
@@ -123,11 +126,11 @@ export default function LacakPesanan({
                         {selectedOrder && (
                             <>
                                 <p className="mt-1 text-xs font-medium text-[#E11D48] sm:hidden">
-                                    #{selectedOrder.orderNumber} / Dibuat{' '}
+                                    #{selectedOrder.orderNumber} / Dibuat{" "}
                                     {formatDate(selectedOrder.createdAt)}
                                 </p>
                                 <p className="mt-1.5 hidden text-xs text-[#706F6C] sm:block">
-                                    #{selectedOrder.orderNumber} / Dibuat{' '}
+                                    #{selectedOrder.orderNumber} / Dibuat{" "}
                                     {formatDate(selectedOrder.createdAt)}
                                 </p>
                             </>
@@ -150,7 +153,7 @@ export default function LacakPesanan({
                             <span>Cek Pesanan Lainnya Di Sini</span>
                             <svg
                                 className={`h-5 w-5 shrink-0 text-[#E11D48] transition-transform duration-200 ${
-                                    isDropdownOpen ? 'rotate-180' : ''
+                                    isDropdownOpen ? "rotate-180" : ""
                                 }`}
                                 viewBox="0 0 24 24"
                                 fill="none"
@@ -193,12 +196,12 @@ export default function LacakPesanan({
                                                 }
                                                 className={`flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left transition ${
                                                     isSelected
-                                                        ? 'bg-[#FDF2F5]'
-                                                        : 'hover:bg-[#FFF5F7]'
+                                                        ? "bg-[#FDF2F5]"
+                                                        : "hover:bg-[#FFF5F7]"
                                                 } ${
                                                     isHighlighted
-                                                        ? 'ring-1 ring-[#E11D48] ring-inset'
-                                                        : ''
+                                                        ? "ring-1 ring-[#E11D48] ring-inset"
+                                                        : ""
                                                 }`}
                                             >
                                                 <div>
@@ -254,23 +257,60 @@ export default function LacakPesanan({
                         </p>
                     </div>
                 ) : (
-                    <TrackedOrderDetail order={selectedOrder} />
+                    <TrackedOrderDetail
+                        order={selectedOrder}
+                        onCancelOrder={onCancelOrder}
+                    />
                 )}
             </div>
         </AppLayout>
     );
 }
 
-function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
+function TrackedOrderDetail({
+    order,
+    onCancelOrder,
+}: {
+    order: TrackedOrder;
+    onCancelOrder?: (order: TrackedOrder) => void;
+}) {
     const panel = statusPanel(order.status);
     const methodLabel = deliveryLabel(order);
+
+    const normalizedStatus = order.status.toLowerCase();
+    const canCancel =
+        normalizedStatus === "dibuat" || normalizedStatus === "diterima";
+
+    const [isCancelModalOpen, setIsCancelModalOpen] = React.useState(false);
+    const [isCancelling, setIsCancelling] = React.useState(false);
+
+    const handleConfirmCancel = () => {
+        if (onCancelOrder) {
+            onCancelOrder(order);
+            setIsCancelModalOpen(false);
+            return;
+        }
+
+        setIsCancelling(true);
+        router.post(
+            `/pesanan/${encodeURIComponent(order.orderNumber)}/batalkan`,
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => {
+                    setIsCancelling(false);
+                    setIsCancelModalOpen(false);
+                },
+            },
+        );
+    };
 
     return (
         <>
             <OrderTimeline currentStatus={order.status as OrderStatus} />
 
             <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {panel === 'dikirim' ? (
+                {panel === "dikirim" ? (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
                         <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
                             <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
@@ -288,7 +328,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                             />
                         </div>
                     </div>
-                ) : panel === 'diambil' ? (
+                ) : panel === "diambil" ? (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
                         <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
                             <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
@@ -309,7 +349,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                             />
                         </div>
                     </div>
-                ) : panel === 'selesai' ? (
+                ) : panel === "selesai" ? (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
                         <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
                             <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
@@ -328,7 +368,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                             />
                         </div>
                     </div>
-                ) : panel === 'lainnya' ? (
+                ) : panel === "lainnya" ? (
                     <div className="flex flex-col justify-between lg:col-span-7 lg:rounded-2xl lg:border lg:border-[#F3E8EC] lg:bg-white lg:p-8">
                         <div className="rounded-2xl bg-[#FDF2F5] p-6 lg:rounded-none lg:bg-transparent lg:p-0">
                             <h2 className="text-xl font-bold text-[#1B1B18] lg:text-lg">
@@ -372,7 +412,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
 
                             <div className="mt-5 space-y-1.5">
                                 <p className="text-[10px] font-bold tracking-wider text-[#E11D48] uppercase">
-                                    {methodLabel} •{' '}
+                                    {methodLabel} •{" "}
                                     {formatDate(
                                         order.tanggalPelaksanaan,
                                     ).toUpperCase()}
@@ -380,10 +420,10 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                                 <p className="text-xs font-semibold text-[#1B1B18]">
                                     {order.customerName} • {order.customerPhone}
                                 </p>
-                                {order.metodePengambilan === 'delivery' && (
+                                {order.metodePengambilan === "delivery" && (
                                     <p className="text-xs leading-relaxed text-[#706F6C]">
                                         {order.deliveryAddress ??
-                                            'Alamat belum diisi'}
+                                            "Alamat belum diisi"}
                                     </p>
                                 )}
                             </div>
@@ -396,7 +436,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                             </div>
 
                             <div className="mt-6 space-y-2.5">
-                                {order.status === 'Dikirim' && (
+                                {order.status === "Dikirim" && (
                                     <a
                                         href="#lacak-pengiriman"
                                         target="_blank"
@@ -427,7 +467,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                                 )}
                                 {order.customerPhone && (
                                     <a
-                                        href={`https://wa.me/${order.customerPhone.replace(/\D/g, '').replace(/^0/, '62')}`}
+                                        href={`https://wa.me/${order.customerPhone.replace(/\D/g, "").replace(/^0/, "62")}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="flex w-full items-center justify-between rounded-xl bg-white px-4 py-3 text-xs font-semibold text-[#1B1B18] transition hover:bg-[#FFF9FA]"
@@ -468,7 +508,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
 
                             <div className="mt-5 space-y-1.5">
                                 <p className="text-[10px] font-bold tracking-wider text-[#E11D48] uppercase">
-                                    {methodLabel} •{' '}
+                                    {methodLabel} •{" "}
                                     {formatDate(
                                         order.tanggalPelaksanaan,
                                     ).toUpperCase()}
@@ -476,10 +516,10 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                                 <p className="text-xs leading-relaxed text-[#706F6C]">
                                     {order.customerName}
                                     <br />
-                                    {order.metodePengambilan === 'delivery'
+                                    {order.metodePengambilan === "delivery"
                                         ? (order.deliveryAddress ??
-                                          'Alamat belum diisi')
-                                        : 'Ambil di toko'}
+                                          "Alamat belum diisi")
+                                        : "Ambil di toko"}
                                 </p>
                             </div>
                         </div>
@@ -487,7 +527,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
 
                     {/* Mobile actions */}
                     <div className="mt-4 space-y-2.5 lg:hidden">
-                        {order.status === 'Dikirim' && (
+                        {order.status === "Dikirim" && (
                             <a
                                 href="#lacak-pengiriman"
                                 target="_blank"
@@ -511,7 +551,7 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                         )}
                         {order.customerPhone && (
                             <a
-                                href={`https://wa.me/${order.customerPhone.replace(/\D/g, '').replace(/^0/, '62')}`}
+                                href={`https://wa.me/${order.customerPhone.replace(/\D/g, "").replace(/^0/, "62")}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="flex w-full items-center justify-between rounded-2xl border border-[#F3E8EC] bg-white px-5 py-4 text-xs font-semibold text-[#1B1B18]"
@@ -532,8 +572,64 @@ function TrackedOrderDetail({ order }: { order: TrackedOrder }) {
                             </a>
                         )}
                     </div>
+
+                    {/* Batalkan pesanan (khusus status Dibuat dan Diterima) */}
+                    {canCancel && (
+                        <div className="mt-6 rounded-2xl bg-[#FDF2F5] p-6">
+                            <h3 className="text-base font-bold text-[#1B1B18]">
+                                Batalkan pesanan jika berubah pikiran
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setIsCancelModalOpen(true)}
+                                className="mt-4 w-full cursor-pointer rounded-xl bg-[#383734] px-4 py-3.5 text-left text-xs font-semibold text-white transition hover:bg-[#1B1B18]"
+                            >
+                                Batalkan pesanan
+                            </button>
+                        </div>
+                    )}
                 </div>
             </div>
+
+            {/* Modal Konfirmasi Pembatalan Pesanan */}
+            {isCancelModalOpen && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+                    <div className="w-full max-w-md rounded-2xl border border-[#F3E8EC] bg-white p-6 shadow-xl">
+                        <p className="text-[11px] font-bold tracking-wider text-[#E11D48] uppercase">
+                            KONFIRMASI PEMBATALAN
+                        </p>
+                        <h3 className="mt-1.5 text-lg font-bold text-[#1B1B18]">
+                            Batalkan pesanan #{order.orderNumber}?
+                        </h3>
+                        <p className="mt-2 text-xs leading-relaxed text-[#706F6C]">
+                            Pesanan yang sudah dibatalkan akan dihentikan dan
+                            tidak dapat dilanjutkan kembali. Apakah kamu yakin
+                            ingin membatalkan pesanan ini?
+                        </p>
+
+                        <div className="mt-6 flex items-center justify-end gap-2.5">
+                            <button
+                                type="button"
+                                disabled={isCancelling}
+                                onClick={() => setIsCancelModalOpen(false)}
+                                className="cursor-pointer rounded-xl border border-[#F3E8EC] bg-white px-4 py-2.5 text-xs font-semibold text-[#1B1B18] transition hover:bg-[#FFF9FA] disabled:opacity-50"
+                            >
+                                Kembali
+                            </button>
+                            <button
+                                type="button"
+                                disabled={isCancelling}
+                                onClick={handleConfirmCancel}
+                                className="cursor-pointer rounded-xl bg-[#E11D48] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-50"
+                            >
+                                {isCancelling
+                                    ? "Membatalkan..."
+                                    : "Ya, Batalkan Pesanan"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </>
     );
 }
@@ -563,17 +659,17 @@ function OrderItemsDesktop({ order }: { order: TrackedOrder }) {
                         </p>
                         {item.additionalItems.length > 0 && (
                             <p className="mt-0.5 text-[11px] text-[#706F6C]">
-                                Additional:{' '}
+                                Additional:{" "}
                                 {item.additionalItems
                                     .map(
                                         (a) =>
                                             `${a.namaItem}${
                                                 a.jumlah > 1
                                                     ? ` ×${a.jumlah}`
-                                                    : ''
+                                                    : ""
                                             }`,
                                     )
-                                    .join(', ')}
+                                    .join(", ")}
                             </p>
                         )}
                         {item.catatanItem && (
@@ -617,7 +713,7 @@ function OrderItemsMobile({ order }: { order: TrackedOrder }) {
                             <p className="mt-0.5 text-[11px] leading-snug text-[#706F6C]">
                                 {item.additionalItems
                                     .map((a) => a.namaItem)
-                                    .join(', ')}{' '}
+                                    .join(", ")}{" "}
                                 ·
                             </p>
                         )}
@@ -634,13 +730,13 @@ function OrderItemsMobile({ order }: { order: TrackedOrder }) {
                         </div>
                         <div className="mt-1 flex items-center justify-between text-xs">
                             <span className="text-[#706F6C]">
-                                Jumlah{' '}
+                                Jumlah{" "}
                                 <strong className="ml-2 text-[#1B1B18]">
                                     {item.jumlah}
                                 </strong>
                             </span>
                             <span className="text-[#706F6C]">
-                                Subtotal{' '}
+                                Subtotal{" "}
                                 <strong className="ml-1 text-sm text-[#1B1B18]">
                                     {formatRupiah(item.subtotal)}
                                 </strong>
