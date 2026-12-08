@@ -4,6 +4,9 @@ namespace Tests\Feature\Pembayaran;
 
 use App\Models\Pembayaran;
 use App\Models\RiwayatStatusPesanan;
+use App\Support\BatasPembayaran;
+use App\Support\Waktu;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -31,28 +34,30 @@ class UnggahUlangBuktiTest extends PembayaranTestCase
             )
             ->assertOk();
 
+        $konfirmasiAwal = $pesanan->konfirmasi_bayar_pada;
+
         $baru = Pembayaran::query()
             ->where('pesanan_id', $pesanan->pesanan_id)
             ->where('pembayaran_id', '!=', $lama->pembayaran_id)
             ->firstOrFail();
 
         $this->assertSame('Menunggu', $baru->status_validasi);
+        $this->assertSame('Tidak Valid', $lama->fresh()->status_validasi);
         $this->assertSame('BCA_TRANSFER', $baru->metode_bayar);
-        $this->assertSame('Menunggu Validasi', $pesanan->fresh()->status);
+        $this->assertSame('Diterima', $pesanan->fresh()->status);
+        $this->assertSame($konfirmasiAwal?->getTimestamp(), $pesanan->fresh()->konfirmasi_bayar_pada?->getTimestamp());
         $this->assertSame('BCA_TRANSFER', $baru->detail_pembayaran_snapshot['metode_bayar'] ?? null);
         Storage::disk('local')->assertExists($baru->file_bukti);
 
         $this->assertSame(
-            1,
+            0,
             RiwayatStatusPesanan::query()
                 ->where('pesanan_id', $pesanan->pesanan_id)
-                ->where('status_baru', 'Menunggu Validasi')
-                ->where('keterangan', 'Pembeli mengunggah ulang bukti pembayaran.')
                 ->count(),
         );
     }
 
-    public function test_unggah_ulang_ditolak_bila_status_bukan_bukti_tidak_valid(): void
+    public function test_unggah_ulang_ditolak_jika_belum_ada_attempt_tidak_valid(): void
     {
         $pembeli = $this->pembeli();
         $pesanan = $this->pesananSiapUnggah($pembeli);
@@ -76,24 +81,40 @@ class UnggahUlangBuktiTest extends PembayaranTestCase
     {
         $pembeli = $this->pembeli();
         $pesanan = $this->pesananDiterima($pembeli, [
-            'status' => 'Bukti Tidak Valid',
-            'konfirmasi_bayar_pada' => now('Asia/Jakarta'),
+            'konfirmasi_bayar_pada' => Waktu::sekarang(),
             'tanggal_pelaksanaan' => $this->tanggalHariIni(),
         ]);
+        $deadline = BatasPembayaran::untukPesanan($pesanan);
 
-        $this->actingAs($pembeli)
-            ->post(
-                route('pembayaran.bukti.ulang', $pesanan),
-                [
-                    'metode_bayar' => 'QRIS',
-                    'bukti' => UploadedFile::fake()->create('bukti.png', 100, 'image/png'),
-                ],
-                ['Accept' => 'application/json'],
-            )
-            ->assertStatus(422);
+        Pembayaran::factory()->create([
+            'pesanan_id' => $pesanan->pesanan_id,
+            'status_validasi' => 'Tidak Valid',
+            'diunggah_pada' => $deadline->subMinute(),
+            'divalidasi_pada' => $deadline->subMinute(),
+            'catatan_validasi' => 'Bukti tidak terbaca.',
+        ]);
 
-        $this->assertSame('Dibatalkan', $pesanan->fresh()->status);
-        $this->assertSame(0, Pembayaran::query()->count());
+        CarbonImmutable::setTestNow($deadline->addMinute());
+
+        try {
+            $this->actingAs($pembeli)
+                ->post(
+                    route('pembayaran.bukti.ulang', $pesanan),
+                    [
+                        'metode_bayar' => 'QRIS',
+                        'bukti' => UploadedFile::fake()->create('bukti.png', 100, 'image/png'),
+                    ],
+                    ['Accept' => 'application/json'],
+                )
+                ->assertStatus(422);
+
+            $this->assertSame('Dibatalkan', $pesanan->fresh()->status);
+            // Attempt lama tidak ditimpa; tidak ada attempt baru.
+            $this->assertSame(1, Pembayaran::query()->count());
+            $this->assertSame('Tidak Valid', Pembayaran::query()->firstOrFail()->status_validasi);
+        } finally {
+            CarbonImmutable::setTestNow();
+        }
     }
 
     public function test_pembeli_lain_tidak_dapat_mengunggah_ulang(): void

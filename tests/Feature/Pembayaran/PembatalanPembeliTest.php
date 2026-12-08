@@ -56,7 +56,7 @@ class PembatalanPembeliTest extends PembayaranTestCase
         $this->assertSame('Dibatalkan oleh pembeli.', $pesanan->fresh()->alasan_pembatalan);
     }
 
-    public function test_pembatalan_tidak_tersedia_setelah_konfirmasi_pembayaran(): void
+    public function test_konfirmasi_tanpa_proof_tidak_menghalangi_pembatalan(): void
     {
         $pembeli = $this->pembeli();
         $pesanan = $this->pesananSiapUnggah($pembeli);
@@ -67,13 +67,27 @@ class PembatalanPembeliTest extends PembayaranTestCase
                 [],
                 ['Accept' => 'application/json'],
             )
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('pesanan');
+            ->assertOk();
+
+        $this->assertSame('Dibatalkan', $pesanan->fresh()->status);
+    }
+
+    public function test_pembatalan_tidak_tersedia_setelah_proof_ditolak(): void
+    {
+        [$pesanan] = $this->pesananBuktiTidakValid($this->pembeli());
+
+        $this->actingAs($pesanan->pembeli)
+            ->post(
+                route('pembayaran.batal', $pesanan),
+                [],
+                ['Accept' => 'application/json'],
+            )
+            ->assertStatus(422);
 
         $this->assertSame('Diterima', $pesanan->fresh()->status);
     }
 
-    public function test_pembatalan_tidak_tersedia_saat_menunggu_validasi(): void
+    public function test_pembatalan_tidak_tersedia_saat_proof_menunggu(): void
     {
         [$pesanan] = $this->pesananMenungguValidasi($this->pembeli());
 
@@ -85,7 +99,24 @@ class PembatalanPembeliTest extends PembayaranTestCase
             )
             ->assertStatus(422);
 
-        $this->assertSame('Menunggu Validasi', $pesanan->fresh()->status);
+        $this->assertSame('Diterima', $pesanan->fresh()->status);
+    }
+
+    public function test_pembatalan_tidak_tersedia_setelah_proof_valid(): void
+    {
+        [$pesanan] = $this->pesananMenungguValidasi($this->pembeli());
+        $pesanan->pembayaran()->update(['status_validasi' => 'Valid']);
+        $pesanan->update(['status' => 'Diproses']);
+
+        $this->actingAs($pesanan->pembeli)
+            ->post(
+                route('pembayaran.batal', $pesanan),
+                [],
+                ['Accept' => 'application/json'],
+            )
+            ->assertStatus(422);
+
+        $this->assertSame('Diproses', $pesanan->fresh()->status);
     }
 
     public function test_pembeli_lain_tidak_dapat_membatalkan(): void

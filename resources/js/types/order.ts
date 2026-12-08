@@ -47,6 +47,15 @@ export type TrackedCustomKarakter = {
     hargaFinal: number | null;
 };
 
+export type TrackedPaymentAttempt = {
+    pembayaranId: string;
+    metodeBayar: 'QRIS' | 'BCA_TRANSFER';
+    statusValidasi: 'Menunggu' | 'Tidak Valid' | 'Valid';
+    diunggahPada: string | null;
+    divalidasiPada: string | null;
+    catatanValidasi: string | null;
+};
+
 export type TrackedOrderItem = {
     itemId: string;
     menuId: string;
@@ -61,6 +70,7 @@ export type TrackedOrderItem = {
 };
 
 export type TrackedOrder = {
+    id: string;
     orderNumber: string;
     nomorPesanan: string;
     customerName: string;
@@ -74,5 +84,11 @@ export type TrackedOrder = {
     tanggalPelaksanaan: string;
     batasPembayaranPada: string | null;
     biayaPengiriman: number;
+    paymentAttempts?: TrackedPaymentAttempt[];
+    canCancel?: boolean;
+    tautanPengiriman?: string | null;
+    dibatalkanOleh?: string | null;
+    catatanPenolakan?: string | null;
+    alasanPembatalan?: string | null;
     items: TrackedOrderItem[];
 };

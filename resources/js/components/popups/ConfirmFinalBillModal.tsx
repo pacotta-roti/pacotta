@@ -1,15 +1,71 @@
 import React, { useEffect, useState } from 'react';
 import { PopupDialog } from '@/components/popups/PopupDialog';
-import { formatRpNoSpace, type AdminOrder } from '@/data/adminDummy';
+import { formatRpNoSpace } from '@/data/adminDummy';
+
+export interface ConfirmFinalBillCustom {
+    foto_referensi_url: string | null;
+    catatan: string | null;
+    harga_final: number | null;
+}
+
+export interface ConfirmFinalBillItem {
+    item_id: string;
+    nama_menu: string;
+    jumlah: number;
+    custom_karakter: ConfirmFinalBillCustom | null;
+}
+
+export interface ConfirmFinalBillOrder {
+    id: string;
+    order_number: string;
+    customer_name: string;
+    delivery_type: 'delivery' | 'pick_up';
+    subtotal: number;
+    biaya_pengiriman?: number;
+    items: ConfirmFinalBillItem[];
+}
+
+export interface ConfirmFinalBillPayload {
+    biaya_pengiriman: number;
+    custom_harga: Array<{ item_id: number; harga_final: number }>;
+}
 
 export interface ConfirmFinalBillModalProps {
-    order: AdminOrder | null;
+    order: ConfirmFinalBillOrder | null;
     onClose: () => void;
-    onConfirm: (
-        orderId: string,
-        shippingCost: number,
-        customCost: number,
-    ) => void;
+    onConfirm: (orderId: string, payload: ConfirmFinalBillPayload) => void;
+}
+
+function parseAmount(raw: string): number | null {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    if (trimmed.includes('-')) return null;
+
+    const digits = trimmed.replace(/\D/g, '');
+    if (!digits) return null;
+
+    const value = Number.parseInt(digits, 10);
+    return Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function customKey(itemId: string): string {
+    return itemId;
+}
+
+function initialCustomInputs(
+    order: ConfirmFinalBillOrder,
+): Record<string, string> {
+    const inputs: Record<string, string> = {};
+
+    for (const item of order.items) {
+        if (!item.custom_karakter) continue;
+
+        const price = item.custom_karakter.harga_final;
+        inputs[customKey(item.item_id)] =
+            price === null || price === undefined ? '' : formatRpNoSpace(price); // `0` tetap `Rp0`, bukan dianggap kosong.
+    }
+
+    return inputs;
 }
 
 export function ConfirmFinalBillModal({
@@ -17,37 +73,58 @@ export function ConfirmFinalBillModal({
     onClose,
     onConfirm,
 }: ConfirmFinalBillModalProps) {
-    const [shippingInput, setShippingInput] = useState('Rp20.000');
-    const [customInput, setCustomInput] = useState('Rp20.000');
+    const [shippingInput, setShippingInput] = useState('Rp0');
+    const [customInputs, setCustomInputs] = useState<Record<string, string>>(
+        {},
+    );
 
     useEffect(() => {
         if (!order) return;
-        setShippingInput(
-            order.shippingCost !== undefined
-                ? formatRpNoSpace(order.shippingCost)
-                : 'Rp20.000',
-        );
-        setCustomInput(
-            order.customCost !== undefined
-                ? formatRpNoSpace(order.customCost)
-                : 'Rp20.000',
-        );
+
+        setShippingInput(formatRpNoSpace(order.biaya_pengiriman ?? 0));
+        setCustomInputs(initialCustomInputs(order));
     }, [order]);
 
     if (!order) return null;
 
-    const parseAmount = (raw: string): number => {
-        const digits = raw.replace(/\D/g, '');
-        return digits ? Number.parseInt(digits, 10) : 0;
-    };
+    const isPickup = order.delivery_type === 'pick_up';
+    const customLines = order.items.filter(
+        (
+            item,
+        ): item is ConfirmFinalBillItem & {
+            custom_karakter: ConfirmFinalBillCustom;
+        } => item.custom_karakter !== null,
+    );
 
-    const shippingCost = parseAmount(shippingInput);
-    const customCost = parseAmount(customInput);
-    const finalTotal = order.subtotal + shippingCost + customCost;
+    const shippingCost = isPickup ? 0 : parseAmount(shippingInput);
+    const parsedCustom = customLines.map((item) => ({
+        item,
+        value: parseAmount(customInputs[customKey(item.item_id)] ?? ''),
+    }));
+
+    const customComplete = parsedCustom.every(
+        ({ value }) => value !== null && value >= 0,
+    );
+    const canSubmit = shippingCost !== null && customComplete;
+
+    const customPreview = parsedCustom.reduce(
+        (total, { item, value }) =>
+            total + (value ?? 0) * Math.max(0, item.jumlah),
+        0,
+    );
+    const finalTotal = order.subtotal + (shippingCost ?? 0) + customPreview;
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        onConfirm(order.id, shippingCost, customCost);
+        if (!canSubmit) return;
+
+        onConfirm(order.id, {
+            biaya_pengiriman: shippingCost,
+            custom_harga: parsedCustom.map(({ item, value }) => ({
+                item_id: Number.parseInt(item.item_id, 10),
+                harga_final: value ?? 0, // `0` eksplisit gratis, tidak `NULL`.
+            })),
+        });
     };
 
     return (
@@ -58,6 +135,7 @@ export function ConfirmFinalBillModal({
         >
             <form
                 onSubmit={handleSubmit}
+                noValidate
                 className="w-full rounded-[24px] border border-[#F5E3EA] bg-white p-6 shadow-xl sm:p-7"
             >
                 <p className="text-[10px] font-bold tracking-[0.1em] text-[#D91B5C] uppercase">
@@ -72,10 +150,14 @@ export function ConfirmFinalBillModal({
                 </h2>
 
                 <p className="mt-1 text-xs text-[#8A8A8E]">
-                    {order.orderNumber} · {order.customerName}
+                    {order.order_number} · {order.customer_name}
+                </p>
+                <p className="mt-1 text-[11px] text-[#8A8A8E]">
+                    {isPickup ? 'Pick-up' : 'Delivery'} · total awal pada Kelola
+                    Toko adalah provisional; tagihan final dihitung ulang
+                    server.
                 </p>
 
-                {/* Subtotal Pesanan */}
                 <div className="mt-5 flex items-center justify-between rounded-2xl border border-[#F6E6EC] bg-white px-4 py-3.5">
                     <span className="text-xs text-[#8A8A8E]">
                         Subtotal pesanan
@@ -86,47 +168,134 @@ export function ConfirmFinalBillModal({
                 </div>
 
                 {/* Harga Ongkir */}
-                <div className="mt-4">
-                    <label
-                        htmlFor="modal-shipping-cost"
-                        className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
-                    >
-                        Harga ongkir <span className="text-[#D91B5C]">*</span>
-                    </label>
-                    <input
-                        id="modal-shipping-cost"
-                        type="text"
-                        value={shippingInput}
-                        onChange={(e) => setShippingInput(e.target.value)}
-                        onBlur={() =>
-                            setShippingInput(formatRpNoSpace(shippingCost))
-                        }
-                        className="w-full rounded-2xl border border-[#F3DCE4] bg-white px-4 py-3 text-sm font-medium text-[#1E1E1E] focus:border-[#D91B5C] focus:outline-none"
-                    />
-                    <p className="mt-1.5 text-[11px] text-[#8A8A8E]">
-                        Dihitung manual via Shopee Instan.
-                    </p>
-                </div>
+                {isPickup ? (
+                    <div className="mt-4 rounded-2xl border border-[#F3DCE4] bg-white px-4 py-3 text-sm font-medium text-[#1E1E1E]">
+                        Ongkir Gratis (Pick-up) · {formatRpNoSpace(0)}
+                    </div>
+                ) : (
+                    <div className="mt-4">
+                        <label
+                            htmlFor="modal-shipping-cost"
+                            className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
+                        >
+                            Harga ongkir{' '}
+                            <span className="text-[#D91B5C]">*</span>
+                        </label>
+                        <input
+                            id="modal-shipping-cost"
+                            type="text"
+                            value={shippingInput}
+                            onChange={(e) => setShippingInput(e.target.value)}
+                            onBlur={() =>
+                                setShippingInput(
+                                    formatRpNoSpace(shippingCost ?? 0),
+                                )
+                            }
+                            className="w-full rounded-2xl border border-[#F3DCE4] bg-white px-4 py-3 text-sm font-medium text-[#1E1E1E] focus:border-[#D91B5C] focus:outline-none"
+                        />
+                        <p className="mt-1.5 text-[11px] text-[#8A8A8E]">
+                            Dihitung manual via Shopee Instant.
+                        </p>
+                        {shippingCost === null && (
+                            <p className="mt-1.5 text-[11px] text-[#D91B5C]">
+                                Harga ongkir wajib diisi angka &gt;= 0.
+                            </p>
+                        )}
+                    </div>
+                )}
 
-                {/* Harga Custom */}
-                <div className="mt-4">
-                    <label
-                        htmlFor="modal-custom-cost"
-                        className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
-                    >
-                        Harga custom <span className="text-[#D91B5C]">*</span>
-                    </label>
-                    <input
-                        id="modal-custom-cost"
-                        type="text"
-                        value={customInput}
-                        onChange={(e) => setCustomInput(e.target.value)}
-                        onBlur={() =>
-                            setCustomInput(formatRpNoSpace(customCost))
-                        }
-                        className="w-full rounded-2xl border border-[#F3DCE4] bg-white px-4 py-3 text-sm font-medium text-[#1E1E1E] focus:border-[#D91B5C] focus:outline-none"
-                    />
-                </div>
+                {/* Harga Custom per kue */}
+                {customLines.length > 0 && (
+                    <div className="mt-4 space-y-3">
+                        {customLines.map((item) => {
+                            const key = customKey(item.item_id);
+                            const rawValue = customInputs[key] ?? '';
+                            const value = parseAmount(rawValue);
+
+                            return (
+                                <div
+                                    key={key}
+                                    className="rounded-2xl border border-[#F3DCE4] p-3"
+                                >
+                                    <label
+                                        htmlFor={`modal-custom-${key}`}
+                                        className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
+                                    >
+                                        Custom Character/Design —{' '}
+                                        {item.nama_menu} · {item.jumlah} kue{' '}
+                                        <span className="text-[#D91B5C]">
+                                            *
+                                        </span>
+                                    </label>
+
+                                    {item.custom_karakter
+                                        .foto_referensi_url && (
+                                        <a
+                                            href={
+                                                item.custom_karakter
+                                                    .foto_referensi_url
+                                            }
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="mb-3 block text-[11px] font-semibold text-[#D91B5C] hover:underline"
+                                        >
+                                            Lihat foto referensi
+                                        </a>
+                                    )}
+
+                                    {item.custom_karakter.catatan && (
+                                        <p className="mb-3 text-[11px] leading-relaxed text-[#8A8A8E]">
+                                            {item.custom_karakter.catatan}
+                                        </p>
+                                    )}
+
+                                    <div className="flex items-center justify-between gap-3">
+                                        <span className="text-[11px] text-[#8A8A8E]">
+                                            Harga custom per kue
+                                        </span>
+                                        <input
+                                            id={`modal-custom-${key}`}
+                                            type="text"
+                                            inputMode="numeric"
+                                            value={rawValue}
+                                            onChange={(e) => {
+                                                setCustomInputs((prev) => ({
+                                                    ...prev,
+                                                    [key]: e.target.value,
+                                                }));
+                                            }}
+                                            onBlur={() => {
+                                                setCustomInputs((prev) => ({
+                                                    ...prev,
+                                                    [key]:
+                                                        value === null
+                                                            ? ''
+                                                            : formatRpNoSpace(
+                                                                  value,
+                                                              ),
+                                                }));
+                                            }}
+                                            className="w-full rounded-2xl border border-[#F3DCE4] bg-white px-4 py-3 text-sm font-medium text-[#1E1E1E] focus:border-[#D91B5C] focus:outline-none"
+                                        />
+                                    </div>
+
+                                    {value === null && rawValue !== '' && (
+                                        <p className="mt-1.5 text-[11px] text-[#D91B5C]">
+                                            Harga custom wajib angka &gt;= 0.
+                                        </p>
+                                    )}
+                                    {value === null && rawValue === '' && (
+                                        <p className="mt-1.5 text-[11px] text-[#D91B5C]">
+                                            Harga custom wajib diisi; ketik `0`
+                                            jika gratis. `NULL` memblokir
+                                            approval.
+                                        </p>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
 
                 {/* Total Tagihan Akhir */}
                 <div className="mt-5 flex items-center justify-between rounded-2xl bg-[#FDF2F5] px-4 py-3.5">
@@ -134,13 +303,16 @@ export function ConfirmFinalBillModal({
                         Total tagihan akhir
                     </span>
                     <span className="text-lg font-bold text-[#1E1E1E]">
-                        {formatRpNoSpace(finalTotal)}
+                        {canSubmit
+                            ? formatRpNoSpace(finalTotal)
+                            : 'Lengkapi harga'}
                     </span>
                 </div>
 
                 <p className="mt-3 text-[11px] leading-relaxed text-[#8A8A8E]">
                     Setelah konfirmasi, pesanan masuk ke Daftar pesanan dengan
-                    status Menunggu pembayaran.
+                    status <strong>Diterima</strong>. Harga custom per kue dan
+                    total dihitung + disimpan server secara atomik.
                 </p>
 
                 {/* Tombol Batal & Konfirmasi */}
@@ -154,7 +326,8 @@ export function ConfirmFinalBillModal({
                     </button>
                     <button
                         type="submit"
-                        className="cursor-pointer rounded-xl bg-[#D91B5C] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#BE164F]"
+                        disabled={!canSubmit}
+                        className="cursor-pointer rounded-xl bg-[#D91B5C] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#BE164F] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         Konfirmasi
                     </button>

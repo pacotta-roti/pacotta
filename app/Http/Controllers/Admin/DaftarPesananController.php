@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Pembayaran;
 use App\Models\Pesanan;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -51,9 +52,6 @@ class DaftarPesananController extends Controller
         $statuses = [
             'Semua status' => null,
             'Diterima' => 'Diterima',
-            'Menunggu Validasi' => 'Menunggu Validasi',
-            'Bukti Tidak Valid' => 'Bukti Tidak Valid',
-            'Dibayar' => 'Dibayar',
             'Diproses' => 'Diproses',
             'Dikirim' => 'Dikirim',
             'Diambil' => 'Diambil',
@@ -128,22 +126,11 @@ class DaftarPesananController extends Controller
             ];
         });
 
-        $order['pembayaran'] = $pesanan->pembayaran->map(function ($bayar) {
-            return [
-                'pembayaran_id' => (string) $bayar->pembayaran_id,
-                'metode_bayar' => $bayar->metode_bayar,
-                'file_bukti' => $bayar->file_bukti,
-                'status_validasi' => $bayar->status_validasi,
-                'nominal_pembayaran' => $bayar->nominal_pembayaran !== null
-                    ? (float) $bayar->nominal_pembayaran
-                    : null,
-                'referensi_transaksi' => $bayar->referensi_transaksi,
-                'diunggah_pada' => $bayar->diunggah_pada,
-                'divalidasi_pada' => $bayar->divalidasi_pada,
-                'catatan_validasi' => $bayar->catatan_validasi,
-                'admin_id' => $bayar->admin_id,
-            ];
-        });
+        $order['pembayaran'] = $pesanan->pembayaran
+            ->sortByDesc('pembayaran_id')
+            ->map(fn (Pembayaran $bayar): array => $this->mapPembayaran($bayar))
+            ->values()
+            ->all();
 
         $order['riwayat_status'] = $pesanan->riwayatStatusPesanan->map(function ($r) {
             return [
@@ -162,9 +149,6 @@ class DaftarPesananController extends Controller
             'order' => $order,
             'statuses' => [
                 'Diterima' => 'Diterima',
-                'Menunggu Validasi' => 'Menunggu Validasi',
-                'Bukti Tidak Valid' => 'Bukti Tidak Valid',
-                'Dibayar' => 'Dibayar',
                 'Diproses' => 'Diproses',
                 'Dikirim' => 'Dikirim',
                 'Diambil' => 'Diambil',
@@ -173,6 +157,23 @@ class DaftarPesananController extends Controller
                 'Dibatalkan' => 'Dibatalkan',
             ],
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapPembayaran(Pembayaran $bayar): array
+    {
+        return [
+            'pembayaran_id' => (string) $bayar->pembayaran_id,
+            'metode_bayar' => $bayar->metode_bayar,
+            'status_validasi' => $bayar->status_validasi,
+            'diunggah_pada' => $bayar->diunggah_pada,
+            'divalidasi_pada' => $bayar->divalidasi_pada,
+            'catatan_validasi' => $bayar->catatan_validasi,
+            'admin_id' => $bayar->admin_id,
+            'bukti_url' => route('admin.pembayaran.bukti', $bayar->pembayaran_id),
+        ];
     }
 
     /**
@@ -199,6 +200,12 @@ class DaftarPesananController extends Controller
             'dibatalkan_pada' => $pesanan->dibatalkan_pada,
             'dibatalkan_oleh' => $pesanan->dibatalkan_oleh,
             'admin_finalisasi_id' => $pesanan->admin_finalisasi_id,
+            'tautan_pengiriman' => $pesanan->tautan_pengiriman,
+            'pembayaran' => $pesanan->pembayaran
+                ->sortByDesc('pembayaran_id')
+                ->map(fn (Pembayaran $bayar): array => $this->mapPembayaran($bayar))
+                ->values()
+                ->all(),
             'items' => $pesanan->itemPesanan->map(function ($item) {
                 $additional = $item->itemPesananAdditionalItem->map(function ($add) {
                     return [

@@ -1,42 +1,137 @@
-// src/pages/admin/index.tsx (Halaman kelola toko)
-import { Head } from "@inertiajs/react";
-import { Check, ChevronDown, Search, X } from "lucide-react";
-import React, { useMemo, useState } from "react";
-import { AdminLayout } from "@/components/layout/AdminLayout";
-import { ConfirmFinalBillModal } from "@/components/popups/ConfirmFinalBillModal";
-import { OrderDetailModal } from "@/components/popups/OrderDetailModal";
-import { RejectOrderModal } from "@/components/popups/RejectOrderModal";
+// Halaman kelola toko — pesanan masuk dengan status Dibuat.
+import { Head, router } from '@inertiajs/react';
+import { Check, ChevronDown, Search, X } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { AdminLayout } from '@/components/layout/AdminLayout';
+import {
+    ConfirmFinalBillModal,
+    type ConfirmFinalBillPayload,
+} from '@/components/popups/ConfirmFinalBillModal';
+import { OrderDetailModal } from '@/components/popups/OrderDetailModal';
+import { RejectOrderModal } from '@/components/popups/RejectOrderModal';
 import {
     formatRpNoSpace,
-    initialIncomingOrders,
-    initialPaymentProofs,
     type AdminOrder,
     type PaymentProofReview,
-} from "@/data/adminDummy";
+} from '@/data/adminDummy';
 
-export default function KelolaToko() {
-    const [incomingOrders, setIncomingOrders] = useState<AdminOrder[]>(
-        initialIncomingOrders,
-    );
-    const [completedCount, setCompletedCount] = useState<number>(26);
-    const [searchQuery, setSearchQuery] = useState<string>("");
-    const [statusFilter, setStatusFilter] = useState<string>(
-        "Menunggu konfirmasi",
-    );
+export interface KelolaTokoAdditionalItem {
+    additional_id: string;
+    nama_item: string;
+    jumlah: number;
+    harga_satuan: number;
+}
+
+export interface KelolaTokoCustomKarakter {
+    custom_id: string;
+    foto_referensi_path: string | null;
+    foto_referensi_url: string | null;
+    catatan: string | null;
+    harga_final: number | null;
+    ditetapkan_pada: string | null;
+    admin_id: number | null;
+}
+
+export interface KelolaTokoItem {
+    item_id: string;
+    menu_id: string;
+    nama_menu: string;
+    jumlah: number;
+    catatan_item: string | null;
+    harga_satuan: number;
+    additional_items: KelolaTokoAdditionalItem[];
+    custom_karakter: KelolaTokoCustomKarakter | null;
+}
+
+export interface KelolaTokoOrder {
+    id: string;
+    order_number: string;
+    status: string;
+    customer_name: string;
+    customer_phone: string;
+    delivery_type: 'delivery' | 'pick_up';
+    delivery_address: string | null;
+    tanggal_pelaksanaan: string;
+    batas_pembayaran_pada: string;
+    subtotal: number;
+    biaya_pengiriman: number;
+    total_harga: number;
+    catatan_penolakan: string | null;
+    created_at: string | null;
+    items: KelolaTokoItem[];
+    has_pending_custom: boolean;
+}
+
+export interface KelolaTokoProps {
+    orders: KelolaTokoOrder[];
+}
+
+function firstError(
+    errors: Record<string, string | string[]>,
+    fallback: string,
+): string {
+    for (const value of Object.values(errors)) {
+        if (typeof value === 'string' && value) return value;
+        if (Array.isArray(value) && typeof value[0] === 'string')
+            return value[0];
+    }
+    return fallback;
+}
+
+function scheduleLabel(value: string): string {
+    if (!value) return '-';
+    return value.slice(0, 10);
+}
+
+function orderDetail(order: KelolaTokoOrder): AdminOrder {
+    return {
+        id: order.id,
+        orderNumber: order.order_number,
+        customerName: order.customer_name,
+        customerPhone: order.customer_phone,
+        address: order.delivery_address ?? 'Diambil di toko',
+        deliveryType:
+            order.delivery_type === 'delivery' ? 'Delivery' : 'Pick-up',
+        scheduleDateLabel: scheduleLabel(order.tanggal_pelaksanaan),
+        createdDateGroup: scheduleLabel(order.created_at ?? ''),
+        status: 'Menunggu konfirmasi',
+        subtotal: order.subtotal,
+        total: order.total_harga,
+        shippingCost: order.biaya_pengiriman,
+        items: order.items.map((item) => ({
+            id: item.item_id,
+            name: item.nama_menu,
+            description: item.catatan_item ?? '',
+            quantity: item.jumlah,
+            unitPrice: item.harga_satuan,
+            image: '/images/strawberry-shortcake.png',
+            toppingLabel: item.additional_items
+                .map((additional) => additional.nama_item)
+                .join(', '),
+            customLabel: item.custom_karakter
+                ? (item.custom_karakter.catatan ?? undefined)
+                : undefined,
+        })),
+        paymentProofUrl: null,
+    };
+}
+
+export default function KelolaToko({ orders }: KelolaTokoProps) {
+    const incomingOrders = orders ?? [];
+    const [completedCount] = useState<number>(26);
+    const [searchQuery, setSearchQuery] = useState<string>('');
+    const [statusFilter, setStatusFilter] = useState<string>('Dibuat');
     const [selectedOrderId, setSelectedOrderId] = useState<string>(
-        initialIncomingOrders[1]?.id ?? initialIncomingOrders[0]?.id ?? "",
+        incomingOrders[1]?.id ?? incomingOrders[0]?.id ?? '',
     );
-    const [detailModalOrder, setDetailModalOrder] = useState<AdminOrder | null>(
-        null,
-    );
+    const [detailModalOrder, setDetailModalOrder] =
+        useState<KelolaTokoOrder | null>(null);
     const [confirmModalOrder, setConfirmModalOrder] =
-        useState<AdminOrder | null>(null);
-    const [rejectModalOrder, setRejectModalOrder] = useState<AdminOrder | null>(
-        null,
-    );
-    const [mobileTab, setMobileTab] = useState<"review" | "proof">("review");
-    const [proofs, setProofs] =
-        useState<PaymentProofReview[]>(initialPaymentProofs);
+        useState<KelolaTokoOrder | null>(null);
+    const [rejectModalOrder, setRejectModalOrder] =
+        useState<KelolaTokoOrder | null>(null);
+    const [mobileTab, setMobileTab] = useState<'review' | 'proof'>('review');
+    const [proofs] = useState<PaymentProofReview[]>([]);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
 
     const showToast = (msg: string) => {
@@ -51,10 +146,10 @@ export default function KelolaToko() {
             const q = searchQuery.trim().toLowerCase();
             const matchesSearch =
                 !q ||
-                order.customerName.toLowerCase().includes(q) ||
-                order.orderNumber.toLowerCase().includes(q);
+                order.customer_name.toLowerCase().includes(q) ||
+                order.order_number.toLowerCase().includes(q);
             const matchesStatus =
-                statusFilter === "Semua status" ||
+                statusFilter === 'Semua status' ||
                 order.status === statusFilter;
             return matchesSearch && matchesStatus;
         });
@@ -68,47 +163,58 @@ export default function KelolaToko() {
         );
     }, [incomingOrders, selectedOrderId]);
 
-    const handleConfirmBill = (
+    const handleConfirmBill = async (
         orderId: string,
-        shippingCost: number,
-        customCost: number,
+        payload: ConfirmFinalBillPayload,
     ) => {
         const target = incomingOrders.find((o) => o.id === orderId);
-        setIncomingOrders((prev) => prev.filter((o) => o.id !== orderId));
-        setConfirmModalOrder(null);
-        if (target) {
-            const total = target.subtotal + shippingCost + customCost;
-            showToast(
-                `${target.orderNumber} dikonfirmasi (${formatRpNoSpace(total)}) dan diteruskan ke Daftar pesanan.`,
-            );
-        }
+
+        router.post(
+            `/admin/kelola-toko/${encodeURIComponent(orderId)}/konfirmasi`,
+            { action: 'konfirmasi', ...payload },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setConfirmModalOrder(null);
+                    showToast(
+                        `${target?.order_number ?? orderId} dikonfirmasi dan diteruskan ke Daftar pesanan.`,
+                    );
+                },
+                onError: (errors) => {
+                    showToast(
+                        firstError(errors, 'Gagal mengonfirmasi pesanan.'),
+                    );
+                },
+            },
+        );
     };
 
-    const handleRejectOrder = (orderId: string, reason: string) => {
+    const handleRejectOrder = async (orderId: string, reason: string) => {
         const target = incomingOrders.find((o) => o.id === orderId);
-        setIncomingOrders((prev) => prev.filter((o) => o.id !== orderId));
-        setRejectModalOrder(null);
-        if (target) {
-            showToast(`Pesanan ${target.orderNumber} ditolak (${reason}).`);
-        }
+
+        router.post(
+            `/admin/kelola-toko/${encodeURIComponent(orderId)}/tolak`,
+            { action: 'tolak', alasan_penolakan: reason },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setRejectModalOrder(null);
+                    showToast(
+                        `Pesanan ${target?.order_number ?? orderId} ditolak.`,
+                    );
+                },
+                onError: (errors) => {
+                    showToast(firstError(errors, 'Gagal menolak pesanan.'));
+                },
+            },
+        );
     };
 
     const handleProofDecision = (
-        proofId: string,
-        decision: "valid" | "reupload",
+        _proofId: string,
+        _decision: 'valid' | 'reupload',
     ) => {
-        const target = proofs.find((p) => p.id === proofId);
-        setProofs((prev) => prev.filter((p) => p.id !== proofId));
-        if (decision === "valid") {
-            setCompletedCount((c) => c + 1);
-        }
-        if (target) {
-            showToast(
-                decision === "valid"
-                    ? `Bukti bayar ${target.orderNumber} ditandai valid.`
-                    : `Permintaan unggah ulang dikirim untuk ${target.orderNumber}.`,
-            );
-        }
+        // Bukti pembayaran diproses di halaman Daftar Pesanan.
     };
 
     const mobileQueueOrders = incomingOrders.slice(0, 3);
@@ -251,26 +357,26 @@ export default function KelolaToko() {
                                             className="align-middle transition-colors hover:bg-[#FFFAFC]"
                                         >
                                             <td className="px-5 py-5 font-semibold whitespace-nowrap text-[#1E1E1E]">
-                                                {order.orderNumber}
+                                                {order.order_number}
                                             </td>
                                             <td className="px-5 py-5">
                                                 <p className="font-semibold text-[#1E1E1E]">
-                                                    {order.customerName}
+                                                    {order.customer_name}
                                                 </p>
                                                 <p className="mt-0.5 text-[11px] text-[#9A9A9A]">
                                                     {order.status}
                                                 </p>
                                             </td>
                                             <td className="px-5 py-5 text-[#6E6A6C]">
-                                                {order.address}
+                                                {order.delivery_address ??
+                                                    'Diambil di toko'}
                                             </td>
                                             <td className="px-5 py-5 text-[#6E6A6C]">
-                                                <p>{order.scheduleDateLabel}</p>
-                                                {order.scheduleTimeSlot && (
-                                                    <p className="mt-0.5 text-[11px] text-[#8A8A8E]">
-                                                        {order.scheduleTimeSlot}
-                                                    </p>
-                                                )}
+                                                <p>
+                                                    {scheduleLabel(
+                                                        order.tanggal_pelaksanaan,
+                                                    )}
+                                                </p>
                                             </td>
                                             <td className="px-5 py-5">
                                                 <button
@@ -289,7 +395,7 @@ export default function KelolaToko() {
                                                 <div className="inline-flex items-center gap-2">
                                                     <button
                                                         type="button"
-                                                        aria-label={`Konfirmasi ${order.orderNumber}`}
+                                                        aria-label={`Konfirmasi ${order.order_number}`}
                                                         onClick={() =>
                                                             setConfirmModalOrder(
                                                                 order,
@@ -304,7 +410,7 @@ export default function KelolaToko() {
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        aria-label={`Tolak ${order.orderNumber}`}
+                                                        aria-label={`Tolak ${order.order_number}`}
                                                         onClick={() =>
                                                             setRejectModalOrder(
                                                                 order,
@@ -338,7 +444,7 @@ export default function KelolaToko() {
                     {/* Footer Tabel & Paginasi */}
                     <div className="mt-4 flex items-center justify-between text-xs text-[#8A8A8E]">
                         <span>
-                            Menampilkan 1–{filteredOrders.length} dari{" "}
+                            Menampilkan 1–{filteredOrders.length} dari{' '}
                             {incomingOrders.length} pesanan masuk
                         </span>
                         <div className="flex items-center gap-3">
@@ -390,22 +496,22 @@ export default function KelolaToko() {
                 <div className="mt-4 grid grid-cols-2 rounded-2xl bg-[#FDF2F5] p-1 text-xs font-semibold">
                     <button
                         type="button"
-                        onClick={() => setMobileTab("review")}
+                        onClick={() => setMobileTab('review')}
                         className={`cursor-pointer rounded-xl py-2.5 text-center transition-colors ${
-                            mobileTab === "review"
-                                ? "bg-white text-[#D91B5C] shadow-xs"
-                                : "text-[#7A7275]"
+                            mobileTab === 'review'
+                                ? 'bg-white text-[#D91B5C] shadow-xs'
+                                : 'text-[#7A7275]'
                         }`}
                     >
                         Perlu ditinjau 08
                     </button>
                     <button
                         type="button"
-                        onClick={() => setMobileTab("proof")}
+                        onClick={() => setMobileTab('proof')}
                         className={`cursor-pointer rounded-xl py-2.5 text-center transition-colors ${
-                            mobileTab === "proof"
-                                ? "bg-white text-[#D91B5C] shadow-xs"
-                                : "text-[#7A7275]"
+                            mobileTab === 'proof'
+                                ? 'bg-white text-[#D91B5C] shadow-xs'
+                                : 'text-[#7A7275]'
                         }`}
                     >
                         Bukti bayar 03
@@ -420,21 +526,9 @@ export default function KelolaToko() {
                     </div>
 
                     <div className="divide-y divide-[#F8EEF1]">
-                        {mobileQueueOrders.map((order, idx) => {
+                        {mobileQueueOrders.map((order) => {
                             const isHighlighted =
                                 activeMobileOrder?.id === order.id;
-                            const displayCode =
-                                idx === 1
-                                    ? "#PC-0241"
-                                    : idx === 2
-                                      ? "#PC-0240"
-                                      : order.orderNumber;
-                            const subStatus =
-                                idx === 1
-                                    ? "Dibuat"
-                                    : idx === 2
-                                      ? "Diterima"
-                                      : "Diproses";
 
                             return (
                                 <button
@@ -443,31 +537,31 @@ export default function KelolaToko() {
                                     onClick={() => setSelectedOrderId(order.id)}
                                     className={`flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-left transition-colors ${
                                         isHighlighted
-                                            ? "bg-[#FDF2F5]"
-                                            : "bg-white hover:bg-[#FFFAFC]"
+                                            ? 'bg-[#FDF2F5]'
+                                            : 'bg-white hover:bg-[#FFFAFC]'
                                     }`}
                                 >
                                     <div>
                                         <p
                                             className={`text-xs font-bold ${
                                                 isHighlighted
-                                                    ? "text-[#D91B5C]"
-                                                    : "text-[#1E1E1E]"
+                                                    ? 'text-[#D91B5C]'
+                                                    : 'text-[#1E1E1E]'
                                             }`}
                                         >
-                                            {displayCode}
+                                            {order.order_number}
                                         </p>
                                         <p className="mt-0.5 text-xs text-[#7A7275]">
-                                            {order.customerName}
+                                            {order.customer_name}
                                         </p>
                                     </div>
 
                                     <div className="text-right">
                                         <p className="text-xs font-bold text-[#1E1E1E]">
-                                            {formatRpNoSpace(order.total)}
+                                            {formatRpNoSpace(order.total_harga)}
                                         </p>
                                         <p className="mt-0.5 text-[11px] text-[#8A8A8E]">
-                                            {subStatus}
+                                            {order.status}
                                         </p>
                                     </div>
                                 </button>
@@ -484,7 +578,7 @@ export default function KelolaToko() {
                         </p>
 
                         <h2 className="mt-2 text-[28px] leading-tight font-bold text-[#1E1E1E]">
-                            #PC-0241
+                            #{activeMobileOrder.order_number}
                         </h2>
                         <p className="mt-1 text-xs text-[#8A8A8E]">
                             Dibuat · Menunggu review
@@ -492,21 +586,27 @@ export default function KelolaToko() {
 
                         <div className="mt-5 border-t border-[#F8EEF1] pt-4">
                             <p className="text-sm font-bold text-[#1E1E1E]">
-                                {activeMobileOrder.customerName}
+                                {activeMobileOrder.customer_name}
                             </p>
                             <a
-                                href={`https://wa.me/${activeMobileOrder.customerPhone.replace(/^0/, "62")}`}
+                                href={`https://wa.me/${activeMobileOrder.customer_phone.replace(/^0/, '62')}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="mt-1 inline-block text-xs font-medium text-[#D91B5C]"
                             >
-                                {activeMobileOrder.customerPhone} · WhatsApp ↗
+                                {activeMobileOrder.customer_phone} · WhatsApp ↗
                             </a>
                             <p className="mt-2 text-xs leading-relaxed text-[#7A7275]">
-                                {activeMobileOrder.deliveryType} · 27 Nov,
-                                10.00–12.00
+                                {activeMobileOrder.delivery_type === 'delivery'
+                                    ? 'Delivery'
+                                    : 'Pick-up'}{' '}
+                                ·{' '}
+                                {scheduleLabel(
+                                    activeMobileOrder.tanggal_pelaksanaan,
+                                )}
                                 <br />
-                                {activeMobileOrder.address}
+                                {activeMobileOrder.delivery_address ??
+                                    'Diambil di toko'}
                             </p>
                         </div>
 
@@ -520,26 +620,32 @@ export default function KelolaToko() {
 
                             <div className="mt-4 space-y-5">
                                 {activeMobileOrder.items.map((item) => (
-                                    <div key={item.id}>
+                                    <div key={item.item_id}>
                                         <div className="flex items-start gap-3.5">
                                             <img
-                                                src={item.image}
-                                                alt={item.name}
+                                                src="/images/strawberry-shortcake.png"
+                                                alt={item.nama_menu}
                                                 className="h-14 w-14 shrink-0 rounded-xl object-cover"
                                             />
                                             <div className="min-w-0 flex-1">
                                                 <p className="text-sm font-bold text-[#1E1E1E]">
-                                                    {item.name}
+                                                    {item.nama_menu}
                                                 </p>
                                                 <p className="mt-0.5 text-xs leading-relaxed text-[#8A8A8E]">
-                                                    {item.description}
+                                                    {item.catatan_item ?? ''}
                                                 </p>
                                             </div>
                                         </div>
 
-                                        {item.toppingsText && (
+                                        {item.additional_items.length > 0 && (
                                             <p className="mt-3 text-xs text-[#7A7275]">
-                                                {item.toppingsText} ·
+                                                {item.additional_items
+                                                    .map(
+                                                        (additional) =>
+                                                            additional.nama_item,
+                                                    )
+                                                    .join(', ')}{' '}
+                                                ·
                                             </p>
                                         )}
 
@@ -549,7 +655,7 @@ export default function KelolaToko() {
                                             </span>
                                             <span className="font-semibold text-[#1E1E1E]">
                                                 {formatRpNoSpace(
-                                                    item.unitPrice,
+                                                    item.harga_satuan,
                                                 )}
                                             </span>
                                         </div>
@@ -558,9 +664,9 @@ export default function KelolaToko() {
                                             <span>
                                                 <span className="text-[#8A8A8E]">
                                                     Jumlah
-                                                </span>{" "}
+                                                </span>{' '}
                                                 <strong className="ml-3 font-bold text-[#1E1E1E]">
-                                                    {item.quantity}
+                                                    {item.jumlah}
                                                 </strong>
                                             </span>
                                             <span>
@@ -569,8 +675,8 @@ export default function KelolaToko() {
                                                 </span>
                                                 <strong className="text-sm font-bold text-[#1E1E1E]">
                                                     {formatRpNoSpace(
-                                                        item.unitPrice *
-                                                            item.quantity,
+                                                        item.harga_satuan *
+                                                            item.jumlah,
                                                     )}
                                                 </strong>
                                             </span>
@@ -611,7 +717,7 @@ export default function KelolaToko() {
                             Bukti bayar perlu dicek
                         </h2>
                         <p className="mt-0.5 text-xs text-[#7A7275]">
-                            {proofs[0].orderNumber} · {proofs[0].customerName} ·{" "}
+                            {proofs[0].orderNumber} · {proofs[0].customerName} ·{' '}
                             {proofs[0].statusLabel}
                         </p>
 
@@ -644,7 +750,7 @@ export default function KelolaToko() {
                             <button
                                 type="button"
                                 onClick={() =>
-                                    handleProofDecision(proofs[0].id, "valid")
+                                    handleProofDecision(proofs[0].id, 'valid')
                                 }
                                 className="cursor-pointer rounded-xl bg-[#D91B5C] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#BE164F]"
                             >
@@ -655,7 +761,7 @@ export default function KelolaToko() {
                                 onClick={() =>
                                     handleProofDecision(
                                         proofs[0].id,
-                                        "reupload",
+                                        'reupload',
                                     )
                                 }
                                 className="cursor-pointer rounded-xl border border-[#F3DCE4] bg-white py-3 text-xs font-semibold text-[#1E1E1E] transition-colors hover:bg-[#FFF9FB]"
@@ -670,7 +776,7 @@ export default function KelolaToko() {
             {/* Modal Detail Pesanan */}
             {detailModalOrder && (
                 <OrderDetailModal
-                    order={detailModalOrder}
+                    order={orderDetail(detailModalOrder)}
                     onClose={() => setDetailModalOrder(null)}
                 />
             )}
@@ -684,7 +790,15 @@ export default function KelolaToko() {
 
             {/* Modal Tambah Alasan Penolakan */}
             <RejectOrderModal
-                order={rejectModalOrder}
+                order={
+                    rejectModalOrder
+                        ? {
+                              id: rejectModalOrder.id,
+                              orderNumber: rejectModalOrder.order_number,
+                              customerName: rejectModalOrder.customer_name,
+                          }
+                        : null
+                }
                 onClose={() => setRejectModalOrder(null)}
                 onReject={handleRejectOrder}
             />

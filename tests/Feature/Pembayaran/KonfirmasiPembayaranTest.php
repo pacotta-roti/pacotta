@@ -67,7 +67,7 @@ class KonfirmasiPembayaranTest extends PembayaranTestCase
             ->assertJsonPath('pesanan.status', 'Diterima')
             ->assertJsonPath('pesanan.kedaluwarsa', false)
             ->assertJsonPath('aksi.bisa_konfirmasi', true)
-            ->assertJsonPath('aksi.bisa_unggah', false);
+            ->assertJsonPath('aksi.bisa_unggah', true);
 
         $batas = (string) $response->json('pesanan.batas_pembayaran_pada');
 

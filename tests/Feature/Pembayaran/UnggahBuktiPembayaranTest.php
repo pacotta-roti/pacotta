@@ -36,25 +36,24 @@ class UnggahBuktiPembayaranTest extends PembayaranTestCase
 
         $this->assertSame('Menunggu', $pembayaran->status_validasi);
         $this->assertSame('QRIS', $pembayaran->metode_bayar);
-        $this->assertSame('Menunggu Validasi', $pesanan->fresh()->status);
+        $this->assertSame('Diterima', $pesanan->fresh()->status);
         $this->assertSame('QRIS', $pembayaran->detail_pembayaran_snapshot['metode_bayar'] ?? null);
 
         Storage::disk('local')->assertExists($pembayaran->file_bukti);
 
         $this->assertSame(
-            1,
+            0,
             RiwayatStatusPesanan::query()
                 ->where('pesanan_id', $pesanan->pesanan_id)
-                ->where('status_baru', 'Menunggu Validasi')
-                ->where('diubah_oleh', 'Pembeli')
                 ->count(),
         );
     }
 
-    public function test_unggah_bukti_ditolak_sebelum_konfirmasi(): void
+    public function test_upload_pertama_menyetel_konfirmasi_tanpa_konfirmasi_terpisah(): void
     {
         $pembeli = $this->pembeli();
         $pesanan = $this->pesananDiterima($pembeli);
+        $this->assertNull($pesanan->konfirmasi_bayar_pada);
 
         $this->actingAs($pembeli)
             ->post(
@@ -65,10 +64,10 @@ class UnggahBuktiPembayaranTest extends PembayaranTestCase
                 ],
                 ['Accept' => 'application/json'],
             )
-            ->assertStatus(422)
-            ->assertJsonValidationErrors('bukti');
+            ->assertOk();
 
-        $this->assertSame(0, Pembayaran::query()->count());
+        $this->assertNotNull($pesanan->fresh()->konfirmasi_bayar_pada);
+        $this->assertSame(1, Pembayaran::query()->count());
         $this->assertSame('Diterima', $pesanan->fresh()->status);
     }
 
