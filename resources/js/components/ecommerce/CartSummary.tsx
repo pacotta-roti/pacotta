@@ -6,7 +6,7 @@ import { additionalPerCake, lineSubtotal } from '@/lib/cart';
 import type { CartItem } from '@/types';
 
 export interface CartSummaryProps {
-    /** Kue dari localStorage. */
+    /** Kue di keranjang. */
     items: CartItem[];
     selectedCakeCount: number;
     selectedBaseSubtotal: number;
@@ -52,7 +52,7 @@ export function CartSummary({
                     Ringkasan pesanan
                 </h2>
 
-                {/* Daftar Kue Scrollable (dari localStorage) */}
+                {/* Daftar Kue Scrollable */}
                 <div className="mt-5 max-h-[250px] [scrollbar-width:thin] [scrollbar-color:#EBCBD6_transparent] space-y-3 overflow-y-auto pr-1">
                     {items.length > 0 ? (
                         items.map((item) => {

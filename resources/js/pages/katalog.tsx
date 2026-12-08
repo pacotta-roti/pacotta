@@ -9,8 +9,6 @@ import {
     type CustomOrderPayload,
 } from '@/components/ecommerce/CustomizationPanel';
 import { useCart } from '@/hooks/useCart';
-import { createCartItemId } from '@/lib/cart';
-import type { CartAdditional, CartItem } from '@/types';
 import type { CatalogProduct } from '@/types/product';
 
 interface KatalogProps {
@@ -57,35 +55,33 @@ export default function Katalog({ products, categories }: KatalogProps) {
         }
     };
 
-    const handleAddToCart = (payload: CustomOrderPayload) => {
+    const handleAddToCart = async (payload: CustomOrderPayload) => {
         // Hanya "additional" (tidak ada topping). Kitchen note -> catatan kue.
-        const additional: CartAdditional[] =
-            payload.selectedAdditionalItems.map((item) => ({
-                id: item.id,
-                label: item.label,
-                price: item.price,
-                additionalId: numericAdditionalId(item.id),
-            }));
+        const selectedAdditionalIds = payload.selectedAdditionalItems
+            .map((item) => numericAdditionalId(item.id))
+            .filter(
+                (id): id is number =>
+                    id !== undefined && Number.isInteger(id) && id > 0,
+            );
 
         const kitchenNote = payload.kitchenNote?.trim();
 
-        const cartItem: CartItem = {
-            id: createCartItemId(),
-            productId: payload.product.id,
-            product: payload.product,
-            quantity: payload.quantity,
-            selected: true,
-            additional,
-            selectedOptions: {},
-            notes: kitchenNote || undefined,
-        };
-
-        // Persist ke localStorage. `referenceFile`/`enableCustomDesign`
+        // `referenceFile`/`enableCustomDesign`
         // tidak disimpan; kustomisasi dilanjutkan via WhatsApp admin.
-        addItem(cartItem);
+        try {
+            await addItem({
+                productId: payload.product.id,
+                quantity: payload.quantity,
+                additionalIds: Array.from(new Set(selectedAdditionalIds)),
+                notes: kitchenNote || undefined,
+                selected: true,
+            });
 
-        // Setiap klik "Tambahkan ke keranjang" langsung ke halaman keranjang.
-        router.visit('/keranjang');
+            // POST sukses + keranjang di DB baru diarahkan ke halaman keranjang.
+            router.visit('/keranjang');
+        } catch {
+            // Tetap di panel kustomisasi; jangan arahkan bila POST gagal.
+        }
     };
 
     const isPanelOpen = selectedProduct !== null;

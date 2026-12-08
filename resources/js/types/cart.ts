@@ -21,7 +21,7 @@ export type CartItem = {
     selected: boolean;
     additional: CartAdditional[];
     selectedOptions: Record<string, string>;
-    notes?: string;
+    notes?: string | null;
 };
 
 export type Cart = {

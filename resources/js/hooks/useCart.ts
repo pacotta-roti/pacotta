@@ -1,20 +1,16 @@
-// src/hooks/useCart.ts
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-    addCartItem,
-    CART_STORAGE_KEY,
-    CART_UPDATED_EVENT,
-    clearCart,
-    readCart,
-    recalculateCart,
-    removeCartItem,
-    setAllCartSelected,
-    setCartItemAdditional,
-    setCartItemQuantity,
-    setCartItemSelected,
-    writeCart,
-} from '@/lib/cart';
+// Keranjang server-backed per `user_id`; tidak memakai localStorage.
+import { router, usePage } from '@inertiajs/react';
+import { useCallback, useMemo } from 'react';
+import { recalculateCart } from '@/lib/cart';
 import type { Cart, CartAdditional, CartItem } from '@/types';
+
+export interface AddCartItemPayload {
+    productId: string;
+    quantity: number;
+    additionalIds: number[];
+    notes?: string;
+    selected?: boolean;
+}
 
 export interface UseCartResult {
     items: CartItem[];
@@ -24,8 +20,7 @@ export interface UseCartResult {
     /** Item yang dicentang untuk checkout. */
     selectedItems: CartItem[];
     selectedCount: number;
-    setItems: (next: CartItem[] | ((prev: CartItem[]) => CartItem[])) => void;
-    addItem: (item: CartItem) => void;
+    addItem: (item: AddCartItemPayload) => Promise<void>;
     removeItem: (itemId: string) => void;
     setQuantity: (itemId: string, quantity: number) => void;
     setAdditional: (itemId: string, additional: CartAdditional[]) => void;
@@ -34,110 +29,123 @@ export interface UseCartResult {
     clear: () => void;
 }
 
+const PRESERVE_SCROLL = { preserveScroll: true };
+
+function itemUrl(itemId: string): string {
+    return `/keranjang/items/${encodeURIComponent(itemId)}`;
+}
+
+function additionalIds(additional: CartAdditional[]): number[] {
+    const ids = additional
+        .map((item) => item.additionalId ?? Number(item.id))
+        .filter((id): id is number => Number.isInteger(id) && id > 0);
+
+    return Array.from(new Set(ids));
+}
+
 /**
- * Sinkronkan state React dengan keranjang localStorage.
- * Baca hanya setelah mount (aman SSR). Mengikuti event `storage` + custom event.
+ * Sinkronkan state React dengan keranjang database.
+ * Shared Inertia `cartItems` diisi `CartService` backend.
  */
 export function useCart(): UseCartResult {
-    const [items, setItemsState] = useState<CartItem[]>([]);
-    const [isReady, setIsReady] = useState(false);
+    const page = usePage<{ cartItems?: CartItem[] }>();
+    const items = page.props.cartItems ?? [];
 
-    useEffect(() => {
-        setItemsState(readCart());
-        setIsReady(true);
-
-        const sync = () => setItemsState(readCart());
-
-        const handleStorage = (event: StorageEvent) => {
-            if (event.key === null || event.key === CART_STORAGE_KEY) sync();
-        };
-
-        window.addEventListener('storage', handleStorage);
-        window.addEventListener(CART_UPDATED_EVENT, sync);
-
-        return () => {
-            window.removeEventListener('storage', handleStorage);
-            window.removeEventListener(CART_UPDATED_EVENT, sync);
-        };
+    const addItem = useCallback((item: AddCartItemPayload): Promise<void> => {
+        return new Promise<void>((resolve, reject) => {
+            try {
+                router.post(
+                    '/keranjang/items',
+                    {
+                        menu_id: Number(item.productId),
+                        jumlah: item.quantity,
+                        additional_ids: item.additionalIds,
+                        catatan_item: item.notes ?? null,
+                        dicentang: item.selected ?? true,
+                    },
+                    {
+                        ...PRESERVE_SCROLL,
+                        onSuccess: () => resolve(),
+                        onError: () =>
+                            reject(
+                                new Error(
+                                    'Item keranjang tidak dapat disimpan.',
+                                ),
+                            ),
+                        onHttpException: () =>
+                            reject(
+                                new Error('Server gagal menyimpan keranjang.'),
+                            ),
+                        onNetworkError: () =>
+                            reject(
+                                new Error(
+                                    'Koneksi gagal saat menyimpan keranjang.',
+                                ),
+                            ),
+                        onCancel: () =>
+                            reject(
+                                new Error('Penyimpanan keranjang dibatalkan.'),
+                            ),
+                    },
+                );
+            } catch (error) {
+                reject(error);
+            }
+        });
     }, []);
 
-    const setItems = useCallback(
-        (next: CartItem[] | ((prev: CartItem[]) => CartItem[])) => {
-            setItemsState((prev) => {
-                const resolved =
-                    typeof next === 'function'
-                        ? (next as (p: CartItem[]) => CartItem[])(prev)
-                        : next;
-                writeCart(resolved);
-                return resolved;
-            });
+    const removeItem = useCallback((itemId: string): void => {
+        router.delete(itemUrl(itemId), PRESERVE_SCROLL);
+    }, []);
+
+    const setQuantity = useCallback(
+        (itemId: string, quantity: number): void => {
+            if (!Number.isFinite(quantity)) return;
+
+            const safe = Math.max(0, Math.floor(quantity));
+
+            if (safe === 0) {
+                router.delete(itemUrl(itemId), PRESERVE_SCROLL);
+                return;
+            }
+
+            router.patch(itemUrl(itemId), { jumlah: safe }, PRESERVE_SCROLL);
         },
         [],
     );
-
-    const addItem = useCallback((item: CartItem) => {
-        setItemsState((prev) => {
-            const next = [...prev, item];
-            writeCart(next);
-            return next;
-        });
-    }, []);
-
-    const removeItem = useCallback((itemId: string) => {
-        setItemsState((prev) => {
-            const next = prev.filter((item) => item.id !== itemId);
-            writeCart(next);
-            return next;
-        });
-    }, []);
-
-    const setQuantity = useCallback((itemId: string, quantity: number) => {
-        setItemsState((prev) => {
-            const safe = Math.max(0, Math.floor(quantity));
-            const next = prev
-                .map((item) =>
-                    item.id === itemId ? { ...item, quantity: safe } : item,
-                )
-                .filter((item) => item.quantity > 0);
-            writeCart(next);
-            return next;
-        });
-    }, []);
 
     const setAdditional = useCallback(
-        (itemId: string, additional: CartAdditional[]) => {
-            setItemsState((prev) => {
-                const next = prev.map((item) =>
-                    item.id === itemId ? { ...item, additional } : item,
-                );
-                writeCart(next);
-                return next;
-            });
+        (itemId: string, additional: CartAdditional[]): void => {
+            router.patch(
+                itemUrl(itemId),
+                { additional_ids: additionalIds(additional) },
+                PRESERVE_SCROLL,
+            );
         },
         [],
     );
 
-    const setSelected = useCallback((itemId: string, selected: boolean) => {
-        setItemsState((prev) => {
-            const next = prev.map((item) =>
-                item.id === itemId ? { ...item, selected } : item,
+    const setSelected = useCallback(
+        (itemId: string, selected: boolean): void => {
+            router.patch(
+                itemUrl(itemId),
+                { dicentang: selected },
+                PRESERVE_SCROLL,
             );
-            writeCart(next);
-            return next;
-        });
+        },
+        [],
+    );
+
+    const setAllSelected = useCallback((selected: boolean): void => {
+        router.patch(
+            '/keranjang/selected-all',
+            { dicentang: selected },
+            PRESERVE_SCROLL,
+        );
     }, []);
 
-    const setAllSelected = useCallback((selected: boolean) => {
-        setItemsState((prev) => {
-            const next = prev.map((item) => ({ ...item, selected }));
-            writeCart(next);
-            return next;
-        });
-    }, []);
-
-    const clear = useCallback(() => {
-        clearCart();
-        setItemsState([]);
+    const clear = useCallback((): void => {
+        router.delete('/keranjang/items', PRESERVE_SCROLL);
     }, []);
 
     const cart = useMemo(() => recalculateCart(items), [items]);
@@ -153,11 +161,10 @@ export function useCart(): UseCartResult {
     return {
         items,
         cart,
-        isReady,
+        isReady: true,
         count: cart.itemCount,
         selectedItems,
         selectedCount,
-        setItems,
         addItem,
         removeItem,
         setQuantity,
@@ -167,16 +174,3 @@ export function useCart(): UseCartResult {
         clear,
     };
 }
-
-// Re-export helper untuk dipakai di event handler non-hook (mis. katalog).
-export {
-    addCartItem,
-    clearCart,
-    readCart,
-    removeCartItem,
-    setAllCartSelected,
-    setCartItemAdditional,
-    setCartItemQuantity,
-    setCartItemSelected,
-    writeCart,
-};
