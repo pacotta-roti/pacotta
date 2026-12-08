@@ -71,6 +71,16 @@ class User extends Authenticatable
     }
 
     /**
+     * Baris keranjang milik pembeli.
+     *
+     * @return HasMany<KeranjangItem, $this>
+     */
+    public function keranjangItems(): HasMany
+    {
+        return $this->hasMany(KeranjangItem::class, 'user_id', 'id');
+    }
+
+    /**
      * Pesanan yang dibuat sebagai pembeli.
      *
      * @return HasMany<Pesanan, $this>

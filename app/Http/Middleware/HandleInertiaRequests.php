@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\CartService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -36,6 +37,13 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $cartItems = [];
+
+        if ($user !== null && $user->aktif) {
+            $cartItems = app(CartService::class)->forCurrentUser($user);
+        }
+
+        $cartItemCount = array_sum(array_column($cartItems, 'quantity'));
 
         return [
             ...parent::share($request),
@@ -51,6 +59,8 @@ class HandleInertiaRequests extends Middleware
                         'is_admin' => $user->is_admin,
                     ],
             ],
+            'cartItems' => $cartItems,
+            'cartItemCount' => $cartItemCount,
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),
