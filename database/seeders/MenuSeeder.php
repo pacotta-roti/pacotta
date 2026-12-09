@@ -264,7 +264,7 @@ class MenuSeeder extends Seeder
 
         foreach (self::PRODUCTS as $product) {
             $filename = $product['image'];
-            $storagePath = 'product-images/'.$filename;
+            $storagePath = 'menu/'.$filename;
 
             // Restore a missing storage copy from the tracked seed assets.
             if (! $disk->exists($storagePath)) {

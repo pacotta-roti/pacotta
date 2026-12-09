@@ -8,6 +8,13 @@ use Illuminate\Support\Facades\Storage;
 
 class MenuSerializer
 {
+    private const PRODUCT_IMAGE_DIRECTORY = 'menu';
+
+    private const PRODUCT_IMAGE_FILENAME_PATTERN =
+        '/\A(?:menu\/)?([A-Za-z0-9_-]+\.(?:png|jpe?g))\z/i';
+
+    private const FALLBACK_IMAGE = 'images/strawberry-shortcake.png';
+
     /**
      * Serialisasi menu ke shape `CatalogProduct` / `Product` frontend.
      *
@@ -26,26 +33,7 @@ class MenuSerializer
      */
     public static function product(Menu $menu): array
     {
-        $disk = Storage::disk('public');
-        $filename = $menu->gambar_menu;
-
-        $validFilename = is_string($filename)
-            && $filename !== ''
-            && preg_match('/\A[A-Za-z0-9_-]+\.(?:png|jpe?g)\z/i', $filename) === 1;
-
-        $relativePath = $validFilename
-            ? 'product-images/'.$filename
-            : null;
-
-        $imageExists = $relativePath
-            && $disk->exists($relativePath);
-
-        $image = $imageExists
-            ? route('product-images.show', [
-                'filename' => $filename,
-            ])
-            : asset('images/strawberry-shortcake.png');
-
+        $image = self::imageUrl($menu->gambar_menu);
         $additionalItems = [];
 
         $availableAdditionalItems = $menu->additionalItems
@@ -73,5 +61,34 @@ class MenuSerializer
             'available' => (bool) $menu->tersedia,
             'additionalItems' => $additionalItems,
         ];
+    }
+
+    public static function imageUrl(mixed $value): string
+    {
+        $filename = self::imageFilename($value);
+
+        $imageExists = $filename !== null
+            && Storage::disk('public')->exists(
+                self::PRODUCT_IMAGE_DIRECTORY.'/'.$filename
+            );
+
+        return $imageExists
+            ? route('product-images.show', [
+                'filename' => $filename,
+            ])
+            : asset(self::FALLBACK_IMAGE);
+    }
+
+    private static function imageFilename(mixed $value): ?string
+    {
+        if (! is_string($value) || $value === '') {
+            return null;
+        }
+
+        if (preg_match(self::PRODUCT_IMAGE_FILENAME_PATTERN, $value, $matches) !== 1) {
+            return null;
+        }
+
+        return $matches[1];
     }
 }

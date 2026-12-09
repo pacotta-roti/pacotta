@@ -16,7 +16,7 @@ class ProductImageController extends Controller
         );
 
         $disk = Storage::disk('public');
-        $path = 'product-images/'.$filename;
+        $path = 'menu/'.$filename;
 
         abort_unless($disk->exists($path), 404);
 

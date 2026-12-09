@@ -14,6 +14,7 @@ use App\Models\Pesanan;
 use App\Models\RiwayatStatusPesanan;
 use App\Models\User;
 use App\Services\CartService;
+use App\Services\MenuSerializer;
 use App\Services\MetodePembayaranService;
 use App\Support\BatasPembayaran;
 use App\Support\Money;
@@ -588,17 +589,6 @@ class PesananController extends Controller
 
     private function orderImageUrl(ItemPesanan $item): string
     {
-        $filename = $item->menu?->gambar_menu;
-
-        $valid = is_string($filename)
-            && $filename !== ''
-            && preg_match('/\A[A-Za-z0-9_-]+\.(?:png|jpe?g)\z/i', $filename) === 1;
-
-        if ($valid
-            && Storage::disk('public')->exists('product-images/'.$filename)) {
-            return route('product-images.show', ['filename' => $filename]);
-        }
-
-        return asset('images/strawberry-shortcake.png');
+        return MenuSerializer::imageUrl($item->menu?->gambar_menu);
     }
 }

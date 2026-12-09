@@ -60,16 +60,22 @@ const EMPTY_FORM: MenuFormState = {
     image: "",
 };
 
-function resolveMenuImage(gambarMenu: string | null): string {
+export function resolveMenuImage(gambarMenu: string | null): string {
     if (!gambarMenu) return DEFAULT_MENU_IMAGE;
     if (
-        gambarMenu.startsWith("/") ||
         gambarMenu.startsWith("http://") ||
         gambarMenu.startsWith("https://")
     ) {
         return gambarMenu;
     }
-    return `/storage/${gambarMenu.replace(/^\/+/, "")}`;
+    if (gambarMenu.startsWith("/")) return gambarMenu;
+
+    const relativePath = gambarMenu.replace(/^\/+/, "");
+    const storagePath = relativePath.startsWith("menu/")
+        ? relativePath
+        : `menu/${relativePath}`;
+
+    return `/storage/${storagePath}`;
 }
 
 export default function KelolaMenu({
