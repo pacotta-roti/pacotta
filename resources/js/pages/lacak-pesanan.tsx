@@ -3,6 +3,10 @@ import React from 'react';
 import { OrderTimeline } from '@/components/ecommerce/OrderTimeline';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { formatRupiah } from '@/lib/format';
+import {
+    buildOrderWhatsAppMessage,
+    buildOrderWhatsAppUrl,
+} from '@/lib/whatsapp';
 import type { OrderStatus, TrackedOrder } from '@/types';
 
 interface LacakPesananProps {
@@ -14,6 +18,8 @@ interface LacakPesananProps {
     onCancelOrder?: (order: TrackedOrder) => void;
     /** Instruksi QRIS + BCA yang aman ditampilkan, dari backend. */
     paymentMethods?: PaymentMethodInstruction[];
+    /** Nomor WhatsApp resmi admin, sudah dinormalisasi backend. */
+    adminWhatsappNumber?: string;
 }
 
 interface PaymentMethodInstruction {
@@ -217,6 +223,7 @@ export default function LacakPesanan({
     highlightNomorPesanan = null,
     onCancelOrder,
     paymentMethods = [],
+    adminWhatsappNumber = '',
 }: LacakPesananProps) {
     const orderList = React.useMemo(() => orders ?? [], [orders]);
 
@@ -458,6 +465,7 @@ export default function LacakPesanan({
                         order={selectedOrder}
                         onCancelOrder={onCancelOrder}
                         paymentMethods={paymentMethods}
+                        adminWhatsappNumber={adminWhatsappNumber}
                     />
                 )}
             </div>
@@ -469,10 +477,12 @@ function TrackedOrderDetail({
     order,
     onCancelOrder,
     paymentMethods = [],
+    adminWhatsappNumber = '',
 }: {
     order: TrackedOrder;
     onCancelOrder?: (order: TrackedOrder) => void;
     paymentMethods?: PaymentMethodInstruction[];
+    adminWhatsappNumber?: string;
 }) {
     const panel = statusPanel(order.status);
     const methodLabel = deliveryLabel(order);
@@ -603,6 +613,20 @@ function TrackedOrderDetail({
 
     const breakdownText =
         panel === 'diterima' ? buildPaymentBreakdown(order) : '';
+
+    const orderWhatsAppUrl = buildOrderWhatsAppUrl(
+        adminWhatsappNumber,
+        buildOrderWhatsAppMessage(
+            {
+                customerName: order.customerName,
+                orderNumber: order.orderNumber,
+                status: order.status,
+                total: order.total,
+                schedule: formatDate(order.tanggalPelaksanaan),
+            },
+            'admin',
+        ),
+    );
 
     return (
         <>
@@ -1021,9 +1045,9 @@ function TrackedOrderDetail({
                                         </svg>
                                     </a>
                                 )}
-                                {order.customerPhone && (
+                                {adminWhatsappNumber && (
                                     <a
-                                        href={`https://wa.me/${order.customerPhone.replace(/\D/g, '').replace(/^0/, '62')}`}
+                                        href={orderWhatsAppUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-xs font-semibold transition ${
@@ -1113,9 +1137,9 @@ function TrackedOrderDetail({
                                 </svg>
                             </a>
                         )}
-                        {order.customerPhone && (
+                        {adminWhatsappNumber && (
                             <a
-                                href={`https://wa.me/${order.customerPhone.replace(/\D/g, '').replace(/^0/, '62')}`}
+                                href={orderWhatsAppUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className={`flex w-full items-center justify-between rounded-2xl px-5 py-4 text-xs font-semibold transition ${

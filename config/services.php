@@ -36,8 +36,11 @@ return [
     ],
 
     'whatsapp' => [
-        // Nomor WA admin untuk `wa.me`. Default dummy bila env tidak diisi.
-        'admin_number' => env('ADMIN_WHATSAPP_NUMBER', '6281234567890'),
+        // Nomor WA admin untuk `wa.me`. `PACOTTA_ADMIN_WHATSAPP` utama;
+        // `ADMIN_WHATSAPP_NUMBER` fallback kompatibilitas. Default dummy bila kosong.
+        'admin_number' => env('PACOTTA_ADMIN_WHATSAPP')
+            ?: env('ADMIN_WHATSAPP_NUMBER')
+            ?: '6281234567890',
     ],
 
 ];
