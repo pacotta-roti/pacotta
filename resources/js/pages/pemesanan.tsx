@@ -473,7 +473,7 @@ export default function Pemesanan() {
                                 </span>
                             </div>
 
-                            {/* Tanggal pengiriman: field TEKS; time picker dihilangkan. */}
+                            {/* Tanggal pengiriman / Tanggal diambil: native date picker. */}
                             <div className="mt-5">
                                 <label
                                     htmlFor="scheduled-date"
@@ -485,9 +485,7 @@ export default function Pemesanan() {
 
                                 <input
                                     id="scheduled-date"
-                                    type="text"
-                                    inputMode="numeric"
-                                    placeholder="YYYY-MM-DD"
+                                    type="date"
                                     value={form.scheduledDate}
                                     onChange={(e) =>
                                         updateField(
