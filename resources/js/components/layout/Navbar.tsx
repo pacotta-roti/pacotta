@@ -50,17 +50,26 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                     <nav className="hidden items-center gap-10 md:absolute md:left-1/2 md:flex md:-translate-x-1/2">
                         {navItems.map((item) => {
                             const active = isActive(item.href);
+                            const isCart = item.href === '/keranjang';
                             return (
                                 <Link
                                     key={item.href}
                                     href={item.href}
-                                    className={`text-[11px] font-semibold tracking-[0.08em] uppercase transition-colors ${
+                                    className={`inline-flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] uppercase transition-colors ${
                                         active
                                             ? 'text-[#D91B5C]'
                                             : 'text-[#8A8A8E] hover:text-[#1E1E1E]'
                                     }`}
                                 >
-                                    {item.label}
+                                    <span>{item.label}</span>
+                                    {isCart && cartItemCount > 0 && (
+                                        <span
+                                            className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#D91B5C] px-1 text-[10px] leading-none font-bold tracking-normal text-white"
+                                            aria-label={`${cartItemCount} item di keranjang`}
+                                        >
+                                            {cartItemCount}
+                                        </span>
+                                    )}
                                 </Link>
                             );
                         })}

@@ -11,21 +11,52 @@ export type OrderWhatsAppInput = {
 
 export type OrderWhatsAppRecipient = 'customer' | 'admin';
 
-const STATUS_LINES: Record<OrderStatus, string> = {
-    Dibuat: 'Pesanan sudah masuk dan menunggu konfirmasi admin.',
-    Diterima: 'Pesanan telah diterima admin.',
-    Diproses: 'Pesanan sedang diproses.',
-    Dikirim: 'Pesanan telah dikirim.',
-    Diambil: 'Pesanan siap diambil.',
-    Selesai: 'Pesanan telah selesai. Terima kasih sudah memesan.',
-    Ditolak: 'Pesanan tidak dapat dilanjutkan dan telah ditolak.',
-    Dibatalkan: 'Pesanan telah dibatalkan.',
+const CUSTOMER_STATUS_LINES: Record<OrderStatus, string> = {
+    Dibuat: 'Pesananmu sudah masuk. Kami sedang konfirmasi ketersediaan dan rincian pesananmu ya.',
+    Diterima:
+        'Pesananmu telah diterima admin. Silakan cek instruksi pembayaran di halaman pesanan ya.',
+    Diproses:
+        'Pembayaranmu sudah valid dan pesananmu sedang kami proses. Terima kasih sudah menunggu ya.',
+    Dikirim: 'Pesananmu sudah dikirim. Terima kasih sudah menunggu ya.',
+    Diambil:
+        'Pesananmu sudah siap diambil di toko. Silakan datang mengambilnya ya.',
+    Selesai:
+        'Pesananmu sudah selesai. Terima kasih sudah memesan di pacotta, kami tunggu pesanan berikutnya ya.',
+    Ditolak:
+        'Maaf, pesananmu tidak dapat dilanjutkan. Kamu bisa kirim pesan ini kalau perlu penjelasan ya.',
+    Dibatalkan:
+        'Maaf, pesananmu telah dibatalkan. Kamu bisa kirim pesan ini kalau ada pertanyaan ya.',
 };
 
-function statusLine(status: string): string {
-    const knownStatus = STATUS_LINES[status as OrderStatus];
+const ADMIN_STATUS_LINES: Record<OrderStatus, string> = {
+    Dibuat: 'Saya ingin menanyakan perkembangan pesanan saya yang masih menunggu konfirmasi.',
+    Diterima:
+        'Saya ingin memastikan pembayaran pesanan saya yang sudah diterima.',
+    Diproses:
+        'Saya ingin menanyakan progres pesanan saya yang sedang diproses.',
+    Dikirim:
+        'Saya ingin memastikan status pengiriman pesanan saya yang sudah dikirim.',
+    Diambil: 'Saya ingin mengambil pesanan saya yang sudah siap diambil.',
+    Selesai:
+        'Saya ingin menanyakan sesuatu tentang pesanan saya yang sudah selesai.',
+    Ditolak: 'Saya ingin menanyakan penjelasan pesanan saya yang ditolak.',
+    Dibatalkan: 'Saya ingin menanyakan pembatalan pesanan saya.',
+};
 
-    return knownStatus ?? `Pesanan saat ini berstatus ${status || '-'}.`;
+function statusLine(status: string, recipient: OrderWhatsAppRecipient): string {
+    const lines =
+        recipient === 'customer' ? CUSTOMER_STATUS_LINES : ADMIN_STATUS_LINES;
+    const knownStatus = lines[status as OrderStatus];
+
+    if (knownStatus) return knownStatus;
+
+    const renderedStatus = status || '-';
+
+    if (recipient === 'customer') {
+        return `Pesananmu saat ini berstatus ${renderedStatus}. Saya kabari jika ada update ya.`;
+    }
+
+    return `Saya ingin menanyakan pesanan saya yang saat ini berstatus ${renderedStatus}.`;
 }
 
 export function normalizeWhatsAppNumber(raw: string): string {
@@ -59,7 +90,7 @@ export function buildOrderWhatsAppMessage(
     return [
         salutation,
         '',
-        statusLine(status),
+        statusLine(status, recipient),
         '',
         `Nama pembeli: ${customerName || '-'}`,
         `ID Pesanan: ${orderNumber || '-'}`,

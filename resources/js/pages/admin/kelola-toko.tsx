@@ -14,6 +14,10 @@ import {
     type AdminOrder,
     type PaymentProofReview,
 } from '@/data/adminDummy';
+import {
+    buildOrderWhatsAppMessage,
+    buildOrderWhatsAppUrl,
+} from '@/lib/whatsapp';
 
 export interface KelolaTokoAdditionalItem {
     additional_id: string;
@@ -81,6 +85,21 @@ function firstError(
 function scheduleLabel(value: string): string {
     if (!value) return '-';
     return value.slice(0, 10);
+}
+
+function orderWhatsAppUrl(order: KelolaTokoOrder): string {
+    const message = buildOrderWhatsAppMessage(
+        {
+            customerName: order.customer_name,
+            orderNumber: order.order_number,
+            status: order.status,
+            total: order.total_harga,
+            schedule: scheduleLabel(order.tanggal_pelaksanaan),
+        },
+        'customer',
+    );
+
+    return buildOrderWhatsAppUrl(order.customer_phone, message);
 }
 
 function orderDetail(order: KelolaTokoOrder): AdminOrder {
@@ -218,6 +237,21 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
     };
 
     const mobileQueueOrders = incomingOrders.slice(0, 3);
+
+    const renderWhatsAppDiskusi = (order: KelolaTokoOrder, mobile = false) => (
+        <a
+            href={orderWhatsAppUrl(order)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={
+                mobile
+                    ? 'mt-2 flex w-full cursor-pointer items-center justify-center rounded-xl border border-[#F3DCE4] bg-white px-4 py-2 text-xs font-semibold text-[#D91B5C] transition-colors hover:bg-[#FDF2F5]'
+                    : 'inline-flex cursor-pointer items-center rounded-lg border border-[#F3DCE4] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#D91B5C] transition-colors hover:bg-[#FDF2F5]'
+            }
+        >
+            Diskusi via WhatsApp
+        </a>
+    );
 
     return (
         <AdminLayout activeSection="kelola-toko">
@@ -392,7 +426,10 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
                                                 </button>
                                             </td>
                                             <td className="px-5 py-5 text-right">
-                                                <div className="inline-flex items-center gap-2">
+                                                <div className="inline-flex flex-wrap items-center justify-end gap-2">
+                                                    {renderWhatsAppDiskusi(
+                                                        order,
+                                                    )}
                                                     <button
                                                         type="button"
                                                         aria-label={`Konfirmasi ${order.order_number}`}
@@ -685,6 +722,9 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
                                 ))}
                             </div>
                         </div>
+
+                        {/* Tombol Diskusi, Tolak & Setujui pesanan */}
+                        {renderWhatsAppDiskusi(activeMobileOrder, true)}
 
                         {/* Tombol Aksi Tolak & Setujui pesanan */}
                         <div className="mt-6 grid grid-cols-12 gap-3">
