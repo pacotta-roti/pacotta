@@ -337,7 +337,7 @@ export default function LacakPesanan({
                                         </p>
                                     </>
                                 )}
-                                <h1 className="mt-1 text-4xl leading-tight font-bold text-[#1B1B18] sm:text-4xl">
+                                <h1 className="mt-1 text-2xl leading-tight font-semibold text-[#1B1B18] sm:text-3xl">
                                     Ikuti perjalanan manisnya.
                                 </h1>
                             </>
@@ -1315,6 +1315,19 @@ function OrderItemsDesktop({
                                             {item.customKarakter.catatan}
                                         </p>
                                     )}
+                                    {item.customKarakter?.fotoReferensiUrl && (
+                                        <a
+                                            href={
+                                                item.customKarakter
+                                                    .fotoReferensiUrl
+                                            }
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="mt-1 inline-flex text-[11px] font-semibold text-[#E11D48] underline-offset-2 hover:underline"
+                                        >
+                                            Lihat foto custom
+                                        </a>
+                                    )}
                                     <p className="mt-1 text-right text-xs font-semibold text-[#1B1B18]">
                                         {formatRupiah(item.subtotal)}
                                     </p>
@@ -1357,6 +1370,16 @@ function OrderItemsMobile({ order }: { order: TrackedOrder }) {
                             <p className="mt-0.5 text-[11px] text-[#706F6C]">
                                 Catatan: {item.catatanItem}
                             </p>
+                        )}
+                        {item.customKarakter?.fotoReferensiUrl && (
+                            <a
+                                href={item.customKarakter.fotoReferensiUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-1 inline-flex text-[11px] font-semibold text-[#E11D48] underline-offset-2 hover:underline"
+                            >
+                                Lihat foto custom
+                            </a>
                         )}
                         <div className="mt-2 flex items-center justify-between text-xs">
                             <span className="text-[#706F6C]">Harga / kue</span>

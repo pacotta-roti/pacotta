@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\KeranjangItem;
 use App\Models\Menu;
 use App\Models\User;
+use App\Support\ReferensiCustom;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CartController extends Controller
 {
@@ -153,6 +155,19 @@ class CartController extends Controller
         }
 
         return back();
+    }
+
+    /**
+     * Tampilkan foto referensi custom pada baris keranjang milik pembeli.
+     */
+    public function reference(
+        Request $request,
+        int $keranjang_item
+    ): StreamedResponse {
+        $user = $this->user($request);
+        $item = $user->keranjangItems()->findOrFail($keranjang_item);
+
+        return ReferensiCustom::response($item->foto_referensi_path);
     }
 
     public function update(Request $request, int $keranjang_item): RedirectResponse

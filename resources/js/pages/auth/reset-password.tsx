@@ -41,6 +41,7 @@ export default function ResetPassword({
                 title="Reset password"
                 subtitle="Masukkan password baru dan validasinya"
                 showMobilePromoCard
+                portal={portal}
             >
                 <form onSubmit={handleSubmit} noValidate className="space-y-4">
                     {errors.email && (

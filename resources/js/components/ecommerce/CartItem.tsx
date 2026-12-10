@@ -1,5 +1,5 @@
 // src/components/ecommerce/CartItem.tsx
-import { Check, Minus, Plus } from 'lucide-react';
+import { Check, Eye, Minus, Plus } from 'lucide-react';
 import React, { useState } from 'react';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { formatRupiah } from '@/data/dummy';
@@ -112,6 +112,18 @@ export function CartItem({
             <p className="mt-3.5 text-xs leading-relaxed text-[#8A8A8E] sm:hidden">
                 {item.notes || item.product.description}
             </p>
+
+            {item.referenceFileUrl && (
+                <a
+                    href={item.referenceFileUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[#F6E2E9] bg-[#FFF7FA] px-3 py-1.5 text-[11px] font-semibold text-[#D91B5C] transition-colors hover:border-[#D91B5C] hover:bg-[#FDF2F5]"
+                >
+                    <Eye className="h-3.5 w-3.5" />
+                    Lihat foto custom
+                </a>
+            )}
 
             {/* Detail Harga & Stepper Jumlah */}
             <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-3.5">

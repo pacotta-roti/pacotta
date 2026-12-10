@@ -22,6 +22,10 @@ export type CartItem = {
     additional: CartAdditional[];
     selectedOptions: Record<string, string>;
     notes?: string | null;
+    /** True bila baris ini memakai custom karakter/design. */
+    customDesign?: boolean;
+    /** URL tampilan foto referensi custom (file privat, butuh login). */
+    referenceFileUrl?: string | null;
 };
 
 export type Cart = {

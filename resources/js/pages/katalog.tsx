@@ -1,7 +1,7 @@
 // src/pages/Katalog.tsx
 import { Head, router, usePage } from '@inertiajs/react';
 import React, { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ProductGrid } from '@/components/ecommerce/ProductGrid';
 import {
@@ -103,61 +103,96 @@ export default function Katalog({ products, categories }: KatalogProps) {
                 <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-10">
                     {/* Kolom Kiri: Hero + Katalog */}
                     <div className="min-w-0 flex-1">
-                        {/* Eyebrow */}
-                        <p className="mb-2.5 text-[10px] font-semibold tracking-[0.12em] text-[#D91B5C] uppercase">
-                            <span className="lg:hidden">
-                                DARI DAPUR, DENGAN CINTA
-                            </span>
-                            <span className="hidden lg:inline">
-                                DIBUAT DENGAN HATI, DINIKMATI PERLAHAN.
-                            </span>
-                        </p>
-
                         {/* Hero Section */}
-                        <section className="lg:grid lg:grid-cols-12 lg:overflow-hidden lg:rounded-2xl lg:bg-[#FDF2F5]">
-                            <div className="lg:col-span-7 lg:flex lg:flex-col lg:justify-between lg:p-9 xl:p-11">
+                        <section className="relative overflow-hidden rounded-3xl bg-[#FDF2F5] lg:grid lg:grid-cols-12">
+                            {/* Ornamen lembut agar hero terasa lebih hidup. */}
+                            <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute -top-24 -left-16 h-56 w-56 rounded-full bg-[#F8DCE5]/70 blur-3xl"
+                            />
+                            <div
+                                aria-hidden="true"
+                                className="pointer-events-none absolute -right-16 -bottom-20 h-64 w-64 rounded-full bg-[#F3C9D8]/55 blur-3xl"
+                            />
+
+                            <div className="relative z-10 flex flex-col justify-between p-6 sm:p-8 lg:col-span-7 lg:p-10 xl:p-12">
                                 <div>
-                                    <h1 className="text-[36px] leading-[1.12] font-normal tracking-tight text-[#1E1E1E] sm:text-[42px]">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/75 px-3 py-1 text-[9px] font-semibold tracking-[0.12em] text-[#D91B5C] uppercase ring-1 ring-white/80 backdrop-blur">
+                                        <Sparkles className="h-3 w-3" />
+                                        <span className="lg:hidden">
+                                            Dari dapur, dengan cinta
+                                        </span>
+                                        <span className="hidden lg:inline">
+                                            Dibuat dengan hati, dinikmati
+                                            perlahan
+                                        </span>
+                                    </span>
+
+                                    <h1 className="mt-4 text-[38px] leading-[1.05] font-normal tracking-tight text-[#1E1E1E] sm:text-[48px] lg:text-[52px] xl:text-[58px]">
                                         Sedikit manis,
                                         <br />
                                         banyak cerita.
                                     </h1>
 
-                                    <p className="mt-3 text-sm leading-relaxed text-[#7A7275] lg:mt-4 lg:max-w-[300px]">
+                                    <p className="mt-4 text-sm leading-relaxed text-[#7A7275] lg:max-w-[360px]">
                                         <span className="lg:hidden">
                                             Kue artisan untuk momen kecilmu.
                                         </span>
                                         <span className="hidden lg:inline">
                                             Kue artisan untuk merayakan hal-hal
                                             kecil. Pilih favoritmu, beri
-                                            sentuhan personal.
+                                            sentuhan personal, lalu biarkan kami
+                                            memanggangnya segar untukmu.
                                         </span>
                                     </p>
+
+                                    <div className="mt-6 flex flex-wrap items-center gap-3">
+                                        <a
+                                            href="#katalog"
+                                            className="inline-flex items-center gap-2 rounded-full bg-[#D91B5C] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(217,27,92,0.18)] transition-all hover:bg-[#BE164F] active:scale-[0.99]"
+                                        >
+                                            Jelajahi katalog
+                                            <ArrowRight className="h-3.5 w-3.5" />
+                                        </a>
+                                        <span className="inline-flex items-center gap-1.5 text-[10px] font-medium tracking-[0.06em] text-[#8E8588] uppercase">
+                                            <span className="h-1.5 w-1.5 rounded-full bg-[#D91B5C]" />
+                                            Dipanggang segar
+                                        </span>
+                                    </div>
                                 </div>
 
-                                <p className="mt-10 hidden text-[10px] font-medium tracking-[0.08em] text-[#8E8588] uppercase lg:block">
+                                <p className="mt-8 hidden text-[10px] font-medium tracking-[0.08em] text-[#8E8588] uppercase lg:block">
                                     DIPANGGANG SEGAR / DIBUAT SESUAI PESANAN
                                 </p>
                             </div>
 
-                            <div className="mt-5 overflow-hidden rounded-2xl bg-[#F4ECEA] lg:col-span-5 lg:mt-0 lg:rounded-none">
+                            <div className="relative mt-1 overflow-hidden rounded-2xl bg-[#F4ECEA] lg:col-span-5 lg:mt-0 lg:rounded-none">
                                 <img
                                     src="/images/strawberry-shortcake.png"
                                     alt="Kue artisan pacotta"
-                                    className="aspect-[16/10] h-full w-full object-cover lg:aspect-auto lg:min-h-[270px]"
+                                    className="aspect-[16/10] h-full w-full object-cover transition-transform duration-700 hover:scale-[1.03] lg:aspect-auto lg:min-h-[340px]"
                                 />
+
+                                <div className="absolute bottom-4 left-4 rounded-2xl bg-white/90 px-4 py-3 shadow-[0_10px_30px_rgba(30,30,30,0.12)] backdrop-blur">
+                                    <p className="text-[11px] font-semibold text-[#1E1E1E]">
+                                        Dibuat sesuai pesanan
+                                    </p>
+                                    <p className="mt-0.5 text-[10px] text-[#7A7275]">
+                                        Segar setiap hari, tanpa stok lama.
+                                    </p>
+                                </div>
                             </div>
                         </section>
 
                         {/* Header Katalog */}
-                        <section className="mt-8 lg:mt-10">
-                            <div className="mb-4 flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between">
+                        <section
+                            id="katalog"
+                            className="mt-8 scroll-mt-24 lg:mt-10"
+                        >
+                            <div className="mb-4">
                                 <h2 className="text-xl font-semibold tracking-tight text-[#1E1E1E]">
                                     Pilihan dari dapur kami
                                 </h2>
-                                <span className="text-xs text-[#9A9A9A]">
-                                    Menu &amp; harga katalog
-                                </span>
                             </div>
 
                             {/* Category Pills */}

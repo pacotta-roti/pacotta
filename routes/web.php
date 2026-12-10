@@ -11,6 +11,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\BuktiPembayaranController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\CustomKarakterReferenceController as CustomerCustomKarakterReferenceController;
 use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\PesananController;
@@ -109,6 +110,8 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         ->name('keranjang.selected-all');
     Route::patch('/keranjang/items/{keranjang_item}', [CartController::class, 'update'])
         ->name('keranjang.items.update');
+    Route::get('/keranjang/items/{keranjang_item}/referensi', [CartController::class, 'reference'])
+        ->name('keranjang.items.referensi');
     Route::delete('/keranjang/items', [CartController::class, 'destroyAll'])
         ->name('keranjang.items.destroy-all');
     Route::delete('/keranjang/items/{keranjang_item}', [CartController::class, 'destroy'])
@@ -122,6 +125,12 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::get('/pemesanan', [PesananController::class, 'create'])->name('pemesanan');
     Route::post('/pemesanan', [PesananController::class, 'store'])->name('pemesanan.store');
     Route::get('/lacak-pesanan', [PesananController::class, 'lacak'])->name('lacak-pesanan');
+
+    // Foto referensi custom karakter milik pesanan pembeli yang sedang login.
+    Route::get('/custom-karakter/{custom_karakter}/foto', [
+        CustomerCustomKarakterReferenceController::class,
+        'show',
+    ])->name('custom-karakter.foto');
 
     /*
     | Pembayaran manual (SKPL FR-13, FR-14, FR-17, FR-18, FR-27).

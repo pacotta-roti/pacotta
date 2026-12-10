@@ -20,8 +20,8 @@ class OrderRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
-            // Nama Lengkap dihilangkan dari form; fallback `$user->name`.
-            'nama_pembeli' => ['nullable', 'string', 'max:100'],
+            // Nama penerima/pemesan wajib diisi pembeli pada form.
+            'nama_pembeli' => ['required', 'string', 'max:100'],
             // Nomor WhatsApp opsional; fallback `$user->no_whatsapp`.
             'kontak_pembeli' => [
                 'nullable',
@@ -59,6 +59,7 @@ class OrderRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'nama_pembeli.required' => 'Nama penerima atau nama pemesan wajib diisi.',
             'kontak_pembeli.regex' => 'Nomor WhatsApp harus memakai format internasional, contoh 6281234567890.',
             'metode_pengambilan.required' => 'Cara menerima pesanan wajib dipilih.',
             'alamat_pengiriman.required_if' => 'Alamat pengiriman wajib diisi untuk pengiriman.',

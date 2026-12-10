@@ -60,6 +60,9 @@ class CartService
             })
             ->all();
 
+        $referencePath = $item->foto_referensi_path;
+        $hasReference = is_string($referencePath) && $referencePath !== '';
+
         return [
             'id' => (string) $item->keranjang_item_id,
             'productId' => (string) $menu->menu_id,
@@ -69,6 +72,12 @@ class CartService
             'additional' => $additional,
             'selectedOptions' => [],
             'notes' => $item->catatan_item,
+            'customDesign' => $hasReference,
+            'referenceFileUrl' => $hasReference
+                ? route('keranjang.items.referensi', [
+                    'keranjang_item' => $item->keranjang_item_id,
+                ])
+                : null,
         ];
     }
 

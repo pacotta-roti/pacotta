@@ -463,6 +463,7 @@ class KeranjangCheckoutTest extends TestCase
     private function orderPayload(): array
     {
         return [
+            'nama_pembeli' => 'Pembeli Test',
             'kontak_pembeli' => '6281234567890',
             'metode_pengambilan' => 'pick_up',
             'alamat_pengiriman' => null,
