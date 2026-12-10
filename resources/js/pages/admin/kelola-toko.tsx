@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { AdminLayout } from '@/components/layout/AdminLayout';
 import {
     ConfirmFinalBillModal,
+    type ConfirmFinalBillAdditionalOption,
     type ConfirmFinalBillPayload,
 } from '@/components/popups/ConfirmFinalBillModal';
 import { OrderDetailModal } from '@/components/popups/OrderDetailModal';
@@ -68,6 +69,7 @@ export interface KelolaTokoOrder {
 
 export interface KelolaTokoProps {
     orders: KelolaTokoOrder[];
+    available_additional_items: ConfirmFinalBillAdditionalOption[];
 }
 
 function firstError(
@@ -135,8 +137,12 @@ function orderDetail(order: KelolaTokoOrder): AdminOrder {
     };
 }
 
-export default function KelolaToko({ orders }: KelolaTokoProps) {
+export default function KelolaToko({
+    orders,
+    available_additional_items,
+}: KelolaTokoProps) {
     const incomingOrders = orders ?? [];
+    const availableAdditionalItems = available_additional_items ?? [];
     const [completedCount] = useState<number>(26);
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [statusFilter, setStatusFilter] = useState<string>('Dibuat');
@@ -824,6 +830,7 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
             {/* Modal Tentukan Tagihan Akhir */}
             <ConfirmFinalBillModal
                 order={confirmModalOrder}
+                availableAdditionalItems={availableAdditionalItems}
                 onClose={() => setConfirmModalOrder(null)}
                 onConfirm={handleConfirmBill}
             />

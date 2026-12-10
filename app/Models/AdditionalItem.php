@@ -13,6 +13,13 @@ class AdditionalItem extends Model
     /** @use HasFactory<AdditionalItemFactory> */
     use HasFactory;
 
+    public const FIXED_KODES = [
+        'LILIN',
+        'PISAU_KUE',
+        'KARTU_UCAPAN',
+        'PAPER_BAG',
+    ];
+
     protected $table = 'additional_item';
 
     protected $primaryKey = 'additional_id';
