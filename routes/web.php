@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountSettingsController;
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Admin\CustomKarakterReferenceController;
 use App\Http\Controllers\Admin\DaftarPesananController;
@@ -122,8 +123,14 @@ Route::middleware(['auth', 'active'])->group(function (): void {
 
     Route::post('/logout', [CustomerAuthController::class, 'destroy'])
         ->name('logout');
+    Route::get('/akun/pengaturan', [AccountSettingsController::class, 'edit'])
+        ->name('akun.pengaturan');
+    Route::put('/akun/pengaturan', [AccountSettingsController::class, 'update'])
+        ->name('akun.pengaturan.update');
     Route::put('/akun/password', [CustomerAuthController::class, 'updatePassword'])
         ->name('password.change');
+    Route::delete('/akun', [AccountSettingsController::class, 'destroyAccount'])
+        ->name('akun.destroy');
 
     Route::get('/pemesanan', [PesananController::class, 'create'])->name('pemesanan');
     Route::post('/pemesanan', [PesananController::class, 'store'])->name('pemesanan.store');

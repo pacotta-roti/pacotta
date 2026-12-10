@@ -82,6 +82,7 @@ export default function Pemesanan() {
         getMinimumScheduledDate,
     );
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
+    const [confirmationWhatsAppUrl, setConfirmationWhatsAppUrl] = useState('');
 
     const updateField = <K extends keyof OrderFormState>(
         field: K,
@@ -182,6 +183,9 @@ export default function Pemesanan() {
                     preserveScroll: true,
                     onSuccess: () => {
                         setIsSubmitting(false);
+                        // Cart item yang sudah masuk pesanan dihapus dari
+                        // `items`; pertahankan snapshot daftar kue untuk WA.
+                        setConfirmationWhatsAppUrl(whatsappUrl);
                         setIsConfirmModalOpen(true);
                     },
                     onError: (errors) => {
@@ -608,7 +612,7 @@ export default function Pemesanan() {
 
             <OrderConfirmationModal
                 isOpen={isConfirmModalOpen}
-                whatsappUrl={whatsappUrl}
+                whatsappUrl={confirmationWhatsAppUrl}
                 onClose={() => setIsConfirmModalOpen(false)}
                 onGoToTracking={() => {
                     setIsConfirmModalOpen(false);

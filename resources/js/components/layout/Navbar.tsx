@@ -1,6 +1,16 @@
 // src/components/layout/Navbar.tsx
-import { Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, Home, Package, ShoppingCart } from 'lucide-react';
+import { Link, router, usePage } from '@inertiajs/react';
+import {
+    ArrowLeft,
+    Home,
+    LogOut,
+    Package,
+    Settings,
+    ShoppingCart,
+    UserRound,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ConfirmLogoutModal } from '@/components/popups/ConfirmLogoutModal';
 
 export interface NavbarProps {
     cartItemCount?: number;
@@ -8,7 +18,15 @@ export interface NavbarProps {
 }
 
 export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
-    const { url } = usePage();
+    const { url, props } = usePage();
+    const authUser = props.auth?.user ?? null;
+    const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+    const [logoutConfirmationOpen, setLogoutConfirmationOpen] = useState(false);
+    const [loggingOut, setLoggingOut] = useState(false);
+    const [logoutError, setLogoutError] = useState<string | null>(null);
+    const loggingOutRef = useRef(false);
+    const profileRootRef = useRef<HTMLDivElement | null>(null);
+    const profileButtonRef = useRef<HTMLButtonElement | null>(null);
 
     const isActive = (path: string) => {
         if (path === '/') return url === '/' || url.startsWith('/katalog');
@@ -33,6 +51,81 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
             icon: Package,
         },
     ];
+
+    useEffect(() => {
+        if (!profileMenuOpen) return;
+
+        const handlePointerDown = (event: MouseEvent) => {
+            const target = event.target;
+
+            if (
+                target instanceof Node &&
+                profileRootRef.current?.contains(target)
+            ) {
+                return;
+            }
+
+            setProfileMenuOpen(false);
+        };
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key !== 'Escape') return;
+
+            setProfileMenuOpen(false);
+            profileButtonRef.current?.focus();
+        };
+
+        document.addEventListener('mousedown', handlePointerDown);
+        document.addEventListener('keydown', handleKeyDown);
+
+        return () => {
+            document.removeEventListener('mousedown', handlePointerDown);
+            document.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [profileMenuOpen]);
+
+    useEffect(() => {
+        setProfileMenuOpen(false);
+    }, [url]);
+
+    const closeLogoutConfirmation = () => {
+        if (loggingOut) return;
+
+        setLogoutConfirmationOpen(false);
+        setLogoutError(null);
+        profileButtonRef.current?.focus();
+    };
+
+    const openLogoutConfirmation = () => {
+        setProfileMenuOpen(false);
+        setLogoutConfirmationOpen(true);
+        setLogoutError(null);
+    };
+
+    const handleConfirmLogout = () => {
+        if (loggingOutRef.current || loggingOut) return;
+
+        loggingOutRef.current = true;
+        setLoggingOut(true);
+        setLogoutError(null);
+
+        router.post(
+            '/logout',
+            {},
+            {
+                onSuccess: () => {
+                    setLogoutConfirmationOpen(false);
+                },
+                onError: () => {
+                    setLogoutError('Gagal logout. Silakan coba lagi.');
+                },
+                onFinish: () => {
+                    loggingOutRef.current = false;
+                    setLoggingOut(false);
+                },
+            },
+        );
+    };
 
     return (
         <>
@@ -75,16 +168,77 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                         })}
                     </nav>
 
-                    {/* Mobile Back Link (hanya muncul jika mobileBackHref diisi) */}
-                    {mobileBackHref && (
-                        <Link
-                            href={mobileBackHref}
-                            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A7275] transition-colors hover:text-[#1E1E1E] md:hidden"
-                        >
-                            <ArrowLeft className="h-3.5 w-3.5" />
-                            <span>Kembali</span>
-                        </Link>
-                    )}
+                    {/* Sisi kanan */}
+                    <div className="flex items-center gap-3 md:ml-auto">
+                        {/* Mobile Back Link (hanya muncul jika mobileBackHref diisi) */}
+                        {mobileBackHref && (
+                            <Link
+                                href={mobileBackHref}
+                                className="inline-flex items-center gap-1.5 text-xs font-medium text-[#7A7275] transition-colors hover:text-[#1E1E1E] md:hidden"
+                            >
+                                <ArrowLeft className="h-3.5 w-3.5" />
+                                <span>Kembali</span>
+                            </Link>
+                        )}
+
+                        {authUser && (
+                            <div className="relative" ref={profileRootRef}>
+                                <button
+                                    ref={profileButtonRef}
+                                    type="button"
+                                    onClick={() =>
+                                        setProfileMenuOpen((open) => !open)
+                                    }
+                                    className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-[#F3DCE4] bg-[#FDF2F5] text-[#D91B5C] transition-colors hover:border-[#D91B5C] hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D91B5C]"
+                                    aria-label="Buka menu profil"
+                                    aria-haspopup="menu"
+                                    aria-expanded={profileMenuOpen}
+                                >
+                                    <UserRound
+                                        className="h-4 w-4"
+                                        strokeWidth={1.8}
+                                        aria-hidden="true"
+                                    />
+                                </button>
+
+                                {profileMenuOpen && (
+                                    <div
+                                        role="menu"
+                                        aria-label="Menu profil"
+                                        className="absolute top-full right-0 z-50 mt-2 w-48 rounded-xl border border-[#F5ECEF] bg-white p-1.5 shadow-lg"
+                                    >
+                                        <Link
+                                            href="/akun/pengaturan"
+                                            role="menuitem"
+                                            onClick={() =>
+                                                setProfileMenuOpen(false)
+                                            }
+                                            className="inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#524E50] transition-colors hover:bg-[#FAF6F7] hover:text-[#1E1E1E]"
+                                        >
+                                            <Settings
+                                                className="h-4 w-4 shrink-0"
+                                                aria-hidden="true"
+                                            />
+                                            <span>Pengaturan</span>
+                                        </Link>
+
+                                        <button
+                                            type="button"
+                                            role="menuitem"
+                                            onClick={openLogoutConfirmation}
+                                            className="inline-flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-[#D91B5C] transition-colors hover:bg-[#FDF2F5] hover:text-[#BE164F]"
+                                        >
+                                            <LogOut
+                                                className="h-4 w-4 shrink-0"
+                                                aria-hidden="true"
+                                            />
+                                            <span>Log out</span>
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
             </header>
 
@@ -125,6 +279,14 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                     })}
                 </div>
             </nav>
+
+            <ConfirmLogoutModal
+                isOpen={logoutConfirmationOpen}
+                onClose={closeLogoutConfirmation}
+                onConfirm={handleConfirmLogout}
+                processing={loggingOut}
+                error={logoutError}
+            />
         </>
     );
 }
