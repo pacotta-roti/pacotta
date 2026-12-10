@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountSettingsController;
 use App\Http\Controllers\Admin\AdminAuthController;
 use App\Http\Controllers\Admin\CustomKarakterReferenceController;
 use App\Http\Controllers\Admin\DaftarPesananController;
@@ -108,6 +109,12 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         ->name('keranjang.items.store');
     Route::patch('/keranjang/selected-all', [CartController::class, 'setAllSelected'])
         ->name('keranjang.selected-all');
+    Route::get('/keranjang/items/{keranjang_item}/reference', [CartController::class, 'showReference'])
+        ->name('keranjang.items.reference');
+    Route::post('/keranjang/items/{keranjang_item}/reference', [CartController::class, 'updateReference'])
+        ->name('keranjang.items.reference.update');
+    Route::delete('/keranjang/items/{keranjang_item}/reference', [CartController::class, 'destroyReference'])
+        ->name('keranjang.items.reference.destroy');
     Route::patch('/keranjang/items/{keranjang_item}', [CartController::class, 'update'])
         ->name('keranjang.items.update');
     Route::get('/keranjang/items/{keranjang_item}/referensi', [CartController::class, 'reference'])
@@ -119,8 +126,14 @@ Route::middleware(['auth', 'active'])->group(function (): void {
 
     Route::post('/logout', [CustomerAuthController::class, 'destroy'])
         ->name('logout');
+    Route::get('/akun/pengaturan', [AccountSettingsController::class, 'edit'])
+        ->name('akun.pengaturan');
+    Route::put('/akun/pengaturan', [AccountSettingsController::class, 'update'])
+        ->name('akun.pengaturan.update');
     Route::put('/akun/password', [CustomerAuthController::class, 'updatePassword'])
         ->name('password.change');
+    Route::delete('/akun', [AccountSettingsController::class, 'destroyAccount'])
+        ->name('akun.destroy');
 
     Route::get('/pemesanan', [PesananController::class, 'create'])->name('pemesanan');
     Route::post('/pemesanan', [PesananController::class, 'store'])->name('pemesanan.store');

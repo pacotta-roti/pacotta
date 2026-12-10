@@ -1,6 +1,7 @@
 import { Link, router, useForm, usePage } from '@inertiajs/react';
 import { ChevronDown, LogOut, Settings, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
+import { ConfirmLogoutModal } from '@/components/popups/ConfirmLogoutModal';
 import type { Auth } from '@/types';
 
 export interface AccountMenuProps {
@@ -9,6 +10,8 @@ export interface AccountMenuProps {
     /** Halaman masuk untuk pengguna yang belum login. */
     loginHref?: string;
     loginLabel?: string;
+    /** Halaman pengaturan akun customer. */
+    settingsHref?: string;
     /** Endpoint ganti password yang sudah tersedia di backend. */
     passwordHref?: string;
 }
@@ -21,14 +24,22 @@ export function AccountMenu({
     logoutHref = '/logout',
     loginHref = '/login',
     loginLabel = 'Masuk',
+    settingsHref = '/akun/pengaturan',
     passwordHref = '/akun/password',
 }: AccountMenuProps) {
     const page = usePage<{ auth: Auth }>();
     const user = page.props.auth?.user ?? null;
 
+    const isAdminPortal = passwordHref === '/admin/password';
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+    const [isLogoutConfirmationOpen, setIsLogoutConfirmationOpen] =
+        useState(false);
+    const [loggingOut, setLoggingOut] = useState(false);
+    const [logoutError, setLogoutError] = useState<string | null>(null);
+    const loggingOutRef = useRef(false);
     const menuRef = useRef<HTMLDivElement>(null);
+    const menuButtonRef = useRef<HTMLButtonElement>(null);
 
     const { data, setData, put, processing, errors, reset, clearErrors } =
         useForm({
@@ -72,6 +83,45 @@ export function AccountMenu({
         reset();
     };
 
+    const closeLogoutConfirmation = () => {
+        if (loggingOutRef.current || loggingOut) return;
+
+        setIsLogoutConfirmationOpen(false);
+        setLogoutError(null);
+        menuButtonRef.current?.focus();
+    };
+
+    const openLogoutConfirmation = () => {
+        setIsMenuOpen(false);
+        setIsLogoutConfirmationOpen(true);
+        setLogoutError(null);
+    };
+
+    const handleConfirmLogout = () => {
+        if (loggingOutRef.current || loggingOut) return;
+
+        loggingOutRef.current = true;
+        setLoggingOut(true);
+        setLogoutError(null);
+
+        router.post(
+            logoutHref,
+            {},
+            {
+                onSuccess: () => {
+                    setIsLogoutConfirmationOpen(false);
+                },
+                onError: () => {
+                    setLogoutError('Gagal logout. Silakan coba lagi.');
+                },
+                onFinish: () => {
+                    loggingOutRef.current = false;
+                    setLoggingOut(false);
+                },
+            },
+        );
+    };
+
     const handlePasswordSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
 
@@ -96,6 +146,7 @@ export function AccountMenu({
         <>
             <div ref={menuRef} className="relative">
                 <button
+                    ref={menuButtonRef}
                     type="button"
                     onClick={() => setIsMenuOpen((previous) => !previous)}
                     aria-haspopup="menu"
@@ -133,33 +184,50 @@ export function AccountMenu({
                         </div>
 
                         <div className="p-1.5">
-                            <button
-                                type="button"
-                                role="menuitem"
-                                onClick={openSettings}
-                                className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-[#524E50] transition-colors hover:bg-[#FAF6F7] hover:text-[#1E1E1E]"
-                            >
-                                <Settings className="h-4 w-4" />
-                                Pengaturan akun
-                            </button>
+                            {isAdminPortal ? (
+                                <button
+                                    type="button"
+                                    role="menuitem"
+                                    onClick={openSettings}
+                                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-[#524E50] transition-colors hover:bg-[#FAF6F7] hover:text-[#1E1E1E]"
+                                >
+                                    <Settings className="h-4 w-4" />
+                                    Pengaturan akun
+                                </button>
+                            ) : (
+                                <Link
+                                    href={settingsHref}
+                                    role="menuitem"
+                                    onClick={() => setIsMenuOpen(false)}
+                                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-medium text-[#524E50] transition-colors hover:bg-[#FAF6F7] hover:text-[#1E1E1E]"
+                                >
+                                    <Settings className="h-4 w-4" />
+                                    Pengaturan
+                                </Link>
+                            )}
                             <button
                                 type="button"
                                 role="menuitem"
                                 onClick={() => {
-                                    setIsMenuOpen(false);
-                                    router.post(logoutHref);
+                                    if (isAdminPortal) {
+                                        setIsMenuOpen(false);
+                                        router.post(logoutHref);
+                                        return;
+                                    }
+
+                                    openLogoutConfirmation();
                                 }}
                                 className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold text-[#D91B5C] transition-colors hover:bg-[#FDF2F5]"
                             >
                                 <LogOut className="h-4 w-4" />
-                                Keluar
+                                {isAdminPortal ? 'Keluar' : 'Log out'}
                             </button>
                         </div>
                     </div>
                 )}
             </div>
 
-            {isSettingsOpen && (
+            {isAdminPortal && isSettingsOpen && (
                 <div
                     role="dialog"
                     aria-modal="true"
@@ -323,6 +391,16 @@ export function AccountMenu({
                         </form>
                     </div>
                 </div>
+            )}
+
+            {!isAdminPortal && (
+                <ConfirmLogoutModal
+                    isOpen={isLogoutConfirmationOpen}
+                    onClose={closeLogoutConfirmation}
+                    onConfirm={handleConfirmLogout}
+                    processing={loggingOut}
+                    error={logoutError}
+                />
             )}
         </>
     );

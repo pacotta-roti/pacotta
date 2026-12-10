@@ -26,6 +26,8 @@ export interface UseCartResult {
     removeItem: (itemId: string) => void;
     setQuantity: (itemId: string, quantity: number) => void;
     setAdditional: (itemId: string, additional: CartAdditional[]) => void;
+    setReference: (itemId: string, referenceFile: File) => void;
+    clearReference: (itemId: string) => void;
     setSelected: (itemId: string, selected: boolean) => void;
     setAllSelected: (selected: boolean) => void;
     clear: () => void;
@@ -35,6 +37,10 @@ const PRESERVE_SCROLL = { preserveScroll: true };
 
 function itemUrl(itemId: string): string {
     return `/keranjang/items/${encodeURIComponent(itemId)}`;
+}
+
+function referenceUrl(itemId: string): string {
+    return `${itemUrl(itemId)}/reference`;
 }
 
 function additionalIds(additional: CartAdditional[]): number[] {
@@ -132,6 +138,24 @@ export function useCart(): UseCartResult {
         [],
     );
 
+    const setReference = useCallback(
+        (itemId: string, referenceFile: File): void => {
+            router.post(
+                referenceUrl(itemId),
+                { reference_file: referenceFile },
+                {
+                    ...PRESERVE_SCROLL,
+                    forceFormData: true,
+                },
+            );
+        },
+        [],
+    );
+
+    const clearReference = useCallback((itemId: string): void => {
+        router.delete(referenceUrl(itemId), PRESERVE_SCROLL);
+    }, []);
+
     const setSelected = useCallback(
         (itemId: string, selected: boolean): void => {
             router.patch(
@@ -176,6 +200,8 @@ export function useCart(): UseCartResult {
         removeItem,
         setQuantity,
         setAdditional,
+        setReference,
+        clearReference,
         setSelected,
         setAllSelected,
         clear,

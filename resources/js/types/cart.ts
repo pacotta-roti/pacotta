@@ -13,6 +13,13 @@ export type CartAdditional = {
     additionalId?: number;
 };
 
+export type CartReference = {
+    /** URL private yang hanya dapat diakses pemilik keranjang. */
+    url: string;
+    name: string;
+    isImage: boolean;
+};
+
 export type CartItem = {
     id: string;
     productId: string;
@@ -22,9 +29,10 @@ export type CartItem = {
     additional: CartAdditional[];
     selectedOptions: Record<string, string>;
     notes?: string | null;
-    /** True bila baris ini memakai custom karakter/design. */
+    customReference?: CartReference | null;
+    /** Alias compatibility incoming; tidak render jika `customReference` ada. */
     customDesign?: boolean;
-    /** URL tampilan foto referensi custom (file privat, butuh login). */
+    /** URL private legacy; render hanya sebagai fallback. */
     referenceFileUrl?: string | null;
 };
 

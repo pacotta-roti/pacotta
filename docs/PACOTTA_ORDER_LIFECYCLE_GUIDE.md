@@ -241,7 +241,7 @@ Aturan:
 - Simpan snapshot nama dan harga satuan additional.
 - Biaya additional = `harga_satuan_snapshot × jumlah_pivot`. Jangan kalikan dengan jumlah kue lagi jika jumlah pivot sudah menyimpan jumlah total unit.
 - Additional harus aktif dan terhubung dengan menu terpilih melalui `menu_additional_item`.
-- Kartu ucapan hanya tersedia untuk Birthday Package. Paper bag tidak tersedia untuk Gift Package. Jangan mengasumsikan semua additional berlaku pada semua menu; verifikasi matriks eligibility terhadap data sumber/Figma.
+- Keempat additional wajib terhubung dan tersedia untuk setiap menu; `additional_item.aktif` tetap menentukan apakah item boleh dipilih. Tidak ada pembatasan per paket atau per kategori menu.
 
 ### 5.3 Custom Character / Design
 

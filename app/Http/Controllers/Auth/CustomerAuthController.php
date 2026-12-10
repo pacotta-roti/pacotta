@@ -6,7 +6,7 @@ use App\Http\Controllers\Concerns\UpdatesUserPassword;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
-use App\Http\Requests\Auth\UpdatePasswordRequest;
+use App\Http\Requests\Auth\UpdateCustomerPasswordRequest;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -115,7 +115,7 @@ class CustomerAuthController extends Controller
     /**
      * Ganti password pembeli yang sedang login.
      */
-    public function updatePassword(UpdatePasswordRequest $request): RedirectResponse
+    public function updatePassword(UpdateCustomerPasswordRequest $request): RedirectResponse
     {
         $this->persistPasswordChange($request);
 

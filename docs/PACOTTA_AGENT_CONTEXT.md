@@ -33,9 +33,8 @@ Do not assume the SKPL is already updated with the latest decisions. In particul
 - Additional items belong to an **individual cake/order line**, not to the entire order.
 - Custom character also belongs to an **individual cake/order line**. Two cakes in one order may have different reference photos, notes, and custom prices.
 - Custom character is a separate concept from additional items; do not model it as another topping/additional-item type.
-- Greeting cards are **not a general-purpose add-on**; they are available only with the Birthday package.
-- Paper bags are **not available for cakes in the Gift package**.
-- The SKPL v1.6 lists four additional-item master types (`LILIN`, `PISAU_KUE`, `KARTU_UCAPAN`, `PAPER_BAG`). The latest package-specific restrictions above qualify that baseline. Do not expose an item to every product/package without checking eligibility rules in the UI/UX or product data.
+- All four additional-item master types (`LILIN`, `PISAU_KUE`, `KARTU_UCAPAN`, `PAPER_BAG`) are available on **every menu/product/package**.
+- `menu_additional_item` is kept complete for every menu, existing menus are backfilled, and menu create/update preserves all four relations. The `additional_item.aktif` flag controls whether an item is currently displayed and orderable; it does not remove pivot eligibility.
 
 ### 3.2 Order schedule
 

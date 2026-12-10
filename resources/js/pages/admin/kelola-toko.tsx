@@ -104,7 +104,7 @@ function orderWhatsAppUrl(order: KelolaTokoOrder): string {
     return buildOrderWhatsAppUrl(order.customer_phone, message);
 }
 
-function orderDetail(order: KelolaTokoOrder): AdminOrder {
+export function orderDetail(order: KelolaTokoOrder): AdminOrder {
     return {
         id: order.id,
         orderNumber: order.order_number,
@@ -119,20 +119,33 @@ function orderDetail(order: KelolaTokoOrder): AdminOrder {
         subtotal: order.subtotal,
         total: order.total_harga,
         shippingCost: order.biaya_pengiriman,
-        items: order.items.map((item) => ({
-            id: item.item_id,
-            name: item.nama_menu,
-            description: item.catatan_item ?? '',
-            quantity: item.jumlah,
-            unitPrice: item.harga_satuan,
-            image: '/images/strawberry-shortcake.png',
-            toppingLabel: item.additional_items
-                .map((additional) => additional.nama_item)
-                .join(', '),
-            customLabel: item.custom_karakter
-                ? (item.custom_karakter.catatan ?? undefined)
-                : undefined,
-        })),
+        items: order.items.map((item) => {
+            const customReferenceUrl = item.custom_karakter?.foto_referensi_url;
+
+            return {
+                id: item.item_id,
+                name: item.nama_menu,
+                description: item.catatan_item ?? '',
+                quantity: item.jumlah,
+                unitPrice: item.harga_satuan,
+                image: '/images/strawberry-shortcake.png',
+                toppingLabel: item.additional_items
+                    .map((additional) => additional.nama_item)
+                    .join(', '),
+                customLabel: item.custom_karakter
+                    ? (item.custom_karakter.catatan ?? undefined)
+                    : undefined,
+                customReference: customReferenceUrl
+                    ? {
+                          title: `Custom ${item.nama_menu}`,
+                          description:
+                              item.custom_karakter?.catatan ?? 'Tanpa catatan.',
+                          fileLabel: 'Foto referensi custom',
+                          image: customReferenceUrl,
+                      }
+                    : undefined,
+            };
+        }),
         paymentProofUrl: null,
     };
 }

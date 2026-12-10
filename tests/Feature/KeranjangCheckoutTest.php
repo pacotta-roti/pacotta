@@ -76,6 +76,34 @@ class KeranjangCheckoutTest extends TestCase
         $this->assertSame(20000.0, (float) Pesanan::sole()->total_harga);
     }
 
+    public function test_store_uses_optional_recipient_name(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $this->createCartItem($user, $menu, 1, true);
+
+        $this->actingAs($user)->post('/pemesanan', [
+            ...$this->orderPayload(),
+            'nama_pembeli' => '  Nama Penerima Lain  ',
+        ])->assertRedirect();
+
+        $this->assertSame('Nama Penerima Lain', Pesanan::sole()->nama_pembeli);
+    }
+
+    public function test_store_recipient_name_falls_back_to_account_name(): void
+    {
+        $user = User::factory()->create(['name' => 'Nama Akun Pembeli']);
+        $menu = $this->createMenu();
+        $this->createCartItem($user, $menu, 1, true);
+
+        $this->actingAs($user)->post('/pemesanan', [
+            ...$this->orderPayload(),
+            'nama_pembeli' => '   ',
+        ])->assertRedirect();
+
+        $this->assertSame('Nama Akun Pembeli', Pesanan::sole()->nama_pembeli);
+    }
+
     public function test_store_includes_selected_additional_items_and_checks_menu_additional_item_and_active_additional(): void
     {
         $user = User::factory()->create();

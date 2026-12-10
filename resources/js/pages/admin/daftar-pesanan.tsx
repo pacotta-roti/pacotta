@@ -21,7 +21,21 @@ function scheduleLabel(value: string | null): string {
     return value.slice(0, 10);
 }
 
-function adminOrderWhatsAppUrl(order: BackendOrder): string {
+function orderTrackingUrl(orderNumber: string, appUrl?: string): string {
+    const relativeUrl = `/lacak-pesanan?nomor_pesanan=${encodeURIComponent(orderNumber)}`;
+    const browserOrigin =
+        typeof window === 'undefined' ? '' : window.location.origin;
+    const origin = appUrl?.trim() || browserOrigin;
+
+    if (!origin || origin === 'null') return relativeUrl;
+
+    return new URL(relativeUrl, origin).toString();
+}
+
+export function adminOrderWhatsAppUrl(
+    order: BackendOrder,
+    appUrl?: string,
+): string {
     const message = buildOrderWhatsAppMessage(
         {
             customerName: order.customer_name,
@@ -33,7 +47,21 @@ function adminOrderWhatsAppUrl(order: BackendOrder): string {
         'customer',
     );
 
-    return buildOrderWhatsAppUrl(order.customer_phone, message);
+    if (order.status !== 'Diterima') {
+        return buildOrderWhatsAppUrl(order.customer_phone, message);
+    }
+
+    const messageWithPaymentProofLink = [
+        message,
+        '',
+        'Upload bukti pembayaran melalui tautan berikut:',
+        orderTrackingUrl(order.order_number, appUrl),
+    ].join('\n');
+
+    return buildOrderWhatsAppUrl(
+        order.customer_phone,
+        messageWithPaymentProofLink,
+    );
 }
 
 function orderDetail(order: BackendOrder): AdminOrder {
@@ -154,7 +182,7 @@ interface BackendOrderItem {
     } | null;
 }
 
-interface BackendOrder {
+export interface BackendOrder {
     id: string;
     order_number: string;
     status: string;
@@ -179,6 +207,7 @@ interface BackendOrder {
 }
 
 interface DaftarPesananPageProps {
+    appUrl?: string;
     harusSegeraDikirim?: BackendOrder[];
     orders: {
         data: BackendOrder[];
@@ -425,21 +454,10 @@ export default function DaftarPesanan() {
     const renderDesktopAction = (order: BackendOrder) => {
         if (order.status === 'Diterima') {
             const latestPayment = latestPembayaran(order);
-            const proofButton = latestPayment ? (
-                <a
-                    href={latestPayment.bukti_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center rounded-lg border border-[#F3DCE4] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#D91B5C] hover:bg-[#FDF2F5]"
-                >
-                    Lihat Bukti Bayar
-                </a>
-            ) : null;
 
             if (latestPayment?.status_validasi === 'Menunggu') {
                 return (
                     <div className="inline-flex items-center gap-2">
-                        {proofButton}
                         <button
                             type="button"
                             aria-label={`Terima bukti ${order.order_number}`}
@@ -471,13 +489,13 @@ export default function DaftarPesanan() {
             }
 
             return (
-                proofButton ?? (
-                    <span className="text-[11px] text-[#7A7275]">
-                        {latestPayment?.status_validasi === 'Tidak Valid'
-                            ? 'Menunggu upload ulang'
-                            : 'Menunggu bukti pembeli'}
-                    </span>
-                )
+                <span className="text-[11px] text-[#7A7275]">
+                    {latestPayment?.status_validasi === 'Tidak Valid'
+                        ? 'Menunggu upload ulang'
+                        : latestPayment?.status_validasi === 'Valid'
+                          ? 'Bukti valid'
+                          : 'Menunggu bukti pembeli'}
+                </span>
             );
         }
 
@@ -513,21 +531,10 @@ export default function DaftarPesanan() {
     const renderMobileAction = (order: BackendOrder) => {
         if (order.status === 'Diterima') {
             const latestPayment = latestPembayaran(order);
-            const proofButton = latestPayment ? (
-                <a
-                    href={latestPayment.bukti_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center rounded-xl border border-[#F3DCE4] bg-white px-4 py-2 text-xs font-semibold text-[#D91B5C]"
-                >
-                    Lihat Bukti Bayar
-                </a>
-            ) : null;
 
             if (latestPayment?.status_validasi === 'Menunggu') {
                 return (
                     <div className="inline-flex items-center gap-2">
-                        {proofButton}
                         <button
                             type="button"
                             aria-label={`Terima bukti ${order.order_number}`}
@@ -559,7 +566,13 @@ export default function DaftarPesanan() {
             }
 
             return (
-                proofButton ?? <span className="text-xs text-[#7A7275]">-</span>
+                <span className="text-xs text-[#7A7275]">
+                    {latestPayment?.status_validasi === 'Tidak Valid'
+                        ? 'Menunggu upload ulang'
+                        : latestPayment?.status_validasi === 'Valid'
+                          ? 'Bukti valid'
+                          : 'Menunggu bukti pembeli'}
+                </span>
             );
         }
 
@@ -592,7 +605,7 @@ export default function DaftarPesanan() {
 
     const renderWhatsAppDiskusi = (order: BackendOrder, mobile = false) => (
         <a
-            href={adminOrderWhatsAppUrl(order)}
+            href={adminOrderWhatsAppUrl(order, page.props.appUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className={

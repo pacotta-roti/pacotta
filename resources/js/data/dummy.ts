@@ -10,7 +10,7 @@ import type {
 export const defaultAdditional: CartAdditional[] = [
     { id: 'top-stroberi', label: 'Stroberi ekstra', price: 15000 },
     { id: 'top-lilin', label: 'Lilin angka', price: 10000 },
-    { id: 'top-kartu', label: 'Kartu ucapan', price: 0 },
+    { id: 'top-kartu', label: 'Gift package', price: 0 },
 ];
 
 export const catalogCategories = [

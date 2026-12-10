@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AdditionalItem;
 use App\Models\Menu;
+use App\Services\MenuAdditionalItemSyncer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -11,6 +12,10 @@ use Inertia\Inertia;
 
 class MenuController extends Controller
 {
+    public function __construct(
+        private readonly MenuAdditionalItemSyncer $additionalItemSyncer,
+    ) {}
+
     /**
      * Menampilkan daftar menu beserta additional item yang terhubung.
      */
@@ -68,9 +73,7 @@ class MenuController extends Controller
                 'tersedia' => $request->boolean('tersedia', true),
             ]);
 
-            if (! empty($validated['additional_ids'])) {
-                $menu->additionalItems()->sync($validated['additional_ids']);
-            }
+            $this->additionalItemSyncer->attachAll($menu);
         });
 
         return redirect()->back()->with('success', 'Menu berhasil ditambahkan.');
@@ -123,8 +126,8 @@ class MenuController extends Controller
                 'tersedia' => $request->boolean('tersedia', $menu->tersedia),
             ]);
 
-            // Sinkronisasi relasi pivot menu_additional_item
-            $menu->additionalItems()->sync($validated['additional_ids'] ?? []);
+            // Setiap menu selalu memiliki seluruh additional; relasi tidak dapat dikurangi.
+            $this->additionalItemSyncer->attachAll($menu);
         });
 
         return redirect()->back()->with('success', 'Menu berhasil diperbarui.');

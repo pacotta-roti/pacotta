@@ -1,15 +1,35 @@
 // src/components/ecommerce/CartItem.tsx
-import { Check, Eye, Minus, Plus } from 'lucide-react';
-import React, { useState } from 'react';
+import { Check, Eye, FileText, Minus, Plus } from 'lucide-react';
+import React, { useRef, useState } from 'react';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { formatRupiah } from '@/data/dummy';
 import type { CartItem as CartItemType, CartAdditional } from '@/types';
+
+const MAX_REFERENCE_FILE_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_REFERENCE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf'];
+const ALLOWED_REFERENCE_MIME_TYPES = [
+    'image/jpeg',
+    'image/png',
+    'application/pdf',
+];
+
+function isSupportedReferenceFile(file: File): boolean {
+    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+    const mimeType = file.type.toLowerCase();
+
+    return (
+        ALLOWED_REFERENCE_EXTENSIONS.includes(extension) &&
+        (mimeType === '' || ALLOWED_REFERENCE_MIME_TYPES.includes(mimeType))
+    );
+}
 
 export interface CartItemProps {
     item: CartItemType;
     onToggleSelect: (itemId: string) => void;
     onQuantityChange: (itemId: string, delta: number) => void;
     onAdditionalChange: (itemId: string, additional: CartAdditional[]) => void;
+    onReferenceChange: (itemId: string, referenceFile: File) => void;
+    onReferenceRemove: (itemId: string) => void;
     onRemove: (itemId: string) => void;
 }
 
@@ -18,9 +38,13 @@ export function CartItem({
     onToggleSelect,
     onQuantityChange,
     onAdditionalChange,
+    onReferenceChange,
+    onReferenceRemove,
     onRemove,
 }: CartItemProps) {
     const [isEditingAdditional, setIsEditingAdditional] = useState(false);
+    const [referenceError, setReferenceError] = useState<string | null>(null);
+    const referenceFileInputRef = useRef<HTMLInputElement>(null);
 
     const additionalPerCake = item.additional.reduce(
         (sum, add) => sum + add.price,
@@ -37,7 +61,39 @@ export function CartItem({
         onAdditionalChange(item.id, updated);
     };
 
+    const handleReferenceChange = (
+        e: React.ChangeEvent<HTMLInputElement>,
+    ): void => {
+        const file = e.target.files?.[0];
+        setReferenceError(null);
+        if (!file) return;
+
+        if (file.size === 0) {
+            e.target.value = '';
+            setReferenceError('Berkas kosong. Pilih berkas referensi lain.');
+            return;
+        }
+
+        if (file.size > MAX_REFERENCE_FILE_SIZE_BYTES) {
+            e.target.value = '';
+            setReferenceError('Ukuran berkas melebihi batas maksimal 5 MB.');
+            return;
+        }
+
+        if (!isSupportedReferenceFile(file)) {
+            e.target.value = '';
+            setReferenceError(
+                'Format berkas tidak didukung. Gunakan JPG, JPEG, PNG, atau PDF.',
+            );
+            return;
+        }
+
+        onReferenceChange(item.id, file);
+        e.target.value = '';
+    };
+
     const additionalSummary = item.additional.map((a) => a.label).join(' · ');
+    const customReference = item.customReference ?? null;
 
     // Additional per produk dari DB; tidak ada fallback dummy.
     const availableAdditional: CartAdditional[] =
@@ -108,12 +164,102 @@ export function CartItem({
                 </div>
             </div>
 
+            {/* Referensi custom karakter */}
+            {customReference && (
+                <section
+                    className="mt-4 rounded-2xl border border-[#F7E5EC] bg-[#FFF9FB] p-3.5"
+                    aria-label="Referensi custom karakter"
+                >
+                    <div className="flex items-start gap-3">
+                        {customReference.isImage ? (
+                            <a
+                                href={customReference.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-[#F7F4F3]"
+                                aria-label="Lihat gambar custom karakter"
+                            >
+                                <img
+                                    src={customReference.url}
+                                    alt="Referensi custom karakter"
+                                    className="h-full w-full object-cover"
+                                />
+                            </a>
+                        ) : (
+                            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-[#FDF2F5] text-[#D91B5C]">
+                                <FileText className="h-7 w-7" />
+                            </div>
+                        )}
+
+                        <div className="min-w-0 flex-1">
+                            <p className="text-[11px] font-semibold text-[#1E1E1E]">
+                                Custom Character atau Design
+                            </p>
+                            <p className="mt-1 truncate text-[11px] text-[#8A8A8E]">
+                                {customReference.name}
+                            </p>
+                            <p className="mt-1 text-[10px] leading-tight text-[#9A9A9A]">
+                                JPG, JPEG, PNG, atau PDF · Maksimal 5 MB
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[#F7E5EC] pt-3 text-[11px]">
+                        <a
+                            href={customReference.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="cursor-pointer font-medium text-[#D91B5C] hover:underline"
+                        >
+                            Lihat
+                        </a>
+                        <button
+                            type="button"
+                            onClick={() =>
+                                referenceFileInputRef.current?.click()
+                            }
+                            className="cursor-pointer font-medium text-[#8A8A8E] transition-colors hover:text-[#1E1E1E]"
+                        >
+                            Ubah
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setReferenceError(null);
+                                onReferenceRemove(item.id);
+                            }}
+                            className="cursor-pointer font-medium text-[#8A8A8E] transition-colors hover:text-[#D91B5C]"
+                        >
+                            Hapus
+                        </button>
+                    </div>
+
+                    {referenceError && (
+                        <p
+                            role="alert"
+                            className="mt-2 text-[11px] text-[#D91B5C]"
+                        >
+                            {referenceError}
+                        </p>
+                    )}
+                </section>
+            )}
+
+            <input
+                ref={referenceFileInputRef}
+                type="file"
+                accept=".jpg,.jpeg,.png,.pdf"
+                onChange={handleReferenceChange}
+                className="hidden"
+                aria-label={`Ubah referensi custom karakter ${item.product.name}`}
+            />
+
             {/* Deskripsi pada Mobile (full-width di bawah thumbnail sesuai mockup) */}
             <p className="mt-3.5 text-xs leading-relaxed text-[#8A8A8E] sm:hidden">
                 {item.notes || item.product.description}
             </p>
 
-            {item.referenceFileUrl && (
+            {!customReference && item.referenceFileUrl && (
                 <a
                     href={item.referenceFileUrl}
                     target="_blank"
