@@ -4,6 +4,7 @@ import { formatRpNoSpace } from '@/data/adminDummy';
 
 export interface ConfirmFinalBillCustom {
     foto_referensi_url: string | null;
+    foto_referensi_path?: string | null;
     catatan: string | null;
     harga_final: number | null;
 }
@@ -72,6 +73,30 @@ function parseAmount(raw: string): number | null {
 
 function customKey(itemId: string): string {
     return itemId;
+}
+
+function referenceExtension(path: string | null | undefined): string {
+    return path?.split('.').pop()?.toLowerCase() ?? '';
+}
+
+function isImageReference(
+    custom: ConfirmFinalBillCustom | null | undefined,
+): boolean {
+    if (!custom?.foto_referensi_url) return false;
+    if (!custom.foto_referensi_path) return true;
+
+    return ['jpg', 'jpeg', 'png'].includes(
+        referenceExtension(custom.foto_referensi_path),
+    );
+}
+
+function isPdfReference(
+    custom: ConfirmFinalBillCustom | null | undefined,
+): boolean {
+    if (!custom?.foto_referensi_url) return false;
+    if (!custom.foto_referensi_path) return false;
+
+    return referenceExtension(custom.foto_referensi_path) === 'pdf';
 }
 
 function initialCustomInputs(
@@ -438,6 +463,8 @@ export function ConfirmFinalBillModal({
                             const key = customKey(item.item_id);
                             const rawValue = customInputs[key] ?? '';
                             const value = parseAmount(rawValue);
+                            const referenceUrl =
+                                item.custom_karakter.foto_referensi_url;
 
                             return (
                                 <div
@@ -455,19 +482,44 @@ export function ConfirmFinalBillModal({
                                         </span>
                                     </label>
 
-                                    {item.custom_karakter
-                                        .foto_referensi_url && (
-                                        <a
-                                            href={
-                                                item.custom_karakter
-                                                    .foto_referensi_url
-                                            }
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="mb-3 block text-[11px] font-semibold text-[#D91B5C] hover:underline"
-                                        >
-                                            Lihat foto referensi
-                                        </a>
+                                    {referenceUrl && (
+                                        <div className="mb-3 space-y-2">
+                                            {isImageReference(
+                                                item.custom_karakter,
+                                            ) && (
+                                                <a
+                                                    href={referenceUrl}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="block overflow-hidden rounded-xl border border-[#F3DCE4] bg-[#FFF9FB]"
+                                                >
+                                                    <img
+                                                        src={referenceUrl}
+                                                        alt={`Referensi custom karakter ${item.nama_menu}`}
+                                                        className="max-h-52 w-full object-contain"
+                                                    />
+                                                </a>
+                                            )}
+
+                                            {isPdfReference(
+                                                item.custom_karakter,
+                                            ) && (
+                                                <iframe
+                                                    src={referenceUrl}
+                                                    title={`Preview referensi custom karakter ${item.nama_menu}`}
+                                                    className="h-52 w-full rounded-xl border border-[#F3DCE4] bg-white"
+                                                />
+                                            )}
+
+                                            <a
+                                                href={referenceUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="block text-[11px] font-semibold text-[#D91B5C] hover:underline"
+                                            >
+                                                Lihat foto referensi
+                                            </a>
+                                        </div>
                                     )}
 
                                     {item.custom_karakter.catatan && (
