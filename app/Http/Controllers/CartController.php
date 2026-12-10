@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CartController extends Controller
 {
@@ -251,6 +252,155 @@ class CartController extends Controller
         return back();
     }
 
+    public function showReference(Request $request, int $keranjang_item): StreamedResponse
+    {
+        $user = $this->user($request);
+
+        $item = $user->keranjangItems()
+            ->where('keranjang_item_id', $keranjang_item)
+            ->firstOrFail();
+
+        $path = $item->foto_referensi_path;
+
+        abort_unless(is_string($path) && $path !== '', 404);
+        abort_unless($this->isSafeCustomReferencePath($path), 404);
+
+        $disk = Storage::disk('local');
+
+        abort_unless($disk->exists($path), 404);
+        abort_unless($disk->fileExists($path), 404);
+
+        $mimeType = $disk->mimeType($path);
+        $allowedMimeTypes = [
+            'image/jpeg',
+            'image/png',
+            'application/pdf',
+        ];
+
+        abort_unless(
+            is_string($mimeType) && in_array($mimeType, $allowedMimeTypes, true),
+            404,
+        );
+
+        return $disk->response(
+            $path,
+            basename($path),
+            [
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ],
+            'inline',
+        );
+    }
+
+    public function updateReference(Request $request, int $keranjang_item): RedirectResponse
+    {
+        $user = $this->user($request);
+
+        $request->validate([
+            'reference_file' => [
+                'required',
+                'file',
+                'mimes:jpg,jpeg,png,pdf',
+                'max:5120',
+            ],
+        ]);
+
+        $referenceFile = $request->file('reference_file');
+
+        if (! $referenceFile instanceof UploadedFile) {
+            throw ValidationException::withMessages([
+                'reference_file' => 'Berkas referensi tidak valid.',
+            ]);
+        }
+
+        $referenceFileSize = $referenceFile->getSize();
+
+        if ($referenceFileSize === false || $referenceFileSize < 1) {
+            throw ValidationException::withMessages([
+                'reference_file' => 'Berkas referensi kosong.',
+            ]);
+        }
+
+        $storedReferencePath = $referenceFile->store(
+            'custom-karakter/'.$user->id,
+            'local',
+        );
+
+        if (! is_string($storedReferencePath) || $storedReferencePath === '') {
+            throw ValidationException::withMessages([
+                'reference_file' => 'Berkas referensi gagal disimpan.',
+            ]);
+        }
+
+        try {
+            $oldReferencePath = DB::transaction(function () use (
+                $user,
+                $keranjang_item,
+                $storedReferencePath,
+            ): ?string {
+                $item = $user->keranjangItems()
+                    ->where('keranjang_item_id', $keranjang_item)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $oldReferencePath = $item->foto_referensi_path;
+                $oldReferencePath = is_string($oldReferencePath) && $oldReferencePath !== ''
+                    ? $oldReferencePath
+                    : null;
+
+                $item->foto_referensi_path = $storedReferencePath;
+                $item->save();
+
+                return $oldReferencePath;
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk('local')->delete($storedReferencePath);
+
+            throw $exception;
+        }
+
+        if (
+            $oldReferencePath !== null
+            && $oldReferencePath !== $storedReferencePath
+        ) {
+            $this->deleteReferenceFile($oldReferencePath, $user->id);
+        }
+
+        return back();
+    }
+
+    public function destroyReference(Request $request, int $keranjang_item): RedirectResponse
+    {
+        $user = $this->user($request);
+
+        $oldReferencePath = DB::transaction(function () use (
+            $user,
+            $keranjang_item,
+        ): ?string {
+            $item = $user->keranjangItems()
+                ->where('keranjang_item_id', $keranjang_item)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $oldReferencePath = $item->foto_referensi_path;
+            $oldReferencePath = is_string($oldReferencePath) && $oldReferencePath !== ''
+                ? $oldReferencePath
+                : null;
+
+            $item->foto_referensi_path = null;
+            $item->save();
+
+            return $oldReferencePath;
+        });
+
+        if ($oldReferencePath !== null) {
+            $this->deleteReferenceFile($oldReferencePath, $user->id);
+        }
+
+        return back();
+    }
+
     public function setAllSelected(Request $request): RedirectResponse
     {
         $user = $this->user($request);
@@ -288,6 +438,43 @@ class CartController extends Controller
         $user->keranjangItems()->delete();
 
         return back();
+    }
+
+    private function deleteReferenceFile(string $path, int $userId): void
+    {
+        if (! $this->isSafeCustomReferencePath($path)) {
+            return;
+        }
+
+        if (! str_starts_with($path, 'custom-karakter/'.$userId.'/')) {
+            return;
+        }
+
+        Storage::disk('local')->delete($path);
+    }
+
+    private function isSafeCustomReferencePath(string $path): bool
+    {
+        if (
+            $path === ''
+            || str_contains($path, "\0")
+            || str_contains($path, '\\')
+            || str_starts_with($path, '/')
+            || preg_match('/^[A-Za-z]:/', $path) === 1
+            || ! str_starts_with($path, 'custom-karakter/')
+        ) {
+            return false;
+        }
+
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '' || $segment === '.' || $segment === '..') {
+                return false;
+            }
+        }
+
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        return in_array($extension, ['jpg', 'jpeg', 'png', 'pdf'], true);
     }
 
     private function user(Request $request): User

@@ -107,6 +107,12 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         ->name('keranjang.items.store');
     Route::patch('/keranjang/selected-all', [CartController::class, 'setAllSelected'])
         ->name('keranjang.selected-all');
+    Route::get('/keranjang/items/{keranjang_item}/reference', [CartController::class, 'showReference'])
+        ->name('keranjang.items.reference');
+    Route::post('/keranjang/items/{keranjang_item}/reference', [CartController::class, 'updateReference'])
+        ->name('keranjang.items.reference.update');
+    Route::delete('/keranjang/items/{keranjang_item}/reference', [CartController::class, 'destroyReference'])
+        ->name('keranjang.items.reference.destroy');
     Route::patch('/keranjang/items/{keranjang_item}', [CartController::class, 'update'])
         ->name('keranjang.items.update');
     Route::delete('/keranjang/items', [CartController::class, 'destroyAll'])

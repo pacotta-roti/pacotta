@@ -20,7 +20,7 @@ class OrderRequest extends FormRequest
     public function rules(): array
     {
         $rules = [
-            // Nama Lengkap dihilangkan dari form; fallback `$user->name`.
+            // Nama penerima opsional; fallback `$user->name`.
             'nama_pembeli' => ['nullable', 'string', 'max:100'],
             // Nomor WhatsApp opsional; fallback `$user->no_whatsapp`.
             'kontak_pembeli' => [
@@ -74,7 +74,7 @@ class OrderRequest extends FormRequest
     public function attributes(): array
     {
         return [
-            'nama_pembeli' => 'nama lengkap',
+            'nama_pembeli' => 'nama penerima',
             'kontak_pembeli' => 'nomor WhatsApp',
             'metode_pengambilan' => 'cara menerima pesanan',
             'alamat_pengiriman' => 'alamat pengiriman',

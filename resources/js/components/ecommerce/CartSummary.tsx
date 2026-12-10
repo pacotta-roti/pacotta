@@ -6,7 +6,7 @@ import { additionalPerCake, lineSubtotal } from '@/lib/cart';
 import type { CartItem } from '@/types';
 
 export interface CartSummaryProps {
-    /** Kue di keranjang. */
+    /** Kue yang dicentang. */
     items: CartItem[];
     selectedCakeCount: number;
     selectedBaseSubtotal: number;
@@ -97,7 +97,7 @@ export function CartSummary({
                         })
                     ) : (
                         <div className="rounded-2xl border border-dashed border-[#EBCBD6] py-6 text-center text-xs text-[#8A7D81]">
-                            Belum ada kue di keranjang.
+                            Belum ada kue dipilih.
                         </div>
                     )}
                 </div>

@@ -253,7 +253,7 @@ export const initialIncomingOrders: AdminOrder[] = [
                 variantLabel: "1 box",
                 description:
                     "Fudgy OG d10cm, tutty frutty cream, Nextar Noir biscuits, Nextar Noir crumbs and strawberry",
-                customLabel: "Kartu ucapan",
+                customLabel: "Gift package",
                 quantity: 1,
                 unitPrice: 30000,
                 image: "/images/chocolate-ganache.png",

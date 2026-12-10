@@ -13,6 +13,13 @@ export type CartAdditional = {
     additionalId?: number;
 };
 
+export type CartReference = {
+    /** URL private yang hanya dapat diakses pemilik keranjang. */
+    url: string;
+    name: string;
+    isImage: boolean;
+};
+
 export type CartItem = {
     id: string;
     productId: string;
@@ -22,6 +29,7 @@ export type CartItem = {
     additional: CartAdditional[];
     selectedOptions: Record<string, string>;
     notes?: string | null;
+    customReference?: CartReference | null;
 };
 
 export type Cart = {

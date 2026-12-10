@@ -6,11 +6,13 @@ import { AppLayout } from '@/components/layout/AppLayout';
 import { OrderConfirmationModal } from '@/components/popups/OrderConfirmationModal';
 import { OrderSummaryCard } from '@/components/ecommerce/OrderSummaryCard';
 import { dummyStore, formatRupiah } from '@/data/dummy';
+import { getMinimumScheduledDate } from '@/lib/orderScheduling';
 import type { Auth, CartItem } from '@/types';
 
 type DeliveryOption = 'delivery' | 'pick_up';
 
 interface OrderFormState {
+    recipientName: string;
     customerPhone: string;
     deliveryType: DeliveryOption;
     deliveryAddress: string;
@@ -18,6 +20,7 @@ interface OrderFormState {
 }
 
 interface OrderFormErrors {
+    recipientName?: string;
     customerPhone?: string;
     deliveryAddress?: string;
     scheduledDate?: string;
@@ -30,6 +33,7 @@ interface CustomKarakterPayload {
 }
 
 interface OrderSubmitPayload {
+    nama_pembeli?: string;
     kontak_pembeli?: string;
     metode_pengambilan: DeliveryOption;
     alamat_pengiriman?: string | null;
@@ -60,8 +64,11 @@ export default function Pemesanan() {
         [items],
     );
 
+    const accountName = page.props.auth.user?.name ?? '';
+
     const [form, setForm] = useState<OrderFormState>({
-        // Nama Lengkap dihilangkan; backend fallback `user.name`.
+        // Nama penerima opsional; backend fallback `user.name`.
+        recipientName: '',
         // Nomor WhatsApp opsional; prefill registrasi, fallback backend `no_whatsapp`.
         customerPhone: page.props.auth.user?.no_whatsapp ?? '',
         deliveryType: 'delivery',
@@ -70,6 +77,9 @@ export default function Pemesanan() {
     });
 
     const [errors, setErrors] = useState<OrderFormErrors>({});
+    const [minScheduledDate, setMinScheduledDate] = useState(
+        getMinimumScheduledDate,
+    );
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
 
     const updateField = <K extends keyof OrderFormState>(
@@ -95,11 +105,20 @@ export default function Pemesanan() {
             nextErrors.deliveryAddress = 'Alamat pengiriman wajib diisi.';
         }
 
-        if (!form.scheduledDate.trim()) {
+        const scheduledDate = form.scheduledDate.trim();
+        const currentMinScheduledDate = getMinimumScheduledDate();
+        setMinScheduledDate(currentMinScheduledDate);
+
+        if (!scheduledDate) {
             nextErrors.scheduledDate =
                 form.deliveryType === 'delivery'
                     ? 'Tanggal pengiriman wajib diisi.'
                     : 'Tanggal diambil wajib diisi.';
+        } else if (scheduledDate < currentMinScheduledDate) {
+            nextErrors.scheduledDate =
+                'Tanggal yang dipilih tidak tersedia. Pilih tanggal minimal ' +
+                currentMinScheduledDate +
+                '.';
         }
 
         // Slot waktu dihilangkan.
@@ -121,7 +140,8 @@ export default function Pemesanan() {
             .filter((c: CustomKarakterPayload) => c.catatan);
 
         return {
-            // Nama Lengkap tidak dikirim; backend fallback `user.name`.
+            // Nama penerima opsional; kosong => backend fallback `user.name`.
+            nama_pembeli: form.recipientName.trim() || undefined,
             // Nomor WhatsApp opsional; kosong => backend fallback `no_whatsapp`.
             kontak_pembeli: form.customerPhone.trim(),
             metode_pengambilan: form.deliveryType,
@@ -166,6 +186,12 @@ export default function Pemesanan() {
                     onError: (errors) => {
                         setIsSubmitting(false);
 
+                        if (errors.nama_pembeli) {
+                            setErrors((prev) => ({
+                                ...prev,
+                                recipientName: errors.nama_pembeli,
+                            }));
+                        }
                         if (errors.kontak_pembeli) {
                             setErrors((prev) => ({
                                 ...prev,
@@ -181,7 +207,7 @@ export default function Pemesanan() {
                         if (errors.tanggal_pelaksanaan) {
                             setErrors((prev) => ({
                                 ...prev,
-                                scheduledDate: errors.tanggal_pelaksanaan[0],
+                                scheduledDate: errors.tanggal_pelaksanaan,
                             }));
                         }
 
@@ -309,6 +335,15 @@ export default function Pemesanan() {
                         noValidate
                         className="min-w-0 flex-1 lg:rounded-3xl lg:border lg:border-[#F9E3EB] lg:bg-white lg:p-8"
                     >
+                        {submitError && (
+                            <div
+                                role="alert"
+                                className="mb-5 rounded-2xl border border-[#D91B5C] bg-[#FDF2F5] px-4 py-3 text-sm text-[#D91B5C]"
+                            >
+                                {submitError}
+                            </div>
+                        )}
+
                         {/* Section 01: Biodata pemesan */}
                         <section>
                             <div className="mb-5 flex items-baseline gap-2.5">
@@ -320,7 +355,48 @@ export default function Pemesanan() {
                                 </h2>
                             </div>
 
-                            {/* Nama Lengkap dihilangkan. */}
+                            <div className="mb-4">
+                                <label
+                                    htmlFor="recipient-name"
+                                    className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
+                                >
+                                    Nama penerima{' '}
+                                    <span className="text-[#8A8A8E]">
+                                        (opsional)
+                                    </span>
+                                </label>
+                                <input
+                                    id="recipient-name"
+                                    type="text"
+                                    autoComplete="name"
+                                    placeholder={accountName || 'Nama penerima'}
+                                    value={form.recipientName}
+                                    onChange={(e) =>
+                                        updateField(
+                                            'recipientName',
+                                            e.target.value,
+                                        )
+                                    }
+                                    maxLength={100}
+                                    className={`w-full rounded-2xl border bg-white px-4 py-3 text-sm text-[#1E1E1E] placeholder:text-[#A39B9E] focus:outline-none ${
+                                        errors.recipientName
+                                            ? 'border-[#D91B5C] ring-2 ring-[#D91B5C]/15'
+                                            : 'border-[#F7E5EC] focus:border-[#D91B5C]'
+                                    }`}
+                                />
+                                {errors.recipientName ? (
+                                    <p className="mt-1.5 text-[11px] text-[#D91B5C]">
+                                        {errors.recipientName}
+                                    </p>
+                                ) : (
+                                    <p className="mt-1.5 text-[11px] text-[#8A8A8E]">
+                                        Kosongkan untuk memakai nama di akun
+                                        Anda
+                                        {accountName ? `: ${accountName}` : '.'}
+                                    </p>
+                                )}
+                            </div>
+
                             <div>
                                 <label
                                     htmlFor="customer-phone"
@@ -487,6 +563,12 @@ export default function Pemesanan() {
                                     id="scheduled-date"
                                     type="date"
                                     value={form.scheduledDate}
+                                    min={minScheduledDate}
+                                    onFocus={() =>
+                                        setMinScheduledDate(
+                                            getMinimumScheduledDate(),
+                                        )
+                                    }
                                     onChange={(e) =>
                                         updateField(
                                             'scheduledDate',
@@ -508,12 +590,6 @@ export default function Pemesanan() {
                             </div>
                         </section>
                     </form>
-
-                    {submitError && (
-                        <div className="mt-4 rounded-2xl border border-[#D91B5C] bg-[#FDF2F5] px-4 py-3 text-sm text-[#D91B5C]">
-                            {submitError}
-                        </div>
-                    )}
 
                     <aside className="w-full shrink-0 lg:w-[360px] xl:w-[390px]">
                         <OrderSummaryCard

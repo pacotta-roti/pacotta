@@ -14,10 +14,10 @@ class AdditionalItemSeeder extends Seeder
      * @var array<string, string>
      */
     private const ITEMS = [
-        'LILIN' => 'Lilin',
-        'PISAU_KUE' => 'Pisau kue',
-        'KARTU_UCAPAN' => 'Kartu ucapan',
-        'PAPER_BAG' => 'Paper bag',
+        'LILIN' => 'Rosegold candle',
+        'PISAU_KUE' => 'Cake knife',
+        'KARTU_UCAPAN' => 'Gift package',
+        'PAPER_BAG' => 'Paperbag',
     ];
 
     public function run(): void

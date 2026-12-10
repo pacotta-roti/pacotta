@@ -69,6 +69,31 @@ class CartService
             'additional' => $additional,
             'selectedOptions' => [],
             'notes' => $item->catatan_item,
+            'customReference' => $this->customReference($item),
+        ];
+    }
+
+    /**
+     * @return array{url: string, name: string, isImage: bool}|null
+     */
+    private function customReference(KeranjangItem $item): ?array
+    {
+        $path = $item->foto_referensi_path;
+
+        if (! is_string($path) || $path === '') {
+            return null;
+        }
+
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $itemId = (int) $item->keranjang_item_id;
+        $url = route('keranjang.items.reference', [
+            'keranjang_item' => $itemId,
+        ]).'?v='.rawurlencode(basename($path));
+
+        return [
+            'url' => $url,
+            'name' => basename($path),
+            'isImage' => in_array($extension, ['jpg', 'jpeg', 'png'], true),
         ];
     }
 

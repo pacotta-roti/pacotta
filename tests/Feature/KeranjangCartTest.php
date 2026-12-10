@@ -588,6 +588,109 @@ class KeranjangCartTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
+    public function test_uploaded_custom_reference_can_be_viewed_replaced_and_removed(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $originalPath = UploadedFile::fake()
+            ->image('original.png')
+            ->store('custom-karakter/'.$user->id, 'local');
+
+        $this->assertIsString($originalPath);
+
+        $item = KeranjangItem::create([
+            'user_id' => $user->id,
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'dicentang' => true,
+            'foto_referensi_path' => $originalPath,
+        ]);
+
+        $itemId = $item->keranjang_item_id;
+        $viewUrl = route('keranjang.items.reference', [
+            'keranjang_item' => $itemId,
+        ]);
+        $replaceUrl = route('keranjang.items.reference.update', [
+            'keranjang_item' => $itemId,
+        ]);
+        $removeUrl = route('keranjang.items.reference.destroy', [
+            'keranjang_item' => $itemId,
+        ]);
+
+        $this->actingAs($user)->get($viewUrl)->assertOk();
+
+        $serialized = app(CartService::class)->forCurrentUser($user)[0];
+        $customReference = $serialized['customReference'];
+        $this->assertIsArray($customReference);
+        $this->assertSame(basename($originalPath), $customReference['name']);
+        $this->assertTrue($customReference['isImage']);
+
+        $this->post($replaceUrl, [
+            'reference_file' => UploadedFile::fake()->image('replacement.png'),
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $item->refresh();
+        $replacementPath = $item->foto_referensi_path;
+
+        $this->assertIsString($replacementPath);
+        $this->assertNotSame($originalPath, $replacementPath);
+        $this->assertFalse(Storage::disk('local')->exists($originalPath));
+        $this->assertTrue(Storage::disk('local')->exists($replacementPath));
+        $this->get($viewUrl)->assertOk();
+
+        $this->delete($removeUrl)->assertRedirect();
+
+        $item->refresh();
+        $this->assertNull($item->foto_referensi_path);
+        $this->assertFalse(Storage::disk('local')->exists($replacementPath));
+        $this->assertSame([], Storage::disk('local')->allFiles());
+
+        $serialized = app(CartService::class)->forCurrentUser($user)[0];
+        $this->assertNull($serialized['customReference']);
+    }
+
+    public function test_custom_reference_is_private_and_owner_scoped(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $path = 'custom-karakter/'.$user->id.'/referensi.png';
+        Storage::disk('local')->put($path, 'image');
+
+        $item = KeranjangItem::create([
+            'user_id' => $user->id,
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'dicentang' => true,
+            'foto_referensi_path' => $path,
+        ]);
+
+        $itemId = $item->keranjang_item_id;
+        $viewUrl = route('keranjang.items.reference', [
+            'keranjang_item' => $itemId,
+        ]);
+        $replaceUrl = route('keranjang.items.reference.update', [
+            'keranjang_item' => $itemId,
+        ]);
+        $removeUrl = route('keranjang.items.reference.destroy', [
+            'keranjang_item' => $itemId,
+        ]);
+
+        $this->actingAs($other)->get($viewUrl)->assertNotFound();
+        $this->post($replaceUrl, [
+            'reference_file' => UploadedFile::fake()->image('palsu.png'),
+        ])->assertNotFound();
+        $this->delete($removeUrl)->assertNotFound();
+
+        $item->refresh();
+        $this->assertSame($path, $item->foto_referensi_path);
+        $this->assertTrue(Storage::disk('local')->exists($path));
+    }
+
     public function test_custom_design_unchecked_does_not_store_supplied_reference_file(): void
     {
         Storage::fake('local');

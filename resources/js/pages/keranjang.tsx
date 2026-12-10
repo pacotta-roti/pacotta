@@ -20,6 +20,8 @@ export default function Keranjang() {
         setAllSelected,
         setQuantity,
         setAdditional,
+        setReference,
+        clearReference,
         removeItem,
     } = useCart();
 
@@ -69,6 +71,14 @@ export default function Keranjang() {
         additional: CartAdditional[],
     ) => {
         setAdditional(itemId, additional);
+    };
+
+    const handleReferenceChange = (itemId: string, referenceFile: File) => {
+        setReference(itemId, referenceFile);
+    };
+
+    const handleReferenceRemove = (itemId: string) => {
+        clearReference(itemId);
     };
 
     const handleRemove = (itemId: string) => {
@@ -160,6 +170,12 @@ export default function Keranjang() {
                                         onAdditionalChange={
                                             handleAdditionalChange
                                         }
+                                        onReferenceChange={
+                                            handleReferenceChange
+                                        }
+                                        onReferenceRemove={
+                                            handleReferenceRemove
+                                        }
                                         onRemove={handleRemove}
                                     />
                                 ))}
@@ -187,7 +203,7 @@ export default function Keranjang() {
                     {/* Kolom Kanan: Ringkasan Pesanan */}
                     <aside className="w-full shrink-0 lg:w-[360px] xl:w-[390px]">
                         <CartSummary
-                            items={cart.items}
+                            items={selectedItems}
                             selectedCakeCount={selectedCakeCount}
                             selectedBaseSubtotal={selectedBaseSubtotal}
                             selectedAdditionalSubtotal={
