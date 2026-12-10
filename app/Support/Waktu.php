@@ -4,6 +4,7 @@ namespace App\Support;
 
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Konvensi waktu proyek.
@@ -19,6 +20,14 @@ final class Waktu
 
     public static function sekarang(): CarbonImmutable
     {
+        if (app()->environment('testing')) {
+            $testNow = Cache::get('e2e.now');
+
+            if (is_string($testNow) && $testNow !== '') {
+                return CarbonImmutable::parse($testNow)->utc();
+            }
+        }
+
         return CarbonImmutable::now(self::ZONA_PENYIMPANAN);
     }
 

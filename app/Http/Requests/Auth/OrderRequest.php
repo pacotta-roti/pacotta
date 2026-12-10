@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Auth;
 
 use App\Support\BatasPembayaran;
+use App\Support\Waktu;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -148,7 +149,7 @@ class OrderRequest extends FormRequest
                 $tanggalPelaksanaan->format('Y-m-d')
             );
 
-            $now = now('Asia/Jakarta');
+            $now = Waktu::sekarang()->setTimezone(BatasPembayaran::ZONA_WAKTU);
 
             if ($now->getTimestamp() > $batasPembayaran->getTimestamp()) {
                 $validator->errors()->add(

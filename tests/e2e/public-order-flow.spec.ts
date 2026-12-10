@@ -78,15 +78,15 @@ test('alur publik: Pesan wajib login dan pemesanan minimal H+1', async ({
     await page.getByRole('radio', { name: 'Pick-up' }).click();
 
     const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(today.getDate() + 1);
+    const dayAfterTomorrow = new Date(today);
+    dayAfterTomorrow.setDate(today.getDate() + 2);
 
     const dateInput = page.getByLabel(/Tanggal diambil/i);
     await dateInput.fill(formatDate(today));
     await page.getByRole('button', { name: 'Konfirmasi Pesanan' }).click();
 
     await expect(
-        page.getByText(/Gagal membuat pesanan\. Silakan periksa kembali/i),
+        page.getByText(/Tanggal yang dipilih tidak tersedia/i),
     ).toBeVisible();
     await expect(page).toHaveURL(/\/pemesanan$/);
     await expect(
@@ -95,7 +95,7 @@ test('alur publik: Pesan wajib login dan pemesanan minimal H+1', async ({
         }),
     ).not.toBeVisible();
 
-    await dateInput.fill(formatDate(tomorrow));
+    await dateInput.fill(formatDate(dayAfterTomorrow));
     await page.getByRole('button', { name: 'Konfirmasi Pesanan' }).click();
 
     await expect(

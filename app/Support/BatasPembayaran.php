@@ -59,7 +59,7 @@ final class BatasPembayaran
         Pesanan $pesanan,
         ?CarbonInterface $sekarang = null,
     ): bool {
-        $sekarang ??= CarbonImmutable::now();
+        $sekarang ??= Waktu::sekarang();
 
         return $sekarang->greaterThan(self::untukPesanan($pesanan));
     }

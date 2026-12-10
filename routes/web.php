@@ -16,6 +16,13 @@ use App\Http\Controllers\MenuController;
 use App\Http\Controllers\PembayaranController;
 use App\Http\Controllers\PesananController;
 use App\Http\Controllers\ProductImageController;
+use App\Support\BatasPembayaran;
+use App\Support\Waktu;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -98,6 +105,33 @@ Route::get('/product-images/{filename}', [
 // Storefront
 Route::get('/', [CatalogController::class, 'index'])
     ->name('katalog');
+
+if (app()->environment('testing')) {
+    Route::post('/_e2e/time', function (Request $request): JsonResponse {
+        $time = $request->input('time');
+
+        if (is_string($time) && $time !== '') {
+            Cache::put('e2e.now', $time, 3600);
+        } else {
+            Cache::forget('e2e.now');
+        }
+
+        return response()->json([
+            'now' => Waktu::sekarang()->toIso8601String(),
+            'now_jakarta' => Waktu::sekarang()
+                ->setTimezone(BatasPembayaran::ZONA_WAKTU)
+                ->toIso8601String(),
+        ]);
+    })->withoutMiddleware(ValidateCsrfToken::class);
+
+    Route::post('/_e2e/run-expiry-scheduler', function (): JsonResponse {
+        Artisan::call('pembayaran:batalkan-kedaluwarsa');
+
+        return response()->json([
+            'output' => Artisan::output(),
+        ]);
+    })->withoutMiddleware(ValidateCsrfToken::class);
+}
 
 // Fitur yang membutuhkan akun pembeli aktif.
 Route::middleware(['auth', 'active'])->group(function (): void {

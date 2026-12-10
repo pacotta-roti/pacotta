@@ -30,7 +30,7 @@ const testEnvironment = {
     DB_CONNECTION: 'sqlite',
     DB_DATABASE: databasePath,
     SESSION_DRIVER: 'database',
-    CACHE_STORE: 'array',
+    CACHE_STORE: 'database',
     QUEUE_CONNECTION: 'sync',
     MAIL_MAILER: 'array',
 };
@@ -64,7 +64,11 @@ try {
         } else {
             const playwright = spawnSync(
                 process.execPath,
-                ['node_modules/@playwright/test/cli.js', 'test'],
+                [
+                    'node_modules/@playwright/test/cli.js',
+                    'test',
+                    ...process.argv.slice(2),
+                ],
                 {
                     env: testEnvironment,
                     stdio: 'inherit',

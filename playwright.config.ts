@@ -40,7 +40,7 @@ export default defineConfig({
                 DB_CONNECTION: 'sqlite',
                 DB_DATABASE: databasePath,
                 SESSION_DRIVER: 'database',
-                CACHE_STORE: 'array',
+                CACHE_STORE: 'database',
                 QUEUE_CONNECTION: 'sync',
                 MAIL_MAILER: 'array',
             },

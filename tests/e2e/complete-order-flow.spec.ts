@@ -58,10 +58,10 @@ test('alur lengkap: custom, approval admin, QRIS, pembayaran, dan selesai', asyn
         await expect(panel).toBeVisible();
 
         for (const label of [
-            'Lilin',
-            'Pisau kue',
-            'Kartu ucapan',
-            'Paper bag',
+            'Rosegold candle',
+            'Cake knife',
+            'Gift package',
+            'Paperbag',
         ]) {
             await panel.getByRole('checkbox', { name: label }).check();
         }
@@ -91,7 +91,7 @@ test('alur lengkap: custom, approval admin, QRIS, pembayaran, dan selesai', asyn
         await expect(buyer).toHaveURL(/\/keranjang$/);
         await expect(
             buyer.getByText(
-                /Lilin · Pisau kue · Kartu ucapan · Paper bag/,
+                /Rosegold candle · Cake knife · Gift package · Paperbag/,
             ),
         ).toBeVisible();
     });
@@ -142,10 +142,10 @@ test('alur lengkap: custom, approval admin, QRIS, pembayaran, dan selesai', asyn
         await orderRow.getByRole('button', { name: 'Lihat detail' }).click();
 
         const detailModal = admin.getByRole('dialog');
-        await expect(detailModal.getByText(/Lilin/)).toBeVisible();
-        await expect(detailModal.getByText(/Pisau kue/)).toBeVisible();
-        await expect(detailModal.getByText(/Kartu ucapan/)).toBeVisible();
-        await expect(detailModal.getByText(/Paper bag/)).toBeVisible();
+        await expect(detailModal.getByText(/Rosegold candle/)).toBeVisible();
+        await expect(detailModal.getByText(/Cake knife/)).toBeVisible();
+        await expect(detailModal.getByText(/Gift package/)).toBeVisible();
+        await expect(detailModal.getByText(/Paperbag/)).toBeVisible();
         await detailModal.getByRole('button', { name: 'Tutup' }).click();
 
         await orderRow
