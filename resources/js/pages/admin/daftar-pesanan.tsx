@@ -21,7 +21,21 @@ function scheduleLabel(value: string | null): string {
     return value.slice(0, 10);
 }
 
-function adminOrderWhatsAppUrl(order: BackendOrder): string {
+function orderTrackingUrl(orderNumber: string, appUrl?: string): string {
+    const relativeUrl = `/lacak-pesanan?nomor_pesanan=${encodeURIComponent(orderNumber)}`;
+    const browserOrigin =
+        typeof window === 'undefined' ? '' : window.location.origin;
+    const origin = appUrl?.trim() || browserOrigin;
+
+    if (!origin || origin === 'null') return relativeUrl;
+
+    return new URL(relativeUrl, origin).toString();
+}
+
+export function adminOrderWhatsAppUrl(
+    order: BackendOrder,
+    appUrl?: string,
+): string {
     const message = buildOrderWhatsAppMessage(
         {
             customerName: order.customer_name,
@@ -33,7 +47,21 @@ function adminOrderWhatsAppUrl(order: BackendOrder): string {
         'customer',
     );
 
-    return buildOrderWhatsAppUrl(order.customer_phone, message);
+    if (order.status !== 'Diterima') {
+        return buildOrderWhatsAppUrl(order.customer_phone, message);
+    }
+
+    const messageWithPaymentProofLink = [
+        message,
+        '',
+        'Upload bukti pembayaran melalui tautan berikut:',
+        orderTrackingUrl(order.order_number, appUrl),
+    ].join('\n');
+
+    return buildOrderWhatsAppUrl(
+        order.customer_phone,
+        messageWithPaymentProofLink,
+    );
 }
 
 function orderDetail(order: BackendOrder): AdminOrder {
@@ -154,7 +182,7 @@ interface BackendOrderItem {
     } | null;
 }
 
-interface BackendOrder {
+export interface BackendOrder {
     id: string;
     order_number: string;
     status: string;
@@ -179,6 +207,7 @@ interface BackendOrder {
 }
 
 interface DaftarPesananPageProps {
+    appUrl?: string;
     harusSegeraDikirim?: BackendOrder[];
     orders: {
         data: BackendOrder[];
@@ -592,7 +621,7 @@ export default function DaftarPesanan() {
 
     const renderWhatsAppDiskusi = (order: BackendOrder, mobile = false) => (
         <a
-            href={adminOrderWhatsAppUrl(order)}
+            href={adminOrderWhatsAppUrl(order, page.props.appUrl)}
             target="_blank"
             rel="noopener noreferrer"
             className={

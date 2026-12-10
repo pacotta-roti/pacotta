@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Services\MenuAdditionalItemSyncer;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -305,7 +306,7 @@ class MenuSeeder extends Seeder
                 continue;
             }
 
-            DB::table('menu')->insert([
+            $menuId = DB::table('menu')->insertGetId([
                 'nama_menu' => $product['name'],
                 'deskripsi' => $product['description'],
                 'harga_dasar' => $product['price'],
@@ -316,6 +317,9 @@ class MenuSeeder extends Seeder
                 'updated_at' => $timestamp,
                 'deleted_at' => null,
             ]);
+
+            app(MenuAdditionalItemSyncer::class)
+                ->attachAllToMenuId($menuId);
 
             $created++;
         }

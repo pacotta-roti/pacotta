@@ -5,8 +5,9 @@ import React, { useMemo, useState } from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { OrderConfirmationModal } from '@/components/popups/OrderConfirmationModal';
 import { OrderSummaryCard } from '@/components/ecommerce/OrderSummaryCard';
-import { dummyStore, formatRupiah } from '@/data/dummy';
+import { formatRupiah } from '@/data/dummy';
 import { getMinimumScheduledDate } from '@/lib/orderScheduling';
+import { buildOrderWhatsAppUrl } from '@/lib/whatsapp';
 import type { Auth, CartItem } from '@/types';
 
 type DeliveryOption = 'delivery' | 'pick_up';
@@ -236,9 +237,7 @@ export default function Pemesanan() {
     }, [form.scheduledDate]);
 
     const whatsappUrl = useMemo(() => {
-        const normalizedStorePhone = dummyStore.phone
-            .replace(/\D/g, '')
-            .replace(/^0/, '62');
+        const adminWhatsappNumber = page.props.adminWhatsappNumber ?? '';
 
         const itemLines = items
             .map((item, idx) => {
@@ -274,8 +273,8 @@ export default function Pemesanan() {
             itemLines,
         ].join('\n');
 
-        return `https://wa.me/${normalizedStorePhone}?text=${encodeURIComponent(message)}`;
-    }, [form, items, formattedSchedule]);
+        return buildOrderWhatsAppUrl(adminWhatsappNumber, message);
+    }, [form, items, formattedSchedule, page.props.adminWhatsappNumber]);
 
     const dateLabel =
         form.deliveryType === 'delivery'
