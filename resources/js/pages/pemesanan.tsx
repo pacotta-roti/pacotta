@@ -7,6 +7,7 @@ import { OrderConfirmationModal } from '@/components/popups/OrderConfirmationMod
 import { OrderSummaryCard } from '@/components/ecommerce/OrderSummaryCard';
 import { formatRupiah } from '@/data/dummy';
 import { getMinimumScheduledDate } from '@/lib/orderScheduling';
+import { buildTrackingUrl } from '@/lib/orderTracking';
 import { buildOrderWhatsAppUrl } from '@/lib/whatsapp';
 import type { Auth, CartItem } from '@/types';
 
@@ -43,6 +44,14 @@ interface OrderSubmitPayload {
 }
 
 const FORM_ID = 'form-pemesanan-pacotta';
+
+function firstErrorMessage(value: unknown): string | undefined {
+    if (Array.isArray(value)) {
+        return typeof value[0] === 'string' ? value[0] : undefined;
+    }
+
+    return typeof value === 'string' ? value : undefined;
+}
 
 export default function Pemesanan() {
     const page = usePage<{
@@ -83,6 +92,9 @@ export default function Pemesanan() {
     );
     const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
     const [confirmationWhatsAppUrl, setConfirmationWhatsAppUrl] = useState('');
+    const [nomorPesananBaru, setNomorPesananBaru] = useState<string | null>(
+        null,
+    );
 
     const formattedMinimumDate = useMemo(() => {
         const dateObj = new Date(`${minScheduledDate}T00:00:00`);
@@ -146,13 +158,17 @@ export default function Pemesanan() {
     const [submitError, setSubmitError] = useState<string | null>(null);
 
     const buildOrderPayload = (): OrderSubmitPayload => {
+        // Custom karakter ditentukan oleh adanya referensi custom di keranjang,
+        // bukan oleh catatan dapur. Catatan dapur sudah tersimpan sebagai
+        // catatan_item, jadi jangan diduplikasi ke custom_karakter.catatan.
         const customKarakterPayload: CustomKarakterPayload[] = items
+            .filter(
+                (item: CartItem) =>
+                    item.customReference != null || item.customDesign === true,
+            )
             .map((item: CartItem) => ({
                 item_id: Number(item.id),
-                foto_referensi_path: null,
-                catatan: item.notes ?? null,
-            }))
-            .filter((c: CustomKarakterPayload) => c.catatan);
+            }));
 
         return {
             // Nama penerima opsional; kosong => backend fallback `user.name`.
@@ -194,43 +210,49 @@ export default function Pemesanan() {
                 >,
                 {
                     preserveScroll: true,
-                    onSuccess: () => {
+                    onSuccess: (responsePage) => {
                         setIsSubmitting(false);
                         // Cart item yang sudah masuk pesanan dihapus dari
                         // `items`; pertahankan snapshot daftar kue untuk WA.
+                        const flash = (
+                            responsePage.props as {
+                                flash?: {
+                                    nomor_pesanan?: string | null;
+                                };
+                            }
+                        ).flash;
+                        setNomorPesananBaru(flash?.nomor_pesanan ?? null);
                         setConfirmationWhatsAppUrl(whatsappUrl);
                         setIsConfirmModalOpen(true);
                     },
                     onError: (errors) => {
                         setIsSubmitting(false);
 
-                        if (errors.nama_pembeli) {
-                            setErrors((prev) => ({
-                                ...prev,
-                                recipientName: errors.nama_pembeli,
-                            }));
-                        }
-                        if (errors.kontak_pembeli) {
-                            setErrors((prev) => ({
-                                ...prev,
-                                customerPhone: errors.kontak_pembeli[0],
-                            }));
-                        }
-                        if (errors.alamat_pengiriman) {
-                            setErrors((prev) => ({
-                                ...prev,
-                                deliveryAddress: errors.alamat_pengiriman[0],
-                            }));
-                        }
-                        if (errors.tanggal_pelaksanaan) {
-                            setErrors((prev) => ({
-                                ...prev,
-                                scheduledDate: errors.tanggal_pelaksanaan,
-                            }));
-                        }
+                        const recipientNameError = firstErrorMessage(
+                            errors.nama_pembeli,
+                        );
+                        const customerPhoneError = firstErrorMessage(
+                            errors.kontak_pembeli,
+                        );
+                        const deliveryAddressError = firstErrorMessage(
+                            errors.alamat_pengiriman,
+                        );
+                        const scheduledDateError = firstErrorMessage(
+                            errors.tanggal_pelaksanaan,
+                        );
+                        const itemsError = firstErrorMessage(errors.items);
+
+                        setErrors((prev) => ({
+                            ...prev,
+                            recipientName: recipientNameError,
+                            customerPhone: customerPhoneError,
+                            deliveryAddress: deliveryAddressError,
+                            scheduledDate: scheduledDateError,
+                        }));
 
                         setSubmitError(
-                            'Gagal membuat pesanan. Silakan periksa kembali isian formulir.',
+                            itemsError ??
+                                'Gagal membuat pesanan. Silakan periksa kembali isian formulir.',
                         );
                     },
                 },
@@ -635,7 +657,7 @@ export default function Pemesanan() {
                 onClose={() => setIsConfirmModalOpen(false)}
                 onGoToTracking={() => {
                     setIsConfirmModalOpen(false);
-                    router.visit('/lacak-pesanan');
+                    router.visit(buildTrackingUrl(nomorPesananBaru));
                 }}
             />
         </AppLayout>

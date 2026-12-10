@@ -138,8 +138,6 @@ export function orderDetail(order: KelolaTokoOrder): AdminOrder {
                 customReference: customReferenceUrl
                     ? {
                           title: `Custom ${item.nama_menu}`,
-                          description:
-                              item.custom_karakter?.catatan ?? 'Tanpa catatan.',
                           fileLabel: 'Foto referensi custom',
                           image: customReferenceUrl,
                       }

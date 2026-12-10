@@ -158,6 +158,15 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                                         </p>
                                     )}
 
+                                    {item.description && (
+                                        <p className="mt-1.5 text-xs text-[#7A7275]">
+                                            <span className="font-semibold text-[#1E1E1E]">
+                                                Catatan dapur:
+                                            </span>{' '}
+                                            {item.description}
+                                        </p>
+                                    )}
+
                                     {itemAdditionalSubtotal > 0 && (
                                         <p className="mt-1 text-xs text-[#7A7275]">
                                             Additional:{' '}
@@ -211,12 +220,15 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                                                 <p className="text-xs font-bold text-[#1E1E1E] sm:text-sm">
                                                     {item.customReference.title}
                                                 </p>
-                                                <p className="mt-1 text-xs leading-relaxed whitespace-pre-line text-[#7A7275]">
-                                                    {
-                                                        item.customReference
-                                                            .description
-                                                    }
-                                                </p>
+                                                {item.customReference
+                                                    .description && (
+                                                    <p className="mt-1 text-xs leading-relaxed whitespace-pre-line text-[#7A7275]">
+                                                        {
+                                                            item.customReference
+                                                                .description
+                                                        }
+                                                    </p>
+                                                )}
                                                 <p className="mt-2.5 text-[11px] text-[#8E8588]">
                                                     {
                                                         item.customReference
@@ -248,9 +260,14 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                                         <p className="text-xs font-bold text-[#1E1E1E] sm:text-sm">
                                             {order.customReference.title}
                                         </p>
-                                        <p className="mt-1 text-xs leading-relaxed whitespace-pre-line text-[#7A7275]">
-                                            {order.customReference.description}
-                                        </p>
+                                        {order.customReference.description && (
+                                            <p className="mt-1 text-xs leading-relaxed whitespace-pre-line text-[#7A7275]">
+                                                {
+                                                    order.customReference
+                                                        .description
+                                                }
+                                            </p>
+                                        )}
                                         <p className="mt-2.5 text-[11px] text-[#8E8588]">
                                             {order.customReference.fileLabel}
                                         </p>

@@ -27,6 +27,8 @@ export interface ConfirmFinalBillItem {
     nama_menu: string;
     jumlah: number;
     harga_satuan: number;
+    /** Catatan dapur untuk baris kue ini; independen dari custom karakter. */
+    catatan_item?: string | null;
     additional_items: ConfirmFinalBillAdditionalItem[];
     custom_karakter: ConfirmFinalBillCustom | null;
 }
@@ -399,6 +401,15 @@ export function ConfirmFinalBillModal({
                                 {item.nama_menu} · {item.jumlah} kue
                             </p>
 
+                            {item.catatan_item && (
+                                <p className="mb-2 text-[11px] leading-relaxed text-[#8A8A8E]">
+                                    <span className="font-semibold text-[#1E1E1E]">
+                                        Catatan dapur:
+                                    </span>{' '}
+                                    {item.catatan_item}
+                                </p>
+                            )}
+
                             {renderedAdditionalItems(
                                 item,
                                 availableAdditionalItems,
@@ -524,6 +535,9 @@ export function ConfirmFinalBillModal({
 
                                     {item.custom_karakter.catatan && (
                                         <p className="mb-3 text-[11px] leading-relaxed text-[#8A8A8E]">
+                                            <span className="font-semibold text-[#1E1E1E]">
+                                                Catatan custom:
+                                            </span>{' '}
                                             {item.custom_karakter.catatan}
                                         </p>
                                     )}

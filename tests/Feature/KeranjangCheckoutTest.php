@@ -76,6 +76,24 @@ class KeranjangCheckoutTest extends TestCase
         $this->assertSame(20000.0, (float) Pesanan::sole()->total_harga);
     }
 
+    public function test_kitchen_note_without_custom_reference_creates_no_custom_karakter(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $item = $this->createCartItem($user, $menu, 1, true, 'Catatan kitchen');
+
+        $this->actingAs($user)->post('/pemesanan', $this->orderPayload())
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('nomor_pesanan')
+            ->assertRedirect();
+
+        $this->assertSame('Catatan kitchen', ItemPesanan::sole()->catatan_item);
+        $this->assertDatabaseCount('custom_karakter', 0);
+        $this->assertDatabaseMissing('keranjang_item', [
+            'keranjang_item_id' => $item->keranjang_item_id,
+        ]);
+    }
+
     public function test_store_uses_optional_recipient_name(): void
     {
         $user = User::factory()->create();
