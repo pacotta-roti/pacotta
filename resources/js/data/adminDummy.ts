@@ -120,7 +120,8 @@ export interface AdminOrderItem {
 
 export interface CustomReferenceInfo {
     title: string; // Contoh: "Gambar custom · Kue 1"
-    description: string;
+    /** Deskripsi khusus custom; catatan dapur tidak boleh dimasukkan ke sini. */
+    description?: string;
     fileLabel: string; // Contoh: "referensi-dekorasi.jpg · contoh gambar"
     image: string;
 }

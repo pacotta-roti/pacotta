@@ -2,6 +2,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import { CakeSlice, ClipboardList, Store } from 'lucide-react';
 import React from 'react';
+import { AccountMenu } from '@/components/layout/AccountMenu';
 
 export interface AdminLayoutProps {
     children: React.ReactNode;
@@ -73,9 +74,17 @@ export function AdminLayout({ children, activeSection }: AdminLayoutProps) {
                         </span>
                     </div>
 
-                    <p className="hidden text-xs text-[#8A8A8E] lg:block">
-                        Toko Pacotta / Administrator
-                    </p>
+                    <div className="flex items-center gap-4">
+                        <p className="hidden text-xs text-[#8A8A8E] lg:block">
+                            Toko Pacotta / Administrator
+                        </p>
+                        <AccountMenu
+                            loginHref="/admin/login"
+                            loginLabel="Portal Admin"
+                            logoutHref="/admin/logout"
+                            passwordHref="/admin/password"
+                        />
+                    </div>
                 </div>
             </header>
 

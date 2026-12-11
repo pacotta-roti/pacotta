@@ -30,6 +30,10 @@ export type CartItem = {
     selectedOptions: Record<string, string>;
     notes?: string | null;
     customReference?: CartReference | null;
+    /** Alias compatibility incoming; tidak render jika `customReference` ada. */
+    customDesign?: boolean;
+    /** URL private legacy; render hanya sebagai fallback. */
+    referenceFileUrl?: string | null;
 };
 
 export type Cart = {

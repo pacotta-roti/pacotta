@@ -59,6 +59,7 @@ class CartService
                 ];
             })
             ->all();
+        $customReference = $this->customReference($item);
 
         return [
             'id' => (string) $item->keranjang_item_id,
@@ -69,7 +70,13 @@ class CartService
             'additional' => $additional,
             'selectedOptions' => [],
             'notes' => $item->catatan_item,
-            'customReference' => $this->customReference($item),
+            'customReference' => $customReference,
+            'customDesign' => $customReference !== null,
+            'referenceFileUrl' => $customReference !== null
+                ? route('keranjang.items.referensi', [
+                    'keranjang_item' => $item->keranjang_item_id,
+                ])
+                : null,
         ];
     }
 

@@ -487,6 +487,7 @@ class PesananController extends Controller
      *         customKarakter: array{
      *             catatan: string|null,
      *             fotoReferensiPath: string|null,
+     *             fotoReferensiUrl: string|null,
      *             hargaFinal: float|null
      *         }|null
      *     }>
@@ -525,6 +526,9 @@ class PesananController extends Controller
                     'customKarakter' => $custom === null ? null : [
                         'catatan' => $custom->catatan,
                         'fotoReferensiPath' => $custom->foto_referensi_path,
+                        'fotoReferensiUrl' => is_string($custom->foto_referensi_path) && $custom->foto_referensi_path !== ''
+                            ? route('custom-karakter.foto', $custom->custom_id)
+                            : null,
                         'hargaFinal' => $custom->harga_final !== null
                             ? (float) $custom->harga_final
                             : null,

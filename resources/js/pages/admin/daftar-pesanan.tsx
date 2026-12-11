@@ -104,7 +104,6 @@ function orderDetail(order: BackendOrder): AdminOrder {
             customReference: customReferenceImage
                 ? {
                       title: `Custom ${item.nama_menu}`,
-                      description: custom?.catatan ?? 'Tanpa catatan.',
                       fileLabel: 'Foto referensi custom',
                       image: customReferenceImage,
                   }

@@ -130,17 +130,17 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
     return (
         <>
             <header className="sticky top-0 z-40 border-b border-[#F5ECEF] bg-white/95 backdrop-blur">
-                <div className="relative mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 sm:px-6 lg:h-[72px] lg:px-10">
+                <div className="mx-auto grid h-16 max-w-[1280px] grid-cols-[1fr_auto] items-center px-4 sm:px-6 md:grid-cols-[1fr_auto_1fr] lg:h-[72px] lg:px-10">
                     {/* Brand Wordmark */}
                     <Link
                         href="/"
-                        className="text-2xl font-bold tracking-tight text-[#1E1E1E]"
+                        className="justify-self-start text-2xl font-bold tracking-tight text-[#1E1E1E]"
                     >
                         pacotta
                     </Link>
 
                     {/* Desktop Navigation (Presisi di tengah) */}
-                    <nav className="hidden items-center gap-10 md:absolute md:left-1/2 md:flex md:-translate-x-1/2">
+                    <nav className="hidden items-center gap-10 justify-self-center md:flex">
                         {navItems.map((item) => {
                             const active = isActive(item.href);
                             const isCart = item.href === '/keranjang';
@@ -169,7 +169,7 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                     </nav>
 
                     {/* Sisi kanan */}
-                    <div className="flex items-center gap-3 md:ml-auto">
+                    <div className="flex items-center gap-2.5 justify-self-end">
                         {/* Mobile Back Link (hanya muncul jika mobileBackHref diisi) */}
                         {mobileBackHref && (
                             <Link
@@ -181,7 +181,7 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                             </Link>
                         )}
 
-                        {authUser && (
+                        {authUser ? (
                             <div className="relative" ref={profileRootRef}>
                                 <button
                                     ref={profileButtonRef}
@@ -237,6 +237,13 @@ export function Navbar({ cartItemCount = 0, mobileBackHref }: NavbarProps) {
                                     </div>
                                 )}
                             </div>
+                        ) : (
+                            <Link
+                                href="/login"
+                                className="inline-flex items-center gap-2 rounded-full border border-[#F2D1DC] bg-[#FFF7FA] px-3.5 py-2 text-[11px] font-semibold text-[#D91B5C] transition-colors hover:border-[#D91B5C] hover:bg-[#FDF2F5] sm:px-4"
+                            >
+                                Masuk
+                            </Link>
                         )}
                     </div>
                 </div>

@@ -1,6 +1,7 @@
 // src/components/layout/AuthLayout.tsx
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import React from 'react';
+import { AccountMenu } from '@/components/layout/AccountMenu';
 
 export interface AuthLayoutProps {
     children: React.ReactNode;
@@ -10,6 +11,8 @@ export interface AuthLayoutProps {
     heroTitle?: React.ReactNode;
     heroSubtitle?: React.ReactNode;
     showMobilePromoCard?: boolean;
+    /** Portal asal halaman auth; memengaruhi navigasi dan pintu masuk akun. */
+    portal?: 'pembeli' | 'admin';
 }
 
 const navItems = [
@@ -38,43 +41,82 @@ export function AuthLayout({
         </>
     ),
     showMobilePromoCard = true,
+    portal = 'pembeli',
 }: AuthLayoutProps) {
+    const page = usePage();
+    const isAdminPortal = portal === 'admin';
+    const isLoginPage = page.url.startsWith('/login');
+    const accountLoginHref = isAdminPortal
+        ? '/admin/login'
+        : isLoginPage
+          ? '/register'
+          : '/login';
+    const accountLoginLabel = isAdminPortal
+        ? 'Portal Admin'
+        : isLoginPage
+          ? 'Daftar'
+          : 'Masuk';
+    const brandHref = isAdminPortal ? '/admin/login' : '/';
+
     return (
         <div className="flex min-h-screen flex-col bg-white font-sans text-[#1E1E1E] antialiased">
             {/* Header */}
             <header className="sticky top-0 z-40 border-b border-[#F5ECEF] bg-white/95 backdrop-blur">
-                <div className="relative mx-auto flex h-16 max-w-[1280px] items-center justify-between px-5 sm:px-6 lg:h-[72px] lg:px-10">
+                <div className="mx-auto grid h-16 max-w-[1280px] grid-cols-[1fr_auto] items-center px-5 sm:px-6 md:grid-cols-[1fr_auto_1fr] lg:h-[72px] lg:px-10">
                     <Link
-                        href="/"
-                        className="text-2xl font-bold tracking-tight text-[#1E1E1E]"
+                        href={brandHref}
+                        className="justify-self-start text-2xl font-bold tracking-tight text-[#1E1E1E]"
                     >
                         pacotta
                     </Link>
 
                     {/* Desktop Center Nav */}
-                    <nav
-                        aria-label="Navigasi utama"
-                        className="hidden items-center gap-10 md:absolute md:left-1/2 md:flex md:-translate-x-1/2"
-                    >
-                        {navItems.map((item) => (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                className="text-[11px] font-semibold tracking-[0.08em] text-[#8A8A8E] uppercase transition-colors hover:text-[#1E1E1E]"
+                    <div className="hidden justify-self-center md:block">
+                        {isAdminPortal ? (
+                            <span className="text-[10px] font-bold tracking-[0.1em] text-[#D91B5C] uppercase">
+                                Ruang penjual
+                            </span>
+                        ) : (
+                            <nav
+                                aria-label="Navigasi utama"
+                                className="flex items-center gap-10"
                             >
-                                {item.label}
-                            </Link>
-                        ))}
-                    </nav>
+                                {navItems.map((item) => (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        className="text-[11px] font-semibold tracking-[0.08em] text-[#8A8A8E] uppercase transition-colors hover:text-[#1E1E1E]"
+                                    >
+                                        {item.label}
+                                    </Link>
+                                ))}
+                            </nav>
+                        )}
+                    </div>
+
+                    <div className="justify-self-end">
+                        <AccountMenu
+                            loginHref={accountLoginHref}
+                            loginLabel={accountLoginLabel}
+                            logoutHref={
+                                isAdminPortal ? '/admin/logout' : '/logout'
+                            }
+                            passwordHref={
+                                isAdminPortal
+                                    ? '/admin/password'
+                                    : '/akun/password'
+                            }
+                        />
+                    </div>
                 </div>
             </header>
 
             {/* Main Content */}
             <main className="mx-auto flex w-full max-w-[1280px] flex-1 items-start px-5 py-8 sm:px-6 lg:items-center lg:px-10 lg:py-12">
-                <div className="grid w-full grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
+                <div className="grid w-full grid-cols-1 items-stretch gap-8 lg:grid-cols-12 lg:gap-12">
                     {/* Kolom Kiri Desktop: Editorial Blush Panel */}
                     <section className="hidden lg:col-span-6 lg:block">
-                        <div className="rounded-[28px] bg-[#FDF2F5] p-9 xl:p-11">
+                        <div className="flex h-full flex-col rounded-[28px] bg-[#FDF2F5] p-9 xl:p-11">
                             <p className="text-[10px] font-bold tracking-[0.12em] text-[#D91B5C] uppercase">
                                 DIBUAT DENGAN HATI, DINIKMATI PERLAHAN.
                             </p>
@@ -91,11 +133,11 @@ export function AuthLayout({
                                 <img
                                     src="/images/strawberry-shortcake.png"
                                     alt="Kue artisan pacotta"
-                                    className="aspect-[16/11] w-full object-cover"
+                                    className="aspect-[16/10] w-full object-cover"
                                 />
                             </div>
 
-                            <div className="mt-6">
+                            <div className="mt-auto pt-6">
                                 <p className="text-lg font-medium text-[#1E1E1E]">
                                     Manisnya dibuat pelan-pelan.
                                 </p>
@@ -108,8 +150,8 @@ export function AuthLayout({
                     </section>
 
                     {/* Kolom Kanan Desktop / Full-width Mobile: Form Card */}
-                    <section className="w-full lg:col-span-6">
-                        <div className="mx-auto w-full max-w-[440px] lg:rounded-[28px] lg:border lg:border-[#F5ECEF] lg:bg-white lg:p-9 lg:shadow-[0_2px_20px_rgba(217,27,92,0.03)] xl:p-10">
+                    <section className="w-full lg:col-span-6 lg:flex">
+                        <div className="mx-auto flex w-full max-w-[440px] flex-col lg:mx-0 lg:h-full lg:max-w-none lg:rounded-[28px] lg:border lg:border-[#F5ECEF] lg:bg-white lg:p-9 lg:shadow-[0_2px_20px_rgba(217,27,92,0.03)] xl:p-10">
                             <p className="text-[10px] font-bold tracking-[0.1em] text-[#D91B5C] uppercase">
                                 {eyebrow}
                             </p>

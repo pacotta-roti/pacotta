@@ -44,6 +44,8 @@ export type TrackedAdditionalItem = {
 export type TrackedCustomKarakter = {
     catatan: string | null;
     fotoReferensiPath: string | null;
+    /** URL tampilan foto referensi (file privat, hanya pemilik pesanan). */
+    fotoReferensiUrl: string | null;
     hargaFinal: number | null;
 };
 

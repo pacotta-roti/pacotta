@@ -42,6 +42,7 @@ export default function ForgotPassword({
                 title="Lupa password?"
                 subtitle="Masukkan email terdaftar untuk menerima tautan pengaturan ulang sandi."
                 showMobilePromoCard
+                portal={portal}
             >
                 <form onSubmit={handleSubmit} noValidate className="space-y-5">
                     {statusMessage && (
