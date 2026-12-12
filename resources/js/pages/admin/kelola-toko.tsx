@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/react';
 import { Check, ChevronDown, Search, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { AdminLayout } from '@/components/layout/AdminLayout';
+import { BottomSheet } from '@/components/popups/BottomSheet';
 import {
     ConfirmFinalBillModal,
     type ConfirmFinalBillAdditionalOption,
@@ -157,16 +158,16 @@ export default function KelolaToko({
     const [completedCount] = useState<number>(26);
     const [searchQuery, setSearchQuery] = useState<string>('');
     const [statusFilter, setStatusFilter] = useState<string>('Dibuat');
-    const [selectedOrderId, setSelectedOrderId] = useState<string>(
-        incomingOrders[1]?.id ?? incomingOrders[0]?.id ?? '',
+    const [reviewOrder, setReviewOrder] = useState<KelolaTokoOrder | null>(
+        null,
     );
+    const [reviewOpen, setReviewOpen] = useState(false);
     const [detailModalOrder, setDetailModalOrder] =
         useState<KelolaTokoOrder | null>(null);
     const [confirmModalOrder, setConfirmModalOrder] =
         useState<KelolaTokoOrder | null>(null);
     const [rejectModalOrder, setRejectModalOrder] =
         useState<KelolaTokoOrder | null>(null);
-    const [mobileTab, setMobileTab] = useState<'review' | 'proof'>('review');
     const [proofs] = useState<PaymentProofReview[]>([]);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -190,14 +191,6 @@ export default function KelolaToko({
             return matchesSearch && matchesStatus;
         });
     }, [incomingOrders, searchQuery, statusFilter]);
-
-    const activeMobileOrder = useMemo(() => {
-        return (
-            incomingOrders.find((o) => o.id === selectedOrderId) ??
-            incomingOrders[0] ??
-            null
-        );
-    }, [incomingOrders, selectedOrderId]);
 
     const handleConfirmBill = async (
         orderId: string,
@@ -253,7 +246,17 @@ export default function KelolaToko({
         // Bukti pembayaran diproses di halaman Daftar Pesanan.
     };
 
-    const mobileQueueOrders = incomingOrders.slice(0, 3);
+    const handleReviewConfirm = () => {
+        if (!reviewOrder) return;
+        setReviewOpen(false);
+        setConfirmModalOrder(reviewOrder);
+    };
+
+    const handleReviewReject = () => {
+        if (!reviewOrder) return;
+        setReviewOpen(false);
+        setRejectModalOrder(reviewOrder);
+    };
 
     const renderWhatsAppDiskusi = (order: KelolaTokoOrder, mobile = false) => (
         <a
@@ -546,32 +549,6 @@ export default function KelolaToko({
                     Pesanan masuk
                 </h1>
 
-                {/* Tab Segmented: Perlu ditinjau / Bukti bayar */}
-                <div className="mt-4 grid grid-cols-2 rounded-2xl bg-[#FDF2F5] p-1 text-xs font-semibold">
-                    <button
-                        type="button"
-                        onClick={() => setMobileTab('review')}
-                        className={`cursor-pointer rounded-xl py-2.5 text-center transition-colors ${
-                            mobileTab === 'review'
-                                ? 'bg-white text-[#D91B5C] shadow-xs'
-                                : 'text-[#7A7275]'
-                        }`}
-                    >
-                        Perlu ditinjau 08
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setMobileTab('proof')}
-                        className={`cursor-pointer rounded-xl py-2.5 text-center transition-colors ${
-                            mobileTab === 'proof'
-                                ? 'bg-white text-[#D91B5C] shadow-xs'
-                                : 'text-[#7A7275]'
-                        }`}
-                    >
-                        Bukti bayar 03
-                    </button>
-                </div>
-
                 {/* Daftar Ringkas Antrean (PELANGGAN / PESANAN — TOTAL) */}
                 <div className="mt-4 overflow-hidden rounded-[22px] border border-[#F5E3EA] bg-white">
                     <div className="flex items-center justify-between border-b border-[#F8EEF1] px-4 py-3 text-[10px] font-semibold tracking-wider text-[#8A8A8E] uppercase">
@@ -580,15 +557,18 @@ export default function KelolaToko({
                     </div>
 
                     <div className="divide-y divide-[#F8EEF1]">
-                        {mobileQueueOrders.map((order) => {
+                        {incomingOrders.map((order) => {
                             const isHighlighted =
-                                activeMobileOrder?.id === order.id;
+                                reviewOpen && reviewOrder?.id === order.id;
 
                             return (
                                 <button
                                     key={order.id}
                                     type="button"
-                                    onClick={() => setSelectedOrderId(order.id)}
+                                    onClick={() => {
+                                        setReviewOrder(order);
+                                        setReviewOpen(true);
+                                    }}
                                     className={`flex w-full cursor-pointer items-center justify-between px-4 py-3.5 text-left transition-colors ${
                                         isHighlighted
                                             ? 'bg-[#FDF2F5]'
@@ -624,148 +604,149 @@ export default function KelolaToko({
                     </div>
                 </div>
 
-                {/* Kartu Tinjau Pesanan Aktif */}
-                {activeMobileOrder && (
-                    <section className="mt-5 rounded-[24px] border border-[#F5E3EA] bg-white p-5">
-                        <p className="text-[10px] font-bold tracking-[0.1em] text-[#D91B5C] uppercase">
-                            TINJAU PESANAN
-                        </p>
-
-                        <h2 className="mt-2 text-[28px] leading-tight font-bold text-[#1E1E1E]">
-                            #{activeMobileOrder.order_number}
-                        </h2>
-                        <p className="mt-1 text-xs text-[#8A8A8E]">
-                            Dibuat · Menunggu review
-                        </p>
-
-                        <div className="mt-5 border-t border-[#F8EEF1] pt-4">
-                            <p className="text-sm font-bold text-[#1E1E1E]">
-                                {activeMobileOrder.customer_name}
-                            </p>
-                            <a
-                                href={`https://wa.me/${activeMobileOrder.customer_phone.replace(/^0/, '62')}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="mt-1 inline-block text-xs font-medium text-[#D91B5C]"
-                            >
-                                {activeMobileOrder.customer_phone} · WhatsApp ↗
-                            </a>
-                            <p className="mt-2 text-xs leading-relaxed text-[#7A7275]">
-                                {activeMobileOrder.delivery_type === 'delivery'
-                                    ? 'Delivery'
-                                    : 'Pick-up'}{' '}
-                                ·{' '}
-                                {scheduleLabel(
-                                    activeMobileOrder.tanggal_pelaksanaan,
-                                )}
-                                <br />
-                                {activeMobileOrder.delivery_address ??
-                                    'Diambil di toko'}
-                            </p>
-                        </div>
-
-                        <div className="mt-5 border-t border-[#F8EEF1] pt-4">
-                            <h3 className="text-sm font-bold text-[#1E1E1E]">
-                                Seluruh kue dalam pesanan
-                            </h3>
-                            <p className="mt-0.5 text-[11px] text-[#8A8A8E]">
-                                Bahan dan topping tersimpan per item
+                {/* Popup Tinjau Pesanan */}
+                <BottomSheet
+                    open={reviewOpen}
+                    onClose={() => setReviewOpen(false)}
+                    title="TINJAU PESANAN"
+                    labelledBy="tinjau-pesanan-title"
+                >
+                    {reviewOrder && (
+                        <>
+                            <h2 className="text-[28px] leading-tight font-bold text-[#1E1E1E]">
+                                #{reviewOrder.order_number}
+                            </h2>
+                            <p className="mt-1 text-xs text-[#8A8A8E]">
+                                Dibuat · Menunggu review
                             </p>
 
-                            <div className="mt-4 space-y-5">
-                                {activeMobileOrder.items.map((item) => (
-                                    <div key={item.item_id}>
-                                        <div className="flex items-start gap-3.5">
-                                            <img
-                                                src="/images/strawberry-shortcake.png"
-                                                alt={item.nama_menu}
-                                                className="h-14 w-14 shrink-0 rounded-xl object-cover"
-                                            />
-                                            <div className="min-w-0 flex-1">
-                                                <p className="text-sm font-bold text-[#1E1E1E]">
-                                                    {item.nama_menu}
+                            <div className="mt-5 border-t border-[#F8EEF1] pt-4">
+                                <p className="text-sm font-bold text-[#1E1E1E]">
+                                    {reviewOrder.customer_name}
+                                </p>
+                                <a
+                                    href={`https://wa.me/${reviewOrder.customer_phone.replace(/^0/, '62')}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="mt-1 inline-block text-xs font-medium text-[#D91B5C]"
+                                >
+                                    {reviewOrder.customer_phone} · WhatsApp ↗
+                                </a>
+                                <p className="mt-2 text-xs leading-relaxed text-[#7A7275]">
+                                    {reviewOrder.delivery_type === 'delivery'
+                                        ? 'Delivery'
+                                        : 'Pick-up'}{' '}
+                                    ·{' '}
+                                    {scheduleLabel(
+                                        reviewOrder.tanggal_pelaksanaan,
+                                    )}
+                                    <br />
+                                    {reviewOrder.delivery_address ??
+                                        'Diambil di toko'}
+                                </p>
+                            </div>
+
+                            <div className="mt-5 border-t border-[#F8EEF1] pt-4">
+                                <h3 className="text-sm font-bold text-[#1E1E1E]">
+                                    Seluruh kue dalam pesanan
+                                </h3>
+                                <p className="mt-0.5 text-[11px] text-[#8A8A8E]">
+                                    Bahan dan topping tersimpan per item
+                                </p>
+
+                                <div className="mt-4 space-y-5">
+                                    {reviewOrder.items.map((item) => (
+                                        <div key={item.item_id}>
+                                            <div className="flex items-start gap-3.5">
+                                                <img
+                                                    src="/images/strawberry-shortcake.png"
+                                                    alt={item.nama_menu}
+                                                    className="h-14 w-14 shrink-0 rounded-xl object-cover"
+                                                />
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="text-sm font-bold text-[#1E1E1E]">
+                                                        {item.nama_menu}
+                                                    </p>
+                                                    <p className="mt-0.5 text-xs leading-relaxed text-[#8A8A8E]">
+                                                        {item.catatan_item ??
+                                                            ''}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            {item.additional_items.length >
+                                                0 && (
+                                                <p className="mt-3 text-xs text-[#7A7275]">
+                                                    {item.additional_items
+                                                        .map(
+                                                            (additional) =>
+                                                                additional.nama_item,
+                                                        )
+                                                        .join(', ')}{' '}
+                                                    ·
                                                 </p>
-                                                <p className="mt-0.5 text-xs leading-relaxed text-[#8A8A8E]">
-                                                    {item.catatan_item ?? ''}
-                                                </p>
+                                            )}
+
+                                            <div className="mt-2.5 flex items-baseline justify-between text-xs">
+                                                <span className="text-[#8A8A8E]">
+                                                    Harga / kue
+                                                </span>
+                                                <span className="font-semibold text-[#1E1E1E]">
+                                                    {formatRpNoSpace(
+                                                        item.harga_satuan,
+                                                    )}
+                                                </span>
+                                            </div>
+
+                                            <div className="mt-2.5 flex items-baseline justify-between text-xs">
+                                                <span>
+                                                    <span className="text-[#8A8A8E]">
+                                                        Jumlah
+                                                    </span>{' '}
+                                                    <strong className="ml-3 font-bold text-[#1E1E1E]">
+                                                        {item.jumlah}
+                                                    </strong>
+                                                </span>
+                                                <span>
+                                                    <span className="mr-3 text-[#8A8A8E]">
+                                                        Subtotal
+                                                    </span>
+                                                    <strong className="text-sm font-bold text-[#1E1E1E]">
+                                                        {formatRpNoSpace(
+                                                            item.harga_satuan *
+                                                                item.jumlah,
+                                                        )}
+                                                    </strong>
+                                                </span>
                                             </div>
                                         </div>
-
-                                        {item.additional_items.length > 0 && (
-                                            <p className="mt-3 text-xs text-[#7A7275]">
-                                                {item.additional_items
-                                                    .map(
-                                                        (additional) =>
-                                                            additional.nama_item,
-                                                    )
-                                                    .join(', ')}{' '}
-                                                ·
-                                            </p>
-                                        )}
-
-                                        <div className="mt-2.5 flex items-baseline justify-between text-xs">
-                                            <span className="text-[#8A8A8E]">
-                                                Harga / kue
-                                            </span>
-                                            <span className="font-semibold text-[#1E1E1E]">
-                                                {formatRpNoSpace(
-                                                    item.harga_satuan,
-                                                )}
-                                            </span>
-                                        </div>
-
-                                        <div className="mt-2.5 flex items-baseline justify-between text-xs">
-                                            <span>
-                                                <span className="text-[#8A8A8E]">
-                                                    Jumlah
-                                                </span>{' '}
-                                                <strong className="ml-3 font-bold text-[#1E1E1E]">
-                                                    {item.jumlah}
-                                                </strong>
-                                            </span>
-                                            <span>
-                                                <span className="mr-3 text-[#8A8A8E]">
-                                                    Subtotal
-                                                </span>
-                                                <strong className="text-sm font-bold text-[#1E1E1E]">
-                                                    {formatRpNoSpace(
-                                                        item.harga_satuan *
-                                                            item.jumlah,
-                                                    )}
-                                                </strong>
-                                            </span>
-                                        </div>
-                                    </div>
-                                ))}
+                                    ))}
+                                </div>
                             </div>
-                        </div>
 
-                        {/* Tombol Diskusi, Tolak & Setujui pesanan */}
-                        {renderWhatsAppDiskusi(activeMobileOrder, true)}
+                            {/* Tombol Diskusi, Tolak & Setujui pesanan */}
+                            {renderWhatsAppDiskusi(reviewOrder, true)}
 
-                        {/* Tombol Aksi Tolak & Setujui pesanan */}
-                        <div className="mt-6 grid grid-cols-12 gap-3">
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setRejectModalOrder(activeMobileOrder)
-                                }
-                                className="col-span-4 cursor-pointer rounded-xl border border-[#F3DCE4] bg-white py-3 text-xs font-semibold text-[#1E1E1E] transition-colors hover:bg-[#FDF2F5]"
-                            >
-                                Tolak
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    setConfirmModalOrder(activeMobileOrder)
-                                }
-                                className="col-span-8 cursor-pointer rounded-xl bg-[#D91B5C] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#BE164F]"
-                            >
-                                Setujui pesanan
-                            </button>
-                        </div>
-                    </section>
-                )}
+                            {/* Tombol Aksi Tolak & Setujui pesanan */}
+                            <div className="mt-6 grid grid-cols-12 gap-3">
+                                <button
+                                    type="button"
+                                    onClick={handleReviewReject}
+                                    className="col-span-4 cursor-pointer rounded-xl border border-[#F3DCE4] bg-white py-3 text-xs font-semibold text-[#1E1E1E] transition-colors hover:bg-[#FDF2F5]"
+                                >
+                                    Tolak
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleReviewConfirm}
+                                    className="col-span-8 cursor-pointer rounded-xl bg-[#D91B5C] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#BE164F]"
+                                >
+                                    Setujui pesanan
+                                </button>
+                            </div>
+                        </>
+                    )}
+                </BottomSheet>
 
                 {/* Kartu Bukti Bayar Perlu Dicek */}
                 {proofs.length > 0 && (

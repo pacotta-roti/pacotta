@@ -684,51 +684,57 @@ export default function DaftarPesanan() {
 
                 {harusSegeraDikirim.length > 0 ? (
                     <div className="mt-4 overflow-hidden rounded-[20px] border border-[#F6ECEF] bg-white">
-                        <table className="w-full border-collapse text-left">
-                            <thead>
-                                <tr className="bg-[#FDF4F7] text-[11px] font-medium text-[#7A7275]">
-                                    <th className="px-4 py-3.5">ID</th>
-                                    <th className="px-4 py-3.5">
-                                        Nama pembeli
-                                    </th>
-                                    <th className="px-4 py-3.5">
-                                        Tanggal pelaksanaan
-                                    </th>
-                                    <th className="px-4 py-3.5">Total</th>
-                                    <th className="px-4 py-3.5 text-right">
-                                        Aksi
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#F7EEF1] text-xs">
-                                {harusSegeraDikirim.map((order) => (
-                                    <tr key={order.id}>
-                                        <td className="px-4 py-4 font-semibold whitespace-nowrap text-[#1E1E1E]">
-                                            {order.order_number}
-                                        </td>
-                                        <td className="px-4 py-4">
-                                            <p className="font-semibold text-[#1E1E1E]">
-                                                {order.customer_name}
-                                            </p>
-                                        </td>
-                                        <td className="px-4 py-4 text-[#6E6A6C]">
-                                            {scheduleLabel(
-                                                order.tanggal_pelaksanaan,
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-4 font-medium text-[#1E1E1E]">
-                                            {formatRpNoSpace(order.total_harga)}
-                                        </td>
-                                        <td className="px-4 py-4 text-right">
-                                            <div className="flex flex-wrap items-center justify-end gap-2">
-                                                {renderDesktopAction(order)}
-                                                {renderWhatsAppDiskusi(order)}
-                                            </div>
-                                        </td>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[640px] border-collapse text-left">
+                                <thead>
+                                    <tr className="bg-[#FDF4F7] text-[11px] font-medium text-[#7A7275]">
+                                        <th className="px-4 py-3.5">ID</th>
+                                        <th className="px-4 py-3.5">
+                                            Nama pembeli
+                                        </th>
+                                        <th className="px-4 py-3.5 whitespace-nowrap">
+                                            Tanggal pelaksanaan
+                                        </th>
+                                        <th className="px-4 py-3.5">Total</th>
+                                        <th className="px-4 py-3.5 text-right">
+                                            Aksi
+                                        </th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody className="divide-y divide-[#F7EEF1] text-xs">
+                                    {harusSegeraDikirim.map((order) => (
+                                        <tr key={order.id}>
+                                            <td className="px-4 py-4 font-semibold whitespace-nowrap text-[#1E1E1E]">
+                                                {order.order_number}
+                                            </td>
+                                            <td className="px-4 py-4">
+                                                <p className="font-semibold text-[#1E1E1E]">
+                                                    {order.customer_name}
+                                                </p>
+                                            </td>
+                                            <td className="px-4 py-4 whitespace-nowrap text-[#6E6A6C]">
+                                                {scheduleLabel(
+                                                    order.tanggal_pelaksanaan,
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-4 font-medium whitespace-nowrap text-[#1E1E1E]">
+                                                {formatRpNoSpace(
+                                                    order.total_harga,
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-4 text-right">
+                                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                                    {renderDesktopAction(order)}
+                                                    {renderWhatsAppDiskusi(
+                                                        order,
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 ) : (
                     <div className="mt-3 rounded-2xl border border-[#F6ECEF] bg-white px-5 py-4 text-xs text-[#8A8A8E]">
@@ -918,18 +924,20 @@ export default function DaftarPesanan() {
                                             )}
                                         </p>
 
-                                        <div className="mt-3.5 flex items-center justify-between">
+                                        <div className="mt-3.5 flex items-center justify-between gap-3">
                                             <button
                                                 type="button"
                                                 onClick={() =>
                                                     setDetailModalOrder(order)
                                                 }
-                                                className="cursor-pointer rounded-xl border border-[#F3DCE4] bg-white px-4 py-2 text-xs font-semibold text-[#D91B5C]"
+                                                className="shrink-0 cursor-pointer rounded-xl border border-[#F3DCE4] bg-white px-4 py-2 text-xs font-semibold text-[#D91B5C]"
                                             >
                                                 Lihat detail
                                             </button>
 
-                                            {renderMobileAction(order)}
+                                            <div className="flex min-w-0 flex-1 justify-end">
+                                                {renderMobileAction(order)}
+                                            </div>
                                         </div>
 
                                         {renderWhatsAppDiskusi(order, true)}
