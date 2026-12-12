@@ -37,7 +37,7 @@ class KirimPesananRequest extends FormRequest
         return [
             'tautan_pengiriman' => $pickUp
                 ? ['exclude']
-                : ['required', 'string', 'url', 'max:255'],
+                : ['required', 'string', 'url'],
         ];
     }
 
@@ -49,7 +49,6 @@ class KirimPesananRequest extends FormRequest
         return [
             'tautan_pengiriman.required' => 'Link jasa pengiriman Shopee Instant wajib diisi.',
             'tautan_pengiriman.url' => 'Link jasa pengiriman harus berupa URL yang valid.',
-            'tautan_pengiriman.max' => 'Link jasa pengiriman maksimal 255 karakter.',
         ];
     }
 

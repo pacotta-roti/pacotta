@@ -50,12 +50,16 @@ class MenuController extends Controller
         $validated = $request->validate([
             'nama_menu' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string'],
-            'harga_dasar' => ['required', 'numeric', 'min:0'],
+            'harga_dasar' => ['required', 'numeric', 'gt:0'],
             'gambar_menu' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'kategori' => ['nullable', 'string', 'max:50'],
             'tersedia' => ['nullable', 'boolean'],
             'additional_ids' => ['nullable', 'array'],
             'additional_ids.*' => ['integer', 'exists:additional_item,additional_id'],
+        ], [
+            'harga_dasar.required' => 'Harga menu wajib diisi.',
+            'harga_dasar.numeric' => 'Harga menu harus berupa angka.',
+            'harga_dasar.gt' => 'Harga menu wajib lebih dari Rp0.',
         ]);
 
         DB::transaction(function () use ($request, $validated) {
@@ -99,12 +103,16 @@ class MenuController extends Controller
         $validated = $request->validate([
             'nama_menu' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string'],
-            'harga_dasar' => ['required', 'numeric', 'min:0'],
+            'harga_dasar' => ['required', 'numeric', 'gt:0'],
             'gambar_menu' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'kategori' => ['nullable', 'string', 'max:50'],
             'tersedia' => ['nullable', 'boolean'],
             'additional_ids' => ['nullable', 'array'],
             'additional_ids.*' => ['integer', 'exists:additional_item,additional_id'],
+        ], [
+            'harga_dasar.required' => 'Harga menu wajib diisi.',
+            'harga_dasar.numeric' => 'Harga menu harus berupa angka.',
+            'harga_dasar.gt' => 'Harga menu wajib lebih dari Rp0.',
         ]);
 
         DB::transaction(function () use ($request, $validated, $menu) {

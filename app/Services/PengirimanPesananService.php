@@ -124,12 +124,6 @@ final class PengirimanPesananService
             ]);
         }
 
-        if (mb_strlen($tautan) > 255) {
-            throw ValidationException::withMessages([
-                'tautan_pengiriman' => 'Link jasa pengiriman maksimal 255 karakter.',
-            ]);
-        }
-
         return $tautan;
     }
 }

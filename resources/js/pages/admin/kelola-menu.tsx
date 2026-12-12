@@ -55,7 +55,7 @@ const DEFAULT_MENU_IMAGE = "/images/strawberry-shortcake.png";
 const EMPTY_FORM: MenuFormState = {
     name: "",
     description: "",
-    priceInput: "0",
+    priceInput: "",
     category: "",
     image: "",
 };
@@ -238,6 +238,11 @@ export default function KelolaMenu({
         }
 
         const price = parsePrice(form.priceInput);
+        if (price <= 0) {
+            setFormError("Harga menu wajib diisi.");
+            return;
+        }
+
         setFormError(null);
 
         const payload: Record<string, unknown> = {
@@ -781,6 +786,8 @@ export default function KelolaMenu({
                                     <input
                                         id="menu-price-input"
                                         type="text"
+                                        inputMode="numeric"
+                                        placeholder="Contoh: 50000"
                                         value={form.priceInput}
                                         onChange={(e) =>
                                             setForm((prev) => ({
@@ -789,6 +796,14 @@ export default function KelolaMenu({
                                             }))
                                         }
                                         onBlur={() => {
+                                            if (
+                                                !form.priceInput.replace(
+                                                    /\D/g,
+                                                    "",
+                                                )
+                                            ) {
+                                                return;
+                                            }
                                             const parsed = parsePrice(
                                                 form.priceInput,
                                             );

@@ -192,17 +192,21 @@ class PengirimanPesananTest extends PembayaranTestCase
         }
     }
 
-    public function test_tautan_pengiriman_maksimal_255_karakter(): void
+    public function test_tautan_pengiriman_panjang_diterima_tanpa_batas_255_karakter(): void
     {
         $pesanan = $this->pesananDiproses($this->pembeli());
+        $tautan = 'https://s.shopee.co.id/'.str_repeat('a', 3000);
 
         $this->actingAs($this->admin())
             ->post(route('admin.daftar-pesanan.kirim', $pesanan), [
-                'tautan_pengiriman' => 'https://example.com/'.str_repeat('a', 300),
+                'tautan_pengiriman' => $tautan,
             ])
-            ->assertSessionHasErrors('tautan_pengiriman');
+            ->assertSessionHasNoErrors();
 
-        $this->assertSame('Diproses', $pesanan->fresh()->status);
+        $pesanan->refresh();
+
+        $this->assertSame('Dikirim', $pesanan->status);
+        $this->assertSame($tautan, $pesanan->tautan_pengiriman);
     }
 
     public function test_duplicate_kirim_dan_selesai_tidak_menambah_history_ganda(): void

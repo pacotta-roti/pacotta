@@ -406,7 +406,7 @@ Semua perhitungan memakai `Asia/Jakarta`.
 - `kirim`, atomic + lock + recheck `Diproses`, payment `Valid`, order metode:
     - `delivery`: `tautan_pengiriman` validated; `Dikirim`;
     - `pick_up`: `Diambil`, no tracking required; `tautan_pengiriman` left null.
-- `tautan_pengiriman` max 255; `url`; optional only if delivery not possible; no Shopee API integration; no trusting `metode` / `status` from client.
+- `tautan_pengiriman` tanpa batas panjang aplikasi (kolom `TEXT`); `url`; optional only if delivery not possible; no Shopee API integration; no trusting `metode` / `status` from client.
 - `selesai`, atomic + lock + recheck `Dikirim` / `Diambil` based actual order; `Selesai`.
 - Correct `$statuses`.
 - `mapPesananToArray`, `show`: add `tautan_pengiriman`, payment attempts sorted newest; `bukti_url`, `divalidasi_pada`, `catatan_validasi`, `admin_id`, `diunggah_pada`, `metode_bayar`, `status_validasi`; don't return raw `file_bukti`; don't treat `nominal_pembayaran` / `referensi_transaksi`; custom `foto_referensi_url`; total + provisional/final fields if needed.
