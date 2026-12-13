@@ -1,6 +1,7 @@
 // src/components/ecommerce/CartItem.tsx
 import { Check, Eye, FileText, Minus, Plus } from 'lucide-react';
 import React, { useRef, useState } from 'react';
+import { CustomCharacterPriceNote } from '@/components/ecommerce/CustomCharacterPriceNote';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { formatRupiah } from '@/data/dummy';
 import type { CartItem as CartItemType, CartAdditional } from '@/types';
@@ -233,6 +234,8 @@ export function CartItem({
                             Hapus
                         </button>
                     </div>
+
+                    <CustomCharacterPriceNote className="mt-2.5" />
 
                     {referenceError && (
                         <p

@@ -2,6 +2,8 @@
 import React, { useRef, useState } from 'react';
 import { ArrowRight, Check, Minus, Plus, Upload, X } from 'lucide-react';
 
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { CustomCharacterPriceNote } from '@/components/ecommerce/CustomCharacterPriceNote';
 import type { AdditionalOption, CatalogProduct } from '@/types/product';
 
 import { formatRupiah } from '@/lib/format';
@@ -201,14 +203,16 @@ export function CustomizationPanel({
                             const checked = selectedAdditionalItemIds.includes(
                                 additional.id,
                             );
+                            const checkboxId = `additional-${additional.id}`;
 
                             return (
-                                <label
+                                <div
                                     key={additional.id}
-                                    className="flex cursor-pointer items-center justify-between py-1 select-none"
+                                    className="flex items-center justify-between gap-3 py-1"
                                 >
-                                    <span className="flex items-center gap-3">
+                                    <span className="flex min-w-0 items-center gap-3">
                                         <input
+                                            id={checkboxId}
                                             type="checkbox"
                                             checked={checked}
                                             onChange={() =>
@@ -219,17 +223,27 @@ export function CustomizationPanel({
                                             className="h-4 w-4 cursor-pointer rounded accent-[#D91B5C]"
                                         />
 
-                                        <span className="text-xs font-medium text-[#1E1E1E]">
+                                        <label
+                                            htmlFor={checkboxId}
+                                            className="cursor-pointer text-xs font-medium text-[#1E1E1E] select-none"
+                                        >
                                             {additional.label}
-                                        </span>
+                                        </label>
+
+                                        {additional.description && (
+                                            <InfoTooltip
+                                                label={additional.label}
+                                                content={additional.description}
+                                            />
+                                        )}
                                     </span>
 
-                                    <span className="text-xs text-[#8A8A8E]">
+                                    <span className="shrink-0 text-xs text-[#8A8A8E]">
                                         {additional.price > 0
                                             ? `+${formatRupiah(additional.price)}`
                                             : 'Gratis'}
                                     </span>
-                                </label>
+                                </div>
                             );
                         })
                     ) : (
@@ -274,6 +288,8 @@ export function CustomizationPanel({
                         )}
                     </button>
                 </div>
+
+                <CustomCharacterPriceNote className="mt-2" />
 
                 {enableCustomDesign && (
                     <div className="mt-3">

@@ -1,5 +1,6 @@
 // src/components/ecommerce/OrderSummaryCard.tsx
 import { ArrowRight } from 'lucide-react';
+import { CustomCharacterPriceNote } from '@/components/ecommerce/CustomCharacterPriceNote';
 import { formatRupiah } from '@/data/dummy';
 import type { CartItem } from '@/types';
 
@@ -30,6 +31,9 @@ export function OrderSummaryCard({
 
     const grandSubtotal = baseSubtotal + additionalSubtotal;
     const isEmpty = items.length === 0;
+    const hasCustomCharacter = items.some(
+        (item) => item.customReference != null || item.customDesign === true,
+    );
 
     return (
         <div className="lg:sticky lg:top-24">
@@ -145,6 +149,8 @@ export function OrderSummaryCard({
                             {formatRupiah(additionalSubtotal)}
                         </span>
                     </div>
+
+                    {hasCustomCharacter && <CustomCharacterPriceNote />}
 
                     {/* Baris Total sementara (Mobile) */}
                     <div className="flex items-baseline justify-between pt-1 text-sm lg:hidden">

@@ -22,9 +22,9 @@ return [
     | Additional item prices
     |--------------------------------------------------------------------------
     |
-    | Leave a value blank until the shop confirms its price. Unconfigured
-    | additional items are inserted with price 0 but remain inactive. Set 0
-    | explicitly only when the shop confirms that the item is free.
+    | Harga additional item dari toko. Nilai yang kosong membuat item
+    | terkait tetap nonaktif sampai harganya dikonfirmasi. Set 0 hanya
+    | bila toko memastikan bahwa item tersebut gratis.
     |
     */
     'additional_item_prices' => [

@@ -28,7 +28,7 @@ class MenuSerializer
      *     category: string,
      *     customizable: bool,
      *     available: bool,
-     *     additionalItems: list<array{id: string, code: string, label: string, price: float}>
+     *     additionalItems: list<array{id: string, code: string, label: string, price: float, description: string}>
      * }
      */
     public static function product(Menu $menu): array
@@ -46,6 +46,7 @@ class MenuSerializer
                 'code' => (string) $additional->kode,
                 'label' => (string) $additional->nama_item,
                 'price' => (float) $additional->harga_default,
+                'description' => (string) ($additional->deskripsi ?? ''),
             ];
         }
 
