@@ -319,7 +319,7 @@ class MenuSeeder extends Seeder
             ]);
 
             app(MenuAdditionalItemSyncer::class)
-                ->attachAllToMenuId($menuId);
+                ->syncForMenuId($menuId);
 
             $created++;
         }

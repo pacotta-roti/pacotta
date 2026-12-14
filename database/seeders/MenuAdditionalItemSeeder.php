@@ -9,7 +9,7 @@ use Illuminate\Database\Seeder;
 class MenuAdditionalItemSeeder extends Seeder
 {
     /**
-     * Attach every fixed add-on to every menu product.
+     * Samakan additional setiap menu dengan aturan kategori.
      */
     public function run(): void
     {
@@ -20,7 +20,7 @@ class MenuAdditionalItemSeeder extends Seeder
             ->get();
 
         foreach ($menus as $menu) {
-            $syncer->attachAll($menu);
+            $syncer->syncForMenu($menu);
         }
     }
 }

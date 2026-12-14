@@ -135,7 +135,7 @@ class KelolaTokoController extends Controller
 
         $availableAdditionalItems = AdditionalItem::query()
             ->where('aktif', true)
-            ->whereIn('kode', AdditionalItem::FIXED_KODES)
+            ->whereIn('kode', AdditionalItem::ALL_KODES)
             ->orderBy('kode')
             ->get()
             ->map(fn (AdditionalItem $additional): array => [
@@ -301,7 +301,7 @@ class KelolaTokoController extends Controller
             $additionalItemsById = [];
 
             $fixedAdditionalItems = AdditionalItem::query()
-                ->whereIn('kode', AdditionalItem::FIXED_KODES)
+                ->whereIn('kode', AdditionalItem::ALL_KODES)
                 ->get();
 
             foreach ($fixedAdditionalItems as $additionalItem) {

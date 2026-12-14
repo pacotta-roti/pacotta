@@ -20,6 +20,22 @@ class AdditionalItem extends Model
         'PAPER_BAG',
     ];
 
+    public const SIMPLE_DESIGN_KODE = 'SIMPLE_DESIGN';
+
+    /**
+     * Seluruh tipe additional master, termasuk Simple design.
+     *
+     * `FIXED_KODES` sengaja dipertahankan tanpa Simple design karena migrasi
+     * historis memakai konstanta tersebut.
+     */
+    public const ALL_KODES = [
+        'LILIN',
+        'PISAU_KUE',
+        'KARTU_UCAPAN',
+        'PAPER_BAG',
+        self::SIMPLE_DESIGN_KODE,
+    ];
+
     protected $table = 'additional_item';
 
     protected $primaryKey = 'additional_id';

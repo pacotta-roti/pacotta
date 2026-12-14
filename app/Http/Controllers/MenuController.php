@@ -54,8 +54,6 @@ class MenuController extends Controller
             'gambar_menu' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'kategori' => ['nullable', 'string', 'max:50'],
             'tersedia' => ['nullable', 'boolean'],
-            'additional_ids' => ['nullable', 'array'],
-            'additional_ids.*' => ['integer', 'exists:additional_item,additional_id'],
         ], [
             'harga_dasar.required' => 'Harga menu wajib diisi.',
             'harga_dasar.numeric' => 'Harga menu harus berupa angka.',
@@ -77,7 +75,7 @@ class MenuController extends Controller
                 'tersedia' => $request->boolean('tersedia', true),
             ]);
 
-            $this->additionalItemSyncer->attachAll($menu);
+            $this->additionalItemSyncer->syncForMenu($menu);
         });
 
         return redirect()->back()->with('success', 'Menu berhasil ditambahkan.');
@@ -107,8 +105,6 @@ class MenuController extends Controller
             'gambar_menu' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'kategori' => ['nullable', 'string', 'max:50'],
             'tersedia' => ['nullable', 'boolean'],
-            'additional_ids' => ['nullable', 'array'],
-            'additional_ids.*' => ['integer', 'exists:additional_item,additional_id'],
         ], [
             'harga_dasar.required' => 'Harga menu wajib diisi.',
             'harga_dasar.numeric' => 'Harga menu harus berupa angka.',
@@ -134,8 +130,8 @@ class MenuController extends Controller
                 'tersedia' => $request->boolean('tersedia', $menu->tersedia),
             ]);
 
-            // Setiap menu selalu memiliki seluruh additional; relasi tidak dapat dikurangi.
-            $this->additionalItemSyncer->attachAll($menu);
+            // Additional mengikuti aturan eligibilitas kategori menu.
+            $this->additionalItemSyncer->syncForMenu($menu);
         });
 
         return redirect()->back()->with('success', 'Menu berhasil diperbarui.');

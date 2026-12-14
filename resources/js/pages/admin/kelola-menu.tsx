@@ -285,11 +285,6 @@ export default function KelolaMenu({
                 (item) => String(item.menu_id) === editingMenuId,
             );
             payload.tersedia = existingMenu?.tersedia ? 1 : 0;
-            if (existingMenu?.additional_items?.length) {
-                payload.additional_ids = existingMenu.additional_items.map(
-                    (item) => item.additional_id,
-                );
-            }
 
             setIsSubmitting(true);
             router.post(update.url(Number(editingMenuId)), payload as never, {
