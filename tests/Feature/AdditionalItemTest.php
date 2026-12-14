@@ -15,11 +15,17 @@ class AdditionalItemTest extends TestCase
 
     public function test_seeder_inserts_confirmed_prices_and_descriptions(): void
     {
+        // Hapus baris hasil migrasi agar jalur insert seeder benar-benar diuji.
+        AdditionalItem::query()
+            ->where('kode', AdditionalItem::SIMPLE_DESIGN_KODE)
+            ->delete();
+
         config([
             'pacotta.additional_item_prices.LILIN' => 2500,
             'pacotta.additional_item_prices.PISAU_KUE' => 3000,
             'pacotta.additional_item_prices.KARTU_UCAPAN' => 15000,
             'pacotta.additional_item_prices.PAPER_BAG' => 2000,
+            'pacotta.additional_item_prices.SIMPLE_DESIGN' => 6000,
         ]);
 
         (new AdditionalItemSeeder)->run();
@@ -29,6 +35,7 @@ class AdditionalItemTest extends TestCase
             'PISAU_KUE' => ['harga' => 3000.0, 'deskripsi' => '1pc knife and 2 mini candles'],
             'KARTU_UCAPAN' => ['harga' => 15000.0, 'deskripsi' => 'Include transparent box 20x20 cm, 2 mini candles, ribbon, and gift card'],
             'PAPER_BAG' => ['harga' => 2000.0, 'deskripsi' => '1pc mini paperbag'],
+            'SIMPLE_DESIGN' => ['harga' => 6000.0, 'deskripsi' => 'Simple design on cookie/fudgy, include text, ribbon, and gift card'],
         ];
 
         foreach ($expected as $kode => $values) {

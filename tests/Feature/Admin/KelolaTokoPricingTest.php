@@ -617,15 +617,17 @@ class KelolaTokoPricingTest extends TestCase
         $this->assertSame(1, $item->itemPesananAdditionalItem()->count());
     }
 
-    public function test_available_additional_items_contains_only_active_fixed_types(): void
+    public function test_available_additional_items_contains_only_active_types(): void
     {
-        foreach (AdditionalItem::FIXED_KODES as $kode) {
-            AdditionalItem::query()->create([
-                'kode' => $kode,
-                'nama_item' => $kode,
-                'harga_default' => '1000.00',
-                'aktif' => true,
-            ]);
+        foreach (AdditionalItem::ALL_KODES as $kode) {
+            AdditionalItem::query()->updateOrCreate(
+                ['kode' => $kode],
+                [
+                    'nama_item' => $kode,
+                    'harga_default' => '1000.00',
+                    'aktif' => true,
+                ],
+            );
         }
 
         // Jenis inactive lainnya tidak pernah diaktifkan; filter aktif + kode tetap.
@@ -635,7 +637,7 @@ class KelolaTokoPricingTest extends TestCase
             ->assertInertia(
                 fn (AssertableInertia $page) => $page
                     ->component('admin/kelola-toko')
-                    ->has('available_additional_items', count(AdditionalItem::FIXED_KODES)),
+                    ->has('available_additional_items', count(AdditionalItem::ALL_KODES)),
             );
     }
 
