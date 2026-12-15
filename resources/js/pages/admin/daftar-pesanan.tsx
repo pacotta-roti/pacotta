@@ -11,6 +11,7 @@ import {
     buildOrderWhatsAppMessage,
     buildOrderWhatsAppUrl,
 } from '@/lib/whatsapp';
+import { matchesOrderSearch } from '@/lib/orderSearch';
 
 function formatRpNoSpace(amount: number): string {
     return `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
@@ -86,7 +87,11 @@ function orderDetail(order: BackendOrder): AdminOrder {
             (sum, add) => sum + add.harga_satuan * add.jumlah,
             0,
         );
-        const customReferenceImage = custom?.foto_referensi_url;
+        const customReferenceTersedia =
+            custom?.foto_referensi_tersedia !== false;
+        const customReferenceImage = customReferenceTersedia
+            ? custom?.foto_referensi_url
+            : null;
 
         return {
             id: item.item_id,
@@ -101,15 +106,21 @@ function orderDetail(order: BackendOrder): AdminOrder {
             additionalSubtotal,
             customLabel: custom?.catatan ?? undefined,
             customPrice: custom ? custom.harga_final : undefined,
-            customReference: customReferenceImage
+            customReference: custom
                 ? {
                       title: `Custom ${item.nama_menu}`,
-                      fileLabel: 'Foto referensi custom',
-                      image: customReferenceImage,
+                      fileLabel: customReferenceTersedia
+                          ? 'Foto referensi custom'
+                          : 'Referensi tidak tersedia',
+                      image: customReferenceImage ?? undefined,
+                      tersedia: customReferenceTersedia,
                   }
                 : undefined,
         };
     });
+
+    const latestPayment = latestPembayaran(order);
+    const paymentProofTersedia = latestPayment?.bukti_tersedia !== false;
 
     return {
         id: order.id,
@@ -128,8 +139,15 @@ function orderDetail(order: BackendOrder): AdminOrder {
         shippingCost: order.biaya_pengiriman,
         extraCost: order.biaya_tambahan,
         items,
-        paymentProofUrl: latestPembayaran(order)?.bukti_url ?? null,
-        paymentProofIsPdf: latestPembayaran(order)?.bukti_is_pdf ?? false,
+        paymentProofUrl: paymentProofTersedia
+            ? (latestPayment?.bukti_url ?? null)
+            : null,
+        paymentProofIsPdf: latestPayment?.bukti_is_pdf ?? false,
+        paymentProofUnavailable:
+            latestPayment !== null && !paymentProofTersedia,
+        cancellationReason: order.alasan_pembatalan,
+        cancellationActor: order.dibatalkan_oleh,
+        cancelledAt: order.dibatalkan_pada,
         trackingLink: order.tautan_pengiriman ?? undefined,
     };
 }
@@ -156,6 +174,7 @@ interface BackendPaymentAttempt {
     admin_id: number | null;
     bukti_url: string;
     bukti_is_pdf?: boolean;
+    bukti_tersedia?: boolean;
 }
 
 interface BackendOrderItem {
@@ -175,6 +194,7 @@ interface BackendOrderItem {
         custom_id: string;
         foto_referensi_path: string | null;
         foto_referensi_url: string | null;
+        foto_referensi_tersedia?: boolean;
         catatan: string | null;
         harga_final: number | null;
         ditetapkan_pada: string | null;
@@ -201,6 +221,7 @@ export interface BackendOrder {
     dibayar_pada: string | null;
     dibatalkan_pada: string | null;
     dibatalkan_oleh: string | null;
+    alasan_pembatalan: string | null;
     admin_finalisasi_id: number | null;
     tautan_pengiriman: string | null;
     pembayaran?: BackendPaymentAttempt[];
@@ -241,13 +262,8 @@ function filterOrders(
     searchQuery: string,
     statusFilter: string | null,
 ): BackendOrder[] {
-    const q = searchQuery.trim().toLowerCase();
-
     return orders.filter((order) => {
-        const matchesSearch =
-            !q ||
-            order.customer_name.toLowerCase().includes(q) ||
-            order.order_number.toLowerCase().includes(q);
+        const matchesSearch = matchesOrderSearch(order, searchQuery);
         const matchesStatus =
             statusFilter === null || order.status === statusFilter;
 
@@ -352,6 +368,8 @@ export default function DaftarPesanan() {
     const [shipModalOrder, setShipModalOrder] = useState<BackendOrder | null>(
         null,
     );
+    const [shipError, setShipError] = useState<string | null>(null);
+    const [isShipping, setIsShipping] = useState(false);
     const [paymentRejectModal, setPaymentRejectModal] = useState<{
         id: string;
         orderNumber: string;
@@ -487,6 +505,9 @@ export default function DaftarPesanan() {
     const handleShip = (orderId: string, trackingLink: string) => {
         const pickUp = shipModalOrder?.delivery_type === 'pick_up';
 
+        setShipError(null);
+        setIsShipping(true);
+
         router.post(
             `/admin/daftar-pesanan/${encodeURIComponent(orderId)}/kirim`,
             {
@@ -496,6 +517,7 @@ export default function DaftarPesanan() {
                 preserveScroll: true,
                 onSuccess: () => {
                     setShipModalOrder(null);
+                    setShipError(null);
                     showToast(
                         pickUp
                             ? 'Pesanan ditandai Siap Diambil.'
@@ -503,9 +525,20 @@ export default function DaftarPesanan() {
                     );
                 },
                 onError: (errors) => {
-                    showToast(
+                    setShipError(
                         validationError(errors, 'Gagal mengirim pesanan.'),
                     );
+                },
+                onHttpException: () => {
+                    setShipError('Server gagal mengirim pesanan. Coba lagi.');
+                },
+                onNetworkError: () => {
+                    setShipError(
+                        'Koneksi gagal saat mengirim pesanan. Coba lagi.',
+                    );
+                },
+                onFinish: () => {
+                    setIsShipping(false);
                 },
             },
         );
@@ -584,7 +617,10 @@ export default function DaftarPesanan() {
             return (
                 <button
                     type="button"
-                    onClick={() => setShipModalOrder(order)}
+                    onClick={() => {
+                        setShipError(null);
+                        setShipModalOrder(order);
+                    }}
                     className="inline-flex cursor-pointer items-center rounded-lg bg-[#D91B5C] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#BE164F]"
                 >
                     Kirim pesanan
@@ -661,7 +697,10 @@ export default function DaftarPesanan() {
             return (
                 <button
                     type="button"
-                    onClick={() => setShipModalOrder(order)}
+                    onClick={() => {
+                        setShipError(null);
+                        setShipModalOrder(order);
+                    }}
                     className="inline-flex w-full cursor-pointer items-center justify-center rounded-xl bg-[#D91B5C] px-4 py-2 text-xs font-semibold text-white"
                 >
                     Kirim pesanan
@@ -842,7 +881,7 @@ export default function DaftarPesanan() {
                         <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#A39B9E]" />
                         <input
                             type="text"
-                            placeholder="Cari nama pembeli atau ID pesanan..."
+                            placeholder="Cari nama pembeli, ID pesanan, atau nomor WhatsApp..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="w-full rounded-xl border border-[#F5ECEF] bg-white py-3 pr-4 pl-10 text-xs text-[#1E1E1E] placeholder:text-[#A39B9E] focus:border-[#D91B5C] focus:outline-none"
@@ -1222,8 +1261,14 @@ export default function DaftarPesanan() {
 
             <ShipOrderModal
                 order={shipModalOrder ? orderDetail(shipModalOrder) : null}
-                onClose={() => setShipModalOrder(null)}
+                onClose={() => {
+                    setShipModalOrder(null);
+                    setShipError(null);
+                }}
                 onShip={handleShip}
+                serverError={shipError}
+                onLinkChange={() => setShipError(null)}
+                submitting={isShipping}
             />
 
             <OrderDetailModal

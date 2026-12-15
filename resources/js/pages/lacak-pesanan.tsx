@@ -120,8 +120,8 @@ function inertiaErrorMessage(
     return fallback;
 }
 
-function qrisImageSource(path: string | undefined): string {
-    if (!path) return '/images/qris.png';
+function qrisImageSource(path: string | undefined): string | null {
+    if (!path) return null;
     return path.startsWith('/') ? path : `/${path}`;
 }
 
@@ -500,12 +500,37 @@ function TrackedOrderDetail({
     const isCompactRightCard =
         panel === 'dibuat' || panel === 'diterima' || cancelled;
 
+    const qrisInstruction = paymentMethods.find(
+        (method) => method.metode_bayar === 'QRIS',
+    );
+    const bcaInstruction = paymentMethods.find(
+        (method) => method.metode_bayar === 'BCA_TRANSFER',
+    );
+    const qrisTersedia = Boolean(qrisInstruction);
+    const bcaTersedia = Boolean(bcaInstruction);
+    const qrisImage = qrisImageSource(qrisInstruction?.qr_image_path);
+
     const [paymentMethod, setPaymentMethod] =
-        React.useState<PaymentMethodTab>('qris');
+        React.useState<PaymentMethodTab | null>(
+            qrisTersedia ? 'qris' : bcaTersedia ? 'bca' : null,
+        );
+    const [qrisImageGagal, setQrisImageGagal] = React.useState(false);
     const [proofFile, setProofFile] = React.useState<File | null>(null);
     const [proofError, setProofError] = React.useState<string | null>(null);
     const [isUploadingProof, setIsUploadingProof] = React.useState(false);
     const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+    React.useEffect(() => {
+        if (paymentMethod === 'qris' && !qrisTersedia) {
+            setPaymentMethod(bcaTersedia ? 'bca' : null);
+        } else if (paymentMethod === 'bca' && !bcaTersedia) {
+            setPaymentMethod(qrisTersedia ? 'qris' : null);
+        }
+    }, [paymentMethod, qrisTersedia, bcaTersedia]);
+
+    React.useEffect(() => {
+        setQrisImageGagal(false);
+    }, [qrisInstruction?.qr_image_path]);
 
     const paymentAttempts = [...(order.paymentAttempts ?? [])].sort((a, b) => {
         const aId = Number(a.pembayaranId);
@@ -522,17 +547,11 @@ function TrackedOrderDetail({
     const paymentExpired = isPastDeadline(order.batasPembayaranPada);
     const canUploadProof =
         order.status === 'Diterima' &&
+        paymentMethod !== null &&
         !paymentPending &&
         !paymentValid &&
         !paymentExpired &&
         (!latestPayment || paymentRejected);
-
-    const qrisInstruction = paymentMethods.find(
-        (method) => method.metode_bayar === 'QRIS',
-    );
-    const bcaInstruction = paymentMethods.find(
-        (method) => method.metode_bayar === 'BCA_TRANSFER',
-    );
 
     const [isCancelModalOpen, setIsCancelModalOpen] = React.useState(false);
     const [isCancelling, setIsCancelling] = React.useState(false);
@@ -559,7 +578,7 @@ function TrackedOrderDetail({
     };
 
     const handleUploadProof = () => {
-        if (!proofFile || !canUploadProof) return;
+        if (!proofFile || !canUploadProof || paymentMethod === null) return;
 
         setIsUploadingProof(true);
         setProofError(null);
@@ -704,8 +723,12 @@ function TrackedOrderDetail({
                         <div className="mt-5 grid grid-cols-2 gap-1.5 rounded-2xl bg-[#FDF2F5] p-1.5">
                             <button
                                 type="button"
-                                onClick={() => setPaymentMethod('bca')}
-                                className={`flex cursor-pointer items-center justify-center rounded-xl py-3 transition ${
+                                disabled={!bcaTersedia}
+                                aria-disabled={!bcaTersedia}
+                                onClick={() => {
+                                    if (bcaTersedia) setPaymentMethod('bca');
+                                }}
+                                className={`flex items-center justify-center rounded-xl py-3 transition disabled:cursor-not-allowed disabled:opacity-50 ${
                                     paymentMethod === 'bca'
                                         ? 'border border-[#F5DCE3] bg-white shadow-2xs'
                                         : 'bg-transparent hover:bg-white/50'
@@ -720,8 +743,12 @@ function TrackedOrderDetail({
 
                             <button
                                 type="button"
-                                onClick={() => setPaymentMethod('qris')}
-                                className={`flex cursor-pointer items-center justify-center rounded-xl py-3 transition ${
+                                disabled={!qrisTersedia}
+                                aria-disabled={!qrisTersedia}
+                                onClick={() => {
+                                    if (qrisTersedia) setPaymentMethod('qris');
+                                }}
+                                className={`flex items-center justify-center rounded-xl py-3 transition disabled:cursor-not-allowed disabled:opacity-50 ${
                                     paymentMethod === 'qris'
                                         ? 'border border-[#F5DCE3] bg-white shadow-2xs'
                                         : 'bg-transparent hover:bg-white/50'
@@ -734,6 +761,17 @@ function TrackedOrderDetail({
                                 />
                             </button>
                         </div>
+
+                        {(!qrisTersedia || !bcaTersedia) && (
+                            <div className="mt-2 space-y-1 text-[11px] leading-relaxed text-[#706F6C]">
+                                {!qrisTersedia && (
+                                    <p>QRIS belum dikonfigurasi.</p>
+                                )}
+                                {!bcaTersedia && (
+                                    <p>Transfer BCA belum dikonfigurasi.</p>
+                                )}
+                            </div>
+                        )}
 
                         {/* Detail Rekening BCA atau QRIS Statis */}
                         {paymentMethod === 'bca' ? (
@@ -756,20 +794,35 @@ function TrackedOrderDetail({
                                     </>
                                 ) : (
                                     <p className="text-xs text-[#706F6C]">
-                                        Detail rekening BCA belum dikonfigurasi
-                                        admin.
+                                        Transfer BCA belum dikonfigurasi.
                                     </p>
                                 )}
                             </div>
+                        ) : paymentMethod === 'qris' ? (
+                            qrisImage && !qrisImageGagal ? (
+                                <div className="mt-4 flex items-center justify-center rounded-2xl bg-[#FDF2F5] p-6 sm:p-8">
+                                    <img
+                                        src={qrisImage}
+                                        alt="QRIS Statis Pacotta"
+                                        onError={() => setQrisImageGagal(true)}
+                                        className="max-h-[420px] w-auto rounded-xl object-contain"
+                                    />
+                                </div>
+                            ) : (
+                                <div className="mt-4 rounded-2xl border border-[#F5DCE3] bg-white px-6 py-9 text-center">
+                                    <p className="text-xs text-[#706F6C]">
+                                        {qrisImageGagal
+                                            ? 'Gambar QRIS tidak tersedia.'
+                                            : 'QRIS belum dikonfigurasi.'}
+                                    </p>
+                                </div>
+                            )
                         ) : (
-                            <div className="mt-4 flex items-center justify-center rounded-2xl bg-[#FDF2F5] p-6 sm:p-8">
-                                <img
-                                    src={qrisImageSource(
-                                        qrisInstruction?.qr_image_path,
-                                    )}
-                                    alt="QRIS Statis Pacotta"
-                                    className="max-h-[420px] w-auto rounded-xl object-contain"
-                                />
+                            <div className="mt-4 rounded-2xl border border-[#F5DCE3] bg-white px-6 py-9 text-center">
+                                <p className="text-xs text-[#706F6C]">
+                                    Metode pembayaran belum dikonfigurasi.
+                                    Hubungi admin.
+                                </p>
                             </div>
                         )}
 

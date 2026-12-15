@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Storage;
 
 class BuktiPembayaranAccessTest extends PembayaranTestCase
 {
+    private const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
     private string $path = 'bukti-pembayaran/akses/bukti.png';
 
     protected function setUp(): void
@@ -15,7 +17,10 @@ class BuktiPembayaranAccessTest extends PembayaranTestCase
         parent::setUp();
 
         Storage::fake('local');
-        Storage::disk('local')->put($this->path, 'isi-bukti');
+        Storage::disk('local')->put(
+            $this->path,
+            base64_decode(self::PNG_1PX),
+        );
     }
 
     public function test_pemilik_pesanan_dapat_melihat_bukti(): void
@@ -58,6 +63,24 @@ class BuktiPembayaranAccessTest extends PembayaranTestCase
 
         $this->actingAs($pembeli)
             ->get(route('pembayaran.bukti.show', [$pesanan, $pembayaran]))
+            ->assertNotFound();
+    }
+
+    public function test_bukti_rusak_tidak_dilayani_sebagai_gambar(): void
+    {
+        Storage::disk('local')->put(
+            'bukti-pembayaran/akses/rusak.jpg',
+            'INI BUKAN GAMBAR VALID',
+        );
+
+        $pesanan = $this->pesanan($this->pembeli());
+        $pembayaran = $this->pembayaran(
+            $pesanan,
+            'bukti-pembayaran/akses/rusak.jpg',
+        );
+
+        $this->actingAs($this->admin())
+            ->get(route('admin.pembayaran.bukti', $pembayaran))
             ->assertNotFound();
     }
 

@@ -18,6 +18,8 @@ export type CartReference = {
     url: string;
     name: string;
     isImage: boolean;
+    /** False bila berkas hilang/rusak; UI wajib menampilkan pesan. */
+    tersedia?: boolean;
 };
 
 export type CartItem = {

@@ -5,10 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\AdditionalItem;
 use App\Models\Menu;
 use App\Services\MenuAdditionalItemSyncer;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class MenuController extends Controller
 {
@@ -19,7 +22,7 @@ class MenuController extends Controller
     /**
      * Menampilkan daftar menu beserta additional item yang terhubung.
      */
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $query = Menu::with('additionalItems')
             ->orderByDesc('created_at');
@@ -45,7 +48,7 @@ class MenuController extends Controller
     /**
      * Menyimpan menu baru + relasi menu_additional_item.
      */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'nama_menu' => ['required', 'string', 'max:100'],
@@ -84,7 +87,7 @@ class MenuController extends Controller
     /**
      * Menampilkan detail satu menu (untuk modal edit / detail).
      */
-    public function show(Menu $menu)
+    public function show(Menu $menu): JsonResponse
     {
         $menu->load('additionalItems');
 
@@ -96,7 +99,7 @@ class MenuController extends Controller
     /**
      * Memperbarui data menu yang sudah ada.
      */
-    public function update(Request $request, Menu $menu)
+    public function update(Request $request, Menu $menu): RedirectResponse
     {
         $validated = $request->validate([
             'nama_menu' => ['required', 'string', 'max:100'],
@@ -140,7 +143,7 @@ class MenuController extends Controller
     /**
      * Toggle cepat status ketersediaan menu (tersedia: 1 / 0).
      */
-    public function toggleTersedia(Menu $menu)
+    public function toggleTersedia(Menu $menu): RedirectResponse
     {
         $menu->update([
             'tersedia' => ! $menu->tersedia,
@@ -152,7 +155,7 @@ class MenuController extends Controller
     /**
      * Menghapus menu (Soft Delete mengisi kolom deleted_at).
      */
-    public function destroy(Menu $menu)
+    public function destroy(Menu $menu): RedirectResponse
     {
         $menu->delete();
 

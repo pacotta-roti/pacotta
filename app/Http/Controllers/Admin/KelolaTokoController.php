@@ -11,6 +11,8 @@ use App\Models\Pesanan;
 use App\Models\RiwayatStatusPesanan;
 use App\Models\User;
 use App\Support\BatasPembayaran;
+use App\Support\BerkasPrivat;
+use App\Support\Kontak;
 use App\Support\Money;
 use App\Support\Waktu;
 use Illuminate\Http\RedirectResponse;
@@ -40,11 +42,16 @@ class KelolaTokoController extends Controller
             ->orderByDesc('created_at');
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
+            $search = trim((string) $request->search);
+            $phoneSearch = Kontak::untukPencarian($search);
+
+            $query->where(function ($q) use ($search, $phoneSearch) {
                 $q->where('nomor_pesanan', 'like', '%'.$search.'%')
-                    ->orWhere('nama_pembeli', 'like', '%'.$search.'%')
-                    ->orWhere('kontak_pembeli', 'like', '%'.$search.'%');
+                    ->orWhere('nama_pembeli', 'like', '%'.$search.'%');
+
+                if ($phoneSearch !== null) {
+                    $q->orWhere('kontak_pembeli', 'like', '%'.$phoneSearch.'%');
+                }
             });
         }
 
@@ -69,6 +76,12 @@ class KelolaTokoController extends Controller
                 );
 
                 $custom = $item->customKarakter;
+                $customReferenceMime = $custom !== null
+                    ? BerkasPrivat::mimeType(
+                        (string) $custom->foto_referensi_path,
+                        'custom-karakter/',
+                    )
+                    : null;
 
                 return [
                     'item_id' => (string) $item->item_id,
@@ -84,6 +97,7 @@ class KelolaTokoController extends Controller
                         'foto_referensi_url' => is_string($custom->foto_referensi_path) && $custom->foto_referensi_path !== ''
                             ? route('admin.custom-karakter.foto', $custom->custom_id)
                             : null,
+                        'foto_referensi_tersedia' => $customReferenceMime !== null,
                         'catatan' => $custom->catatan,
                         'harga_final' => $custom->harga_final !== null
                             ? (float) $custom->harga_final

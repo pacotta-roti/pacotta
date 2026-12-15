@@ -11,7 +11,7 @@ class ProductImageController extends Controller
     {
         // Hanya izinkan PNG, JPG, dan JPEG.
         abort_unless(
-            preg_match('/\A[A-Za-z0-9_-]+\.(?:png|jpe?g)\z/i', $filename),
+            preg_match('/\A[A-Za-z0-9_-]+\.(?:png|jpe?g)\z/i', $filename) === 1,
             404
         );
 

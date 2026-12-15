@@ -19,6 +19,7 @@ import {
     buildOrderWhatsAppMessage,
     buildOrderWhatsAppUrl,
 } from '@/lib/whatsapp';
+import { matchesOrderSearch } from '@/lib/orderSearch';
 
 export interface KelolaTokoAdditionalItem {
     additional_id: string;
@@ -31,6 +32,7 @@ export interface KelolaTokoCustomKarakter {
     custom_id: string;
     foto_referensi_path: string | null;
     foto_referensi_url: string | null;
+    foto_referensi_tersedia?: boolean;
     catatan: string | null;
     harga_final: number | null;
     ditetapkan_pada: string | null;
@@ -121,7 +123,11 @@ export function orderDetail(order: KelolaTokoOrder): AdminOrder {
         shippingCost: order.biaya_pengiriman,
         extraCost: order.biaya_tambahan,
         items: order.items.map((item) => {
-            const customReferenceUrl = item.custom_karakter?.foto_referensi_url;
+            const customReferenceTersedia =
+                item.custom_karakter?.foto_referensi_tersedia !== false;
+            const customReferenceUrl = customReferenceTersedia
+                ? item.custom_karakter?.foto_referensi_url
+                : null;
 
             return {
                 id: item.item_id,
@@ -136,11 +142,14 @@ export function orderDetail(order: KelolaTokoOrder): AdminOrder {
                 customLabel: item.custom_karakter
                     ? (item.custom_karakter.catatan ?? undefined)
                     : undefined,
-                customReference: customReferenceUrl
+                customReference: item.custom_karakter
                     ? {
                           title: `Custom ${item.nama_menu}`,
-                          fileLabel: 'Foto referensi custom',
-                          image: customReferenceUrl,
+                          fileLabel: customReferenceTersedia
+                              ? 'Foto referensi custom'
+                              : 'Referensi tidak tersedia',
+                          image: customReferenceUrl ?? undefined,
+                          tersedia: customReferenceTersedia,
                       }
                     : undefined,
             };
@@ -166,6 +175,7 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
         useState<KelolaTokoOrder | null>(null);
     const [proofs] = useState<PaymentProofReview[]>([]);
     const [toastMessage, setToastMessage] = useState<string | null>(null);
+    const [confirmError, setConfirmError] = useState<string | null>(null);
 
     const showToast = (msg: string) => {
         setToastMessage(msg);
@@ -176,11 +186,7 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
 
     const filteredOrders = useMemo(() => {
         return incomingOrders.filter((order) => {
-            const q = searchQuery.trim().toLowerCase();
-            const matchesSearch =
-                !q ||
-                order.customer_name.toLowerCase().includes(q) ||
-                order.order_number.toLowerCase().includes(q);
+            const matchesSearch = matchesOrderSearch(order, searchQuery);
             const matchesStatus =
                 statusFilter === 'Semua status' ||
                 order.status === statusFilter;
@@ -194,6 +200,8 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
     ) => {
         const target = incomingOrders.find((o) => o.id === orderId);
 
+        setConfirmError(null);
+
         router.post(
             `/admin/kelola-toko/${encodeURIComponent(orderId)}/konfirmasi`,
             { action: 'konfirmasi', ...payload },
@@ -201,13 +209,24 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
                 preserveScroll: true,
                 onSuccess: () => {
                     setConfirmModalOrder(null);
+                    setConfirmError(null);
                     showToast(
                         `${target?.order_number ?? orderId} dikonfirmasi dan diteruskan ke Daftar pesanan.`,
                     );
                 },
                 onError: (errors) => {
-                    showToast(
+                    setConfirmError(
                         firstError(errors, 'Gagal mengonfirmasi pesanan.'),
+                    );
+                },
+                onHttpException: () => {
+                    setConfirmError(
+                        'Server gagal mengonfirmasi pesanan. Coba lagi.',
+                    );
+                },
+                onNetworkError: () => {
+                    setConfirmError(
+                        'Koneksi gagal saat mengonfirmasi pesanan. Coba lagi.',
                     );
                 },
             },
@@ -245,6 +264,7 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
     const handleReviewConfirm = () => {
         if (!reviewOrder) return;
         setReviewOpen(false);
+        setConfirmError(null);
         setConfirmModalOrder(reviewOrder);
     };
 
@@ -352,7 +372,7 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
                             <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#A39B9E]" />
                             <input
                                 type="text"
-                                placeholder="Cari nama pembeli atau ID pesanan..."
+                                placeholder="Cari nama pembeli, ID pesanan, atau nomor WhatsApp..."
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 className="w-full rounded-xl border border-[#F5ECEF] bg-white py-3 pr-4 pl-10 text-xs text-[#1E1E1E] placeholder:text-[#A39B9E] focus:border-[#D91B5C] focus:outline-none"
@@ -553,7 +573,7 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
                     </div>
 
                     <div className="divide-y divide-[#F8EEF1]">
-                        {incomingOrders.map((order) => {
+                        {filteredOrders.map((order) => {
                             const isHighlighted =
                                 reviewOpen && reviewOrder?.id === order.id;
 
@@ -818,8 +838,12 @@ export default function KelolaToko({ orders }: KelolaTokoProps) {
             {/* Modal Tentukan Tagihan Akhir */}
             <ConfirmFinalBillModal
                 order={confirmModalOrder}
-                onClose={() => setConfirmModalOrder(null)}
+                onClose={() => {
+                    setConfirmModalOrder(null);
+                    setConfirmError(null);
+                }}
                 onConfirm={handleConfirmBill}
+                error={confirmError}
             />
 
             {/* Modal Tambah Alasan Penolakan */}

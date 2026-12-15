@@ -24,6 +24,7 @@ function order(status: string): BackendOrder {
         dibayar_pada: null,
         dibatalkan_pada: null,
         dibatalkan_oleh: null,
+        alasan_pembatalan: null,
         admin_finalisasi_id: null,
         tautan_pengiriman: null,
         pembayaran: [],

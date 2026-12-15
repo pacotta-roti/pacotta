@@ -58,6 +58,16 @@ class MetodePembayaranServiceTest extends TestCase
         $this->assertSame([], (new MetodePembayaranService)->daftar());
     }
 
+    public function test_qris_dengan_berkas_gambar_hilang_tidak_ditampilkan(): void
+    {
+        $this->aturKonfigurasi([
+            'qris_image_path' => 'images/qris-tidak-ada.png',
+        ]);
+
+        $this->assertSame([], (new MetodePembayaranService)->daftar());
+        $this->assertNull((new MetodePembayaranService)->instruksi('QRIS'));
+    }
+
     public function test_metode_tidak_dikenal_mengembalikan_null(): void
     {
         $this->aturKonfigurasi([

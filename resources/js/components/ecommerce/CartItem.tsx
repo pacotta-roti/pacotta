@@ -95,6 +95,7 @@ export function CartItem({
 
     const additionalSummary = item.additional.map((a) => a.label).join(' · ');
     const customReference = item.customReference ?? null;
+    const customReferenceTersedia = customReference?.tersedia !== false;
 
     // Additional per produk dari DB; tidak ada fallback dummy.
     const availableAdditional: CartAdditional[] =
@@ -172,7 +173,11 @@ export function CartItem({
                     aria-label="Referensi custom karakter"
                 >
                     <div className="flex items-start gap-3">
-                        {customReference.isImage ? (
+                        {!customReferenceTersedia ? (
+                            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-[#FDF2F5] text-[#D91B5C]">
+                                <FileText className="h-7 w-7" />
+                            </div>
+                        ) : customReference.isImage ? (
                             <a
                                 href={customReference.url}
                                 target="_blank"
@@ -199,21 +204,30 @@ export function CartItem({
                             <p className="mt-1 truncate text-[11px] text-[#8A8A8E]">
                                 {customReference.name}
                             </p>
-                            <p className="mt-1 text-[10px] leading-tight text-[#9A9A9A]">
-                                JPG, JPEG, PNG, atau PDF · Maksimal 5 MB
-                            </p>
+                            {customReferenceTersedia ? (
+                                <p className="mt-1 text-[10px] leading-tight text-[#9A9A9A]">
+                                    JPG, JPEG, PNG, atau PDF · Maksimal 5 MB
+                                </p>
+                            ) : (
+                                <p className="mt-1 text-[10px] leading-tight font-medium text-[#D91B5C]">
+                                    Referensi tidak tersedia. Unggah ulang
+                                    berkas.
+                                </p>
+                            )}
                         </div>
                     </div>
 
                     <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[#F7E5EC] pt-3 text-[11px]">
-                        <a
-                            href={customReference.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="cursor-pointer font-medium text-[#D91B5C] hover:underline"
-                        >
-                            Lihat
-                        </a>
+                        {customReferenceTersedia && (
+                            <a
+                                href={customReference.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="cursor-pointer font-medium text-[#D91B5C] hover:underline"
+                            >
+                                Lihat
+                            </a>
+                        )}
                         <button
                             type="button"
                             onClick={() =>

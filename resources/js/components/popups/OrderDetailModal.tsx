@@ -352,6 +352,19 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                     </div>
                 </div>
 
+                {/* Bukti Pembayaran: berkas tercatat tetapi tidak dapat dibaca. */}
+                {order.paymentProofUnavailable && !order.paymentProofUrl && (
+                    <div className="mt-4 rounded-2xl border border-[#F5E3EA] bg-white p-4">
+                        <h3 className="text-xs font-bold text-[#1E1E1E] sm:text-sm">
+                            Bukti pembayaran
+                        </h3>
+                        <p className="mt-2 rounded-xl border border-[#F3DCE4] bg-[#FDF2F5] px-3 py-2 text-[11px] font-medium text-[#D91B5C]">
+                            Berkas bukti pembayaran tidak tersedia atau rusak.
+                            Minta pembeli mengunggah ulang.
+                        </p>
+                    </div>
+                )}
+
                 {/* Bukti Pembayaran: hanya tampil bila memang sudah ada. */}
                 {order.paymentProofUrl && (
                     <div className="mt-4 rounded-2xl border border-[#F5E3EA] bg-white p-4">
@@ -382,6 +395,29 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                                 </div>
                             )}
                         </div>
+                    </div>
+                )}
+
+                {/* Alasan pembatalan (pembeli/sistem) */}
+                {(order.cancellationReason || order.cancellationActor) && (
+                    <div className="mt-4 rounded-2xl border border-[#F5E3EA] bg-white p-4">
+                        <h3 className="text-xs font-bold text-[#1E1E1E] sm:text-sm">
+                            Pembatalan pesanan
+                        </h3>
+                        <p className="mt-2 rounded-xl border border-[#F3DCE4] bg-[#FDF2F5] px-3 py-2 text-[11px] font-medium text-[#D91B5C]">
+                            {order.cancellationReason ||
+                                'Pesanan dibatalkan tanpa alasan tertulis.'}
+                        </p>
+                        {(order.cancellationActor || order.cancelledAt) && (
+                            <p className="mt-2 text-[11px] text-[#8A8A8E]">
+                                {order.cancellationActor
+                                    ? `Dibatalkan oleh ${order.cancellationActor}`
+                                    : 'Dibatalkan'}
+                                {order.cancelledAt
+                                    ? ` · ${order.cancelledAt}`
+                                    : ''}
+                            </p>
+                        )}
                     </div>
                 )}
 

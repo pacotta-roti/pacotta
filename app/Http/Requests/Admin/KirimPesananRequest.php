@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Models\Pesanan;
+use App\Rules\HttpsUrl;
 use Illuminate\Foundation\Http\FormRequest;
 
 class KirimPesananRequest extends FormRequest
@@ -37,7 +38,7 @@ class KirimPesananRequest extends FormRequest
         return [
             'tautan_pengiriman' => $pickUp
                 ? ['exclude']
-                : ['required', 'string', 'url'],
+                : ['required', 'string', new HttpsUrl],
         ];
     }
 
@@ -48,7 +49,7 @@ class KirimPesananRequest extends FormRequest
     {
         return [
             'tautan_pengiriman.required' => 'Link jasa pengiriman Shopee Instant wajib diisi.',
-            'tautan_pengiriman.url' => 'Link jasa pengiriman harus berupa URL yang valid.',
+            'tautan_pengiriman.string' => 'Link jasa pengiriman harus berupa teks.',
         ];
     }
 

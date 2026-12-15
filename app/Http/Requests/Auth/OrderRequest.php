@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Rules\CatatanValid;
 use App\Support\BatasPembayaran;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -47,7 +48,11 @@ class OrderRequest extends FormRequest
                 'string',
                 'max:255',
             ],
-            'custom_karakter.*.catatan' => ['nullable', 'string'],
+            'custom_karakter.*.catatan' => [
+                'nullable',
+                'string',
+                new CatatanValid,
+            ],
         ];
 
         return $rules;

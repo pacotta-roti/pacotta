@@ -5,6 +5,7 @@ import { formatRpNoSpace } from '@/data/adminDummy';
 export interface ConfirmFinalBillCustom {
     foto_referensi_url: string | null;
     foto_referensi_path?: string | null;
+    foto_referensi_tersedia?: boolean;
     catatan: string | null;
     harga_final: number | null;
 }
@@ -47,6 +48,8 @@ export interface ConfirmFinalBillModalProps {
     order: ConfirmFinalBillOrder | null;
     onClose: () => void;
     onConfirm: (orderId: string, payload: ConfirmFinalBillPayload) => void;
+    /** Pesan validasi server; ditampilkan di dalam modal. */
+    error?: string | null;
 }
 
 function parseAmount(raw: string): number | null {
@@ -68,7 +71,8 @@ function referenceExtension(path: string | null | undefined): string {
 function isImageReference(
     custom: ConfirmFinalBillCustom | null | undefined,
 ): boolean {
-    if (!custom?.foto_referensi_url) return false;
+    if (!custom?.foto_referensi_url || custom.foto_referensi_tersedia === false)
+        return false;
     if (!custom.foto_referensi_path) return true;
 
     return ['jpg', 'jpeg', 'png'].includes(
@@ -79,7 +83,8 @@ function isImageReference(
 function isPdfReference(
     custom: ConfirmFinalBillCustom | null | undefined,
 ): boolean {
-    if (!custom?.foto_referensi_url) return false;
+    if (!custom?.foto_referensi_url || custom.foto_referensi_tersedia === false)
+        return false;
     if (!custom.foto_referensi_path) return false;
 
     return referenceExtension(custom.foto_referensi_path) === 'pdf';
@@ -89,6 +94,7 @@ export function ConfirmFinalBillModal({
     order,
     onClose,
     onConfirm,
+    error = null,
 }: ConfirmFinalBillModalProps) {
     const [shippingInput, setShippingInput] = useState('Rp0');
     const [tambahanInput, setTambahanInput] = useState('Rp0');
@@ -255,6 +261,9 @@ export function ConfirmFinalBillModal({
                         {customLines.map((item) => {
                             const referenceUrl =
                                 item.custom_karakter.foto_referensi_url;
+                            const referenceTersedia =
+                                item.custom_karakter.foto_referensi_tersedia !==
+                                false;
 
                             return (
                                 <div
@@ -266,7 +275,14 @@ export function ConfirmFinalBillModal({
                                         {item.nama_menu} · {item.jumlah} kue
                                     </p>
 
-                                    {referenceUrl && (
+                                    {!referenceTersedia && (
+                                        <p className="mb-3 rounded-xl border border-[#F3DCE4] bg-[#FDF2F5] px-3 py-2 text-[11px] font-medium text-[#D91B5C]">
+                                            Referensi tidak tersedia. Minta
+                                            pembeli mengunggah ulang berkas.
+                                        </p>
+                                    )}
+
+                                    {referenceUrl && referenceTersedia && (
                                         <div className="mb-3 space-y-2">
                                             {isImageReference(
                                                 item.custom_karakter,
@@ -344,6 +360,15 @@ export function ConfirmFinalBillModal({
                 </p>
 
                 {/* Tombol Batal & Konfirmasi */}
+                {error && (
+                    <p
+                        role="alert"
+                        className="mt-4 rounded-xl border border-[#F3DCE4] bg-[#FDF2F5] px-3 py-2 text-[11px] font-medium text-[#D91B5C]"
+                    >
+                        {error}
+                    </p>
+                )}
+
                 <div className="sticky bottom-0 z-10 mt-6 grid grid-cols-2 gap-3 border-t border-[#F5E3EA] bg-white pt-4 pb-1">
                     <button
                         type="button"

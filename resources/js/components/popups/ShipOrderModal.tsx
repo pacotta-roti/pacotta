@@ -6,12 +6,20 @@ export interface ShipOrderModalProps {
     order: AdminOrder | null;
     onClose: () => void;
     onShip: (orderId: string, trackingLink: string) => void;
+    /** Pesan validasi dari server agar tampil di dalam modal. */
+    serverError?: string | null;
+    /** Membersihkan pesan server saat admin mengubah tautan. */
+    onLinkChange?: () => void;
+    submitting?: boolean;
 }
 
 export function ShipOrderModal({
     order,
     onClose,
     onShip,
+    serverError = null,
+    onLinkChange,
+    submitting = false,
 }: ShipOrderModalProps) {
     const [link, setLink] = useState('');
     const [error, setError] = useState('');
@@ -29,6 +37,8 @@ export function ShipOrderModal({
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
+        if (submitting) return;
+
         if (pickUp) {
             onShip(order.id, '');
             return;
@@ -42,6 +52,8 @@ export function ShipOrderModal({
 
         onShip(order.id, trackingLink);
     };
+
+    const displayedError = error || serverError;
 
     return (
         <PopupDialog
@@ -101,12 +113,16 @@ export function ShipOrderModal({
                             onChange={(e) => {
                                 setLink(e.target.value);
                                 if (error) setError('');
+                                onLinkChange?.();
                             }}
                             className="w-full rounded-2xl border border-[#F3DCE4] bg-white px-4 py-3 text-sm text-[#1E1E1E] placeholder:text-[#A39B9E] focus:border-[#D91B5C] focus:outline-none"
                         />
-                        {error && (
-                            <p className="mt-1.5 text-[11px] text-[#D91B5C]">
-                                {error}
+                        {displayedError && (
+                            <p
+                                role="alert"
+                                className="mt-1.5 text-[11px] text-[#D91B5C]"
+                            >
+                                {displayedError}
                             </p>
                         )}
                     </div>
@@ -122,9 +138,10 @@ export function ShipOrderModal({
                     </button>
                     <button
                         type="submit"
-                        className="cursor-pointer rounded-xl bg-[#D91B5C] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#BE164F]"
+                        disabled={submitting}
+                        className="cursor-pointer rounded-xl bg-[#D91B5C] py-3 text-xs font-semibold text-white transition-colors hover:bg-[#BE164F] disabled:cursor-not-allowed disabled:opacity-60"
                     >
-                        Kirim sekarang
+                        {submitting ? 'Mengirim...' : 'Kirim sekarang'}
                     </button>
                 </div>
             </form>

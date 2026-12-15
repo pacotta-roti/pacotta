@@ -1,6 +1,6 @@
 // src/pages/Katalog.tsx
 import { Head, router, usePage } from '@inertiajs/react';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ProductGrid } from '@/components/ecommerce/ProductGrid';
@@ -17,6 +17,14 @@ interface KatalogProps {
     categories: string[];
 }
 
+function newIdempotencyKey(): string {
+    if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) {
+        return crypto.randomUUID();
+    }
+
+    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
 export default function Katalog({ products, categories }: KatalogProps) {
     const { flash, auth } = usePage<{
         auth: Auth;
@@ -29,6 +37,11 @@ export default function Katalog({ products, categories }: KatalogProps) {
         useState<CatalogProduct | null>(null);
     const { count: cartCount, addItem } = useCart();
     const [showAllMobile, setShowAllMobile] = useState<boolean>(false);
+    const [isAddingToCart, setIsAddingToCart] = useState(false);
+    const [addToCartError, setAddToCartError] = useState<string | null>(null);
+    const submissionRef = useRef<{ signature: string; key: string } | null>(
+        null,
+    );
 
     const filteredProducts =
         activeCategory === 'Semua kue'
@@ -41,6 +54,7 @@ export default function Katalog({ products, categories }: KatalogProps) {
 
     const handleSelectProduct = (product: CatalogProduct) => {
         setSelectedProduct(product);
+        setAddToCartError(null);
 
         // Tunggu render selesai sebelum scroll ke panel pada mobile
         if (window.innerWidth < 1024) {
@@ -64,6 +78,37 @@ export default function Katalog({ products, categories }: KatalogProps) {
             .filter((id): id is number => Number.isInteger(id) && id > 0);
 
         const kitchenNote = payload.kitchenNote?.trim();
+        const referenceFile =
+            payload.enableCustomDesign && payload.referenceFile
+                ? payload.referenceFile
+                : null;
+
+        // Key yang sama dipakai ulang saat retry. Key baru hanya dibuat bila
+        // isi niat submit berubah, sehingga request ganda tetap idempoten.
+        const signature = JSON.stringify({
+            productId: payload.product.id,
+            quantity: payload.quantity,
+            additionalIds: selectedAdditionalIds,
+            notes: kitchenNote ?? '',
+            customDesign: payload.enableCustomDesign,
+            referenceFile: referenceFile
+                ? {
+                      name: referenceFile.name,
+                      size: referenceFile.size,
+                      lastModified: referenceFile.lastModified,
+                  }
+                : null,
+        });
+
+        if (submissionRef.current?.signature !== signature) {
+            submissionRef.current = {
+                signature,
+                key: newIdempotencyKey(),
+            };
+        }
+
+        setIsAddingToCart(true);
+        setAddToCartError(null);
 
         try {
             await addItem({
@@ -73,14 +118,19 @@ export default function Katalog({ products, categories }: KatalogProps) {
                 notes: kitchenNote || undefined,
                 selected: true,
                 customDesign: payload.enableCustomDesign,
-                referenceFile:
-                    payload.enableCustomDesign && payload.referenceFile
-                        ? payload.referenceFile
-                        : null,
+                referenceFile,
+                idempotencyKey: submissionRef.current.key,
             });
-        } catch {
+        } catch (error) {
             // Tetap di panel kustomisasi; jangan arahkan bila POST gagal.
+            setAddToCartError(
+                error instanceof Error
+                    ? error.message
+                    : 'Keranjang gagal disimpan. Coba lagi.',
+            );
             return;
+        } finally {
+            setIsAddingToCart(false);
         }
 
         // POST sukses + keranjang di DB baru diarahkan ke halaman keranjang.
@@ -284,6 +334,8 @@ export default function Katalog({ products, categories }: KatalogProps) {
                                 product={selectedProduct}
                                 onAddToCart={handleAddToCart}
                                 onClose={() => setSelectedProduct(null)}
+                                isSubmitting={isAddingToCart}
+                                submitError={addToCartError}
                             />
                         </aside>
                     )}

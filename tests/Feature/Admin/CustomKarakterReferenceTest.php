@@ -114,6 +114,21 @@ class CustomKarakterReferenceTest extends TestCase
         }
     }
 
+    public function test_berkas_referensi_rusak_tidak_dilayani_sebagai_gambar(): void
+    {
+        Storage::fake('local');
+
+        $path = 'custom-karakter/1/rusak.jpg';
+        Storage::disk('local')->put($path, 'INI BUKAN GAMBAR VALID');
+
+        $custom = $this->createCustomKarakter($path);
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)
+            ->get(route('admin.custom-karakter.foto', $custom->custom_id))
+            ->assertNotFound();
+    }
+
     public function test_admin_cannot_use_reference_route_to_read_other_private_storage_files(): void
     {
         Storage::fake('local');

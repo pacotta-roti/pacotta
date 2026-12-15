@@ -18,6 +18,7 @@ use App\Services\MenuSerializer;
 use App\Services\MetodePembayaranService;
 use App\Support\BatasPembayaran;
 use App\Support\Money;
+use App\Support\ReferensiCustom;
 use App\Support\Waktu;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -322,28 +323,7 @@ class PesananController extends Controller
 
     private function isSafeCustomReferencePath(string $path): bool
     {
-        if (
-            $path === ''
-            || str_contains($path, "\0")
-            || str_contains($path, '\\')
-            || str_starts_with($path, '/')
-            || preg_match('/^[A-Za-z]:/', $path) === 1
-            || ! str_starts_with($path, 'custom-karakter/')
-        ) {
-            return false;
-        }
-
-        $segments = explode('/', $path);
-
-        foreach ($segments as $segment) {
-            if ($segment === '' || $segment === '.' || $segment === '..') {
-                return false;
-            }
-        }
-
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-        return in_array($extension, ['jpg', 'jpeg', 'png', 'pdf'], true);
+        return ReferensiCustom::isSafePath($path);
     }
 
     /**

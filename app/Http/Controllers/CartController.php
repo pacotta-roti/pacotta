@@ -5,7 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\KeranjangItem;
 use App\Models\Menu;
 use App\Models\User;
+use App\Rules\CatatanValid;
 use App\Support\ReferensiCustom;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -33,9 +35,10 @@ class CartController extends Controller
             'jumlah' => ['required', 'integer', 'min:1'],
             'additional_ids' => ['sometimes', 'array'],
             'additional_ids.*' => ['integer', 'distinct'],
-            'catatan_item' => ['nullable', 'string'],
+            'catatan_item' => ['nullable', 'string', new CatatanValid],
             'dicentang' => ['sometimes', 'boolean'],
             'custom_design' => ['sometimes', 'boolean'],
+            'idempotency_key' => ['sometimes', 'nullable', 'string', 'max:64'],
         ]);
 
         $menuIdValue = $validated['menu_id'] ?? null;
@@ -84,6 +87,7 @@ class CartController extends Controller
             : true;
 
         $referencePath = null;
+        $referenceFile = null;
 
         try {
             if ($customDesign) {
@@ -92,6 +96,7 @@ class CartController extends Controller
                         'required',
                         'file',
                         'mimes:jpg,jpeg,png,pdf',
+                        'mimetypes:image/jpeg,image/png,application/pdf',
                         'max:5120',
                     ],
                 ]);
@@ -126,7 +131,20 @@ class CartController extends Controller
                 $referencePath = $storedReferencePath;
             }
 
-            DB::transaction(function () use (
+            $idempotencyKeyValue = $validated['idempotency_key'] ?? null;
+            $idempotencyKey = is_string($idempotencyKeyValue)
+                && trim($idempotencyKeyValue) !== ''
+                    ? trim($idempotencyKeyValue)
+                    : $this->idempotencyKey(
+                        $menu->menu_id,
+                        $quantity,
+                        $additionalIds,
+                        $note,
+                        $selected,
+                        $referenceFile,
+                    );
+
+            $created = DB::transaction(function () use (
                 $user,
                 $menu,
                 $quantity,
@@ -134,10 +152,24 @@ class CartController extends Controller
                 $note,
                 $selected,
                 $referencePath,
-            ): void {
+                $idempotencyKey,
+            ): bool {
+                $existing = KeranjangItem::query()
+                    ->where('user_id', $user->id)
+                    ->where('idempotency_key', $idempotencyKey)
+                    ->lockForUpdate()
+                    ->first();
+
+                // Request yang sama tidak membuat baris baru dan tidak
+                // menambah quantity: satu niat submit = satu baris keranjang.
+                if ($existing instanceof KeranjangItem) {
+                    return false;
+                }
+
                 $item = KeranjangItem::create([
                     'user_id' => $user->id,
                     'menu_id' => $menu->menu_id,
+                    'idempotency_key' => $idempotencyKey,
                     'jumlah' => $quantity,
                     'dicentang' => $selected,
                     'catatan_item' => $note,
@@ -145,7 +177,16 @@ class CartController extends Controller
                 ]);
 
                 $item->additionalItems()->sync($additionalIds);
+
+                return true;
             });
+        } catch (UniqueConstraintViolationException) {
+            // Request paralel sudah lebih dulu membuat baris dengan key sama.
+            if ($referencePath !== null) {
+                Storage::disk('local')->delete($referencePath);
+            }
+
+            return back();
         } catch (\Throwable $exception) {
             if ($referencePath !== null) {
                 Storage::disk('local')->delete($referencePath);
@@ -154,7 +195,53 @@ class CartController extends Controller
             throw $exception;
         }
 
+        if (! $created && $referencePath !== null) {
+            Storage::disk('local')->delete($referencePath);
+        }
+
         return back();
+    }
+
+    /**
+     * Key idempotensi dari niat submit. Dipakai bila klien tidak mengirim key
+     * eksplisit, termasuk request langsung/otomatis.
+     *
+     * @param  list<int>  $additionalIds
+     */
+    private function idempotencyKey(
+        int $menuId,
+        int $quantity,
+        array $additionalIds,
+        ?string $note,
+        bool $selected,
+        ?UploadedFile $referenceFile,
+    ): string {
+        $sortedAdditionalIds = $additionalIds;
+        sort($sortedAdditionalIds);
+
+        $referenceHash = null;
+
+        if ($referenceFile instanceof UploadedFile) {
+            $pathname = $referenceFile->getPathname();
+            $contentHash = is_file($pathname)
+                ? hash_file('sha256', $pathname)
+                : null;
+
+            // Nama asli membedakan berkas berbeda yang isinya kebetulan sama,
+            // sementara retry berkas yang sama tetap menghasilkan key sama.
+            $referenceHash = $contentHash === null
+                ? null
+                : $contentHash.'|'.$referenceFile->getClientOriginalName();
+        }
+
+        return hash('sha256', json_encode([
+            'menu_id' => $menuId,
+            'jumlah' => $quantity,
+            'additional_ids' => $sortedAdditionalIds,
+            'catatan_item' => $note,
+            'dicentang' => $selected,
+            'reference_hash' => $referenceHash,
+        ], JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -179,7 +266,7 @@ class CartController extends Controller
             'additional_ids' => ['sometimes', 'array'],
             'additional_ids.*' => ['integer', 'distinct'],
             'dicentang' => ['sometimes', 'boolean'],
-            'catatan_item' => ['sometimes', 'nullable', 'string'],
+            'catatan_item' => ['sometimes', 'nullable', 'string', new CatatanValid],
         ]);
 
         $hasQuantity = array_key_exists('jumlah', $validated);
@@ -274,37 +361,7 @@ class CartController extends Controller
             ->where('keranjang_item_id', $keranjang_item)
             ->firstOrFail();
 
-        $path = $item->foto_referensi_path;
-
-        abort_unless(is_string($path) && $path !== '', 404);
-        abort_unless($this->isSafeCustomReferencePath($path), 404);
-
-        $disk = Storage::disk('local');
-
-        abort_unless($disk->exists($path), 404);
-        abort_unless($disk->fileExists($path), 404);
-
-        $mimeType = $disk->mimeType($path);
-        $allowedMimeTypes = [
-            'image/jpeg',
-            'image/png',
-            'application/pdf',
-        ];
-
-        abort_unless(
-            is_string($mimeType) && in_array($mimeType, $allowedMimeTypes, true),
-            404,
-        );
-
-        return $disk->response(
-            $path,
-            basename($path),
-            [
-                'Cache-Control' => 'private, no-store',
-                'X-Content-Type-Options' => 'nosniff',
-            ],
-            'inline',
-        );
+        return ReferensiCustom::response($item->foto_referensi_path);
     }
 
     public function updateReference(Request $request, int $keranjang_item): RedirectResponse
@@ -316,6 +373,7 @@ class CartController extends Controller
                 'required',
                 'file',
                 'mimes:jpg,jpeg,png,pdf',
+                'mimetypes:image/jpeg,image/png,application/pdf',
                 'max:5120',
             ],
         ]);
@@ -456,7 +514,7 @@ class CartController extends Controller
 
     private function deleteReferenceFile(string $path, int $userId): void
     {
-        if (! $this->isSafeCustomReferencePath($path)) {
+        if (! ReferensiCustom::isSafePath($path)) {
             return;
         }
 
@@ -465,30 +523,6 @@ class CartController extends Controller
         }
 
         Storage::disk('local')->delete($path);
-    }
-
-    private function isSafeCustomReferencePath(string $path): bool
-    {
-        if (
-            $path === ''
-            || str_contains($path, "\0")
-            || str_contains($path, '\\')
-            || str_starts_with($path, '/')
-            || preg_match('/^[A-Za-z]:/', $path) === 1
-            || ! str_starts_with($path, 'custom-karakter/')
-        ) {
-            return false;
-        }
-
-        foreach (explode('/', $path) as $segment) {
-            if ($segment === '' || $segment === '.' || $segment === '..') {
-                return false;
-            }
-        }
-
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-
-        return in_array($extension, ['jpg', 'jpeg', 'png', 'pdf'], true);
     }
 
     private function user(Request $request): User
