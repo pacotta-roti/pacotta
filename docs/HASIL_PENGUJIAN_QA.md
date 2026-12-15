@@ -381,6 +381,48 @@ Tidak ada test otomatis untuk halaman error storefront.
 
 ---
 
+## Retest Pasca-Perbaikan (commit `8f9ada4`)
+
+### Hasil Otomatis
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `php artisan test` | **Lulus**: 275 test, 1.641 assertion (sebelum perbaikan 263/1.536) |
+| `npm run types:check` | **Lulus** |
+| `npm run check` | **Gagal format** pada 13 file: 5 sumber lama (`ProductGrid.tsx`, `DeleteMenuModal.tsx`, `format.ts`, `kelola-menu.tsx`, `product.ts`) dan 8 dokumen |
+
+### Status 15 Defect
+
+| ID | Retest | Bukti |
+|---|---|---|
+| DEF-QA-A02 | **Tertutup** | Pesan "Batas pembayaran sudah terlewat." tampil di UI approval |
+| DEF-QA-A04 | **Tertutup** | Detail admin menampilkan "Pembatalan pesanan", alasan, aktor `Sistem`, dan waktu |
+| DEF-QA-B01 | **Tertutup** | Referensi hilang → "Referensi tidak tersedia", tanpa gambar/tautan rusak; referensi valid tetap tampil |
+| DEF-QA-B02 | **Tertutup** | Bukti hilang → "Berkas bukti pembayaran tidak tersedia atau rusak…", tanpa gambar/tautan rusak; bukti valid tetap tampil |
+| DEF-QA-B03 | **Tertutup** | Bukti rusak kini menampilkan pesan; referensi custom rusak dicakup `CustomKarakterReferenceTest` |
+| DEF-QA-C01 | **Tertutup** | `http://` ditolak dengan pesan wajib `https://` |
+| DEF-QA-C02 | **Tertutup** | Tautan 60.000 karakter diterima dan tersimpan utuh (`link_len=60000`) |
+| DEF-QA-C03 | **Tertutup** | Pesan "Link jasa pengiriman harus diawali dengan https://." tampil di modal |
+| DEF-QA-D01 | **Tertutup** | Dua POST paralel dengan idempotency key sama → 1 baris keranjang |
+| DEF-QA-D02 | **Tertutup** | "Koneksi gagal saat menyimpan keranjang." tampil; retry setelah server hidup berhasil (1 baris) |
+| DEF-QA-E01 | **Tertutup** | Pencarian WA `62…`, `08…`, `+62…` cocok; nomor tidak dikenal → 0 |
+| DEF-QA-E02 | **Tertutup** | Kedua daftar Kelola Toko memakai `filteredOrders` |
+| DEF-QA-F01 | **Tertutup** | Tab QRIS nonaktif (`disabled` + `aria-disabled`) dan pesan "QRIS belum dikonfigurasi."; tidak ada gambar QR |
+| DEF-QA-G01 | **Tertutup** | `maxLength=1000`; 1.001 karakter ditolak, null byte ditolak, 1.000 karakter tersimpan |
+| DEF-QA-H01 | **Tertutup** | Navigasi gagal → "Website sedang bermasalah…" + tombol "Coba lagi"; halaman 404 ramah; 500/503 tercakup `ErrorPageTest` |
+
+### Sisa Catatan
+
+- **PB-01-N (residu):** muat ulang halaman penuh saat server mati tetap menampilkan halaman error browser; ini tidak dapat ditangani aplikasi tanpa service worker.
+- **KW-04:** UAT UI belum dieksekusi karena bergantung pada jam ≥19.00 WIB; logika cutoff lulus `OrderRequestCutoffTest`.
+- **Format CI:** `npm run check` masih merah karena format 5 file sumber lama dan 8 dokumen; bukan bug fungsional, tetapi gate CI belum hijau.
+
+### Kesimpulan Retest
+
+**15/15 defect fungsional tertutup.** Tidak ditemukan bug fungsional baru. Satu isu non-fungsional (format untuk `npm run check`) masih terbuka.
+
+---
+
 ## Catatan Eksekusi
 
 - Server QA berjalan di port 8001 dengan `$env:APP_ENV='qa'; $env:DB_DATABASE='pacotta_qa'` karena port 8000 dipakai server dev milik pengguna dengan DB kerja. Lihat `docs/QA_LINGKUNGAN_UJI.md`.
