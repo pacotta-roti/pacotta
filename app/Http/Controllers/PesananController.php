@@ -568,6 +568,7 @@ class PesananController extends Controller
             'tanggalPelaksanaan' => $pesanan->tanggal_pelaksanaan->format('Y-m-d'),
             'batasPembayaranPada' => $pesanan->batas_pembayaran_pada->toISOString(),
             'biayaPengiriman' => (float) $pesanan->biaya_pengiriman,
+            'biayaTambahan' => (float) $pesanan->biaya_tambahan,
             'catatanPenolakan' => $pesanan->catatan_penolakan,
             'dibatalkanOleh' => $pesanan->dibatalkan_oleh,
             'alasanPembatalan' => $pesanan->alasan_pembatalan,

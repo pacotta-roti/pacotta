@@ -27,14 +27,6 @@ class AdminOrderReviewRequest extends FormRequest
 
         if ($this->input('action') === 'konfirmasi') {
             $rules['biaya_pengiriman'] = ['required', 'numeric', 'min:0', 'decimal:0,2'];
-            $rules['custom_harga'] = ['nullable', 'array'];
-            $rules['custom_harga.*.item_id'] = ['required', 'integer', 'distinct'];
-            $rules['custom_harga.*.harga_final'] = [
-                'required',
-                'numeric',
-                'min:0',
-                'decimal:0,2',
-            ];
             $rules['biaya_tambahan'] = ['nullable', 'numeric', 'min:0', 'decimal:0,2'];
         }
 
@@ -58,14 +50,6 @@ class AdminOrderReviewRequest extends FormRequest
             'biaya_pengiriman.numeric' => 'Biaya pengiriman harus berupa angka.',
             'biaya_pengiriman.min' => 'Biaya pengiriman minimal 0.',
             'biaya_pengiriman.decimal' => 'Biaya pengiriman maksimal 2 digit desimal.',
-            'custom_harga.array' => 'Harga custom harus berupa array.',
-            'custom_harga.*.item_id.required' => 'Baris custom wajib dipilih.',
-            'custom_harga.*.item_id.integer' => 'Baris custom tidak valid.',
-            'custom_harga.*.item_id.distinct' => 'Harga custom per baris hanya boleh diisi satu kali.',
-            'custom_harga.*.harga_final.required' => 'Harga custom wajib diisi.',
-            'custom_harga.*.harga_final.numeric' => 'Harga custom harus berupa angka.',
-            'custom_harga.*.harga_final.min' => 'Harga custom minimal 0.',
-            'custom_harga.*.harga_final.decimal' => 'Harga custom maksimal 2 digit desimal.',
             'biaya_tambahan.numeric' => 'Biaya tambahan harus berupa angka.',
             'biaya_tambahan.min' => 'Biaya tambahan minimal 0.',
             'biaya_tambahan.decimal' => 'Biaya tambahan maksimal 2 digit desimal.',
@@ -84,9 +68,6 @@ class AdminOrderReviewRequest extends FormRequest
             'pesanan_id' => 'pesanan',
             'action' => 'aksi',
             'biaya_pengiriman' => 'biaya pengiriman',
-            'custom_harga' => 'harga custom karakter',
-            'custom_harga.*.item_id' => 'baris custom',
-            'custom_harga.*.harga_final' => 'harga custom',
             'biaya_tambahan' => 'biaya tambahan',
             'alasan_penolakan' => 'alasan penolakan',
         ];

@@ -16,7 +16,6 @@ use App\Support\Waktu;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -165,19 +164,10 @@ class KelolaTokoController extends Controller
             abort(403);
         }
 
-        $customHargaInput = $validated['custom_harga'] ?? [];
-
-        if (! is_array($customHargaInput)) {
-            throw ValidationException::withMessages([
-                'custom_harga' => 'Harga custom harus berupa array.',
-            ]);
-        }
-
         $nomorPesanan = DB::transaction(function () use (
             $pesanan,
             $admin,
-            $validated,
-            $customHargaInput
+            $validated
         ): string {
             $pesananTerkunci = Pesanan::query()
                 ->lockForUpdate()
@@ -200,69 +190,14 @@ class KelolaTokoController extends Controller
                 'itemPesanan.itemPesananAdditionalItem',
             ]);
 
-            /** @var array<int, int> $customInputs */
-            $customInputs = [];
-
-            foreach ($customHargaInput as $customHarga) {
-                if (! is_array($customHarga)) {
-                    throw ValidationException::withMessages([
-                        'custom_harga' => 'Setiap harga custom harus berupa object.',
-                    ]);
-                }
-
-                $itemId = (int) ($customHarga['item_id'] ?? 0);
-                $hargaFinal = $customHarga['harga_final'] ?? null;
-
-                if (array_key_exists($itemId, $customInputs)) {
-                    throw ValidationException::withMessages([
-                        'custom_harga' => 'Harga custom per baris hanya boleh diisi satu kali.',
-                    ]);
-                }
-
-                try {
-                    $customInputs[$itemId] = Money::toCents($hargaFinal);
-                } catch (InvalidArgumentException) {
-                    throw ValidationException::withMessages([
-                        'custom_harga' => 'Harga custom harus berupa angka >= 0 maksimal 2 digit desimal.',
-                    ]);
-                }
-            }
-
-            /** @var array<int, CustomKarakter> $customItems */
+            /** @var list<CustomKarakter> $customItems */
             $customItems = [];
 
             foreach ($pesananTerkunci->itemPesanan as $item) {
                 $custom = $item->customKarakter;
 
                 if ($custom instanceof CustomKarakter) {
-                    $customItems[$item->item_id] = $custom;
-                }
-            }
-
-            $customItemIds = array_keys($customItems);
-            $providedItemIds = array_keys($customInputs);
-
-            $missingItemIds = array_diff($customItemIds, $providedItemIds);
-            $unknownItemIds = array_diff($providedItemIds, $customItemIds);
-
-            if ($missingItemIds !== [] || $unknownItemIds !== []) {
-                throw ValidationException::withMessages([
-                    'custom_harga' => 'Semua baris custom harus dihargai; item_id custom harus valid.',
-                ]);
-            }
-
-            // Custom hanya boleh dihargai jika record custom + foto referensi valid.
-            foreach ($customItems as $itemId => $custom) {
-                $fotoReferensiPath = $custom->foto_referensi_path;
-
-                if (
-                    ! is_string($fotoReferensiPath)
-                    || trim($fotoReferensiPath) === ''
-                    || ! Storage::disk('local')->fileExists($fotoReferensiPath)
-                ) {
-                    throw ValidationException::withMessages([
-                        'custom_harga' => 'Foto referensi custom karakter wajib tersedia.',
-                    ]);
+                    $customItems[] = $custom;
                 }
             }
 
@@ -276,17 +211,12 @@ class KelolaTokoController extends Controller
             $totalHargaCents = 0;
 
             foreach ($pesananTerkunci->itemPesanan as $item) {
-                $itemId = (int) $item->item_id;
                 $jumlah = (int) $item->jumlah;
 
                 $totalHargaCents += Money::toCents($item->harga_satuan) * $jumlah;
 
                 foreach ($item->itemPesananAdditionalItem as $add) {
                     $totalHargaCents += Money::toCents($add->harga_satuan_snapshot) * (int) $add->jumlah;
-                }
-
-                if (isset($customInputs[$itemId])) {
-                    $totalHargaCents += $customInputs[$itemId] * $jumlah;
                 }
             }
 
@@ -315,11 +245,11 @@ class KelolaTokoController extends Controller
 
             $totalHargaCents += $biayaTambahanCents;
 
-            // Harga custom, shipping, total, status, actor, timestamp,
-            // dan history disimpan dalam satu transaksi.
-            foreach ($customItems as $itemId => $custom) {
+            // Custom ditagihkan lewat biaya tambahan; tandai sudah ditinjau
+            // dengan harga 0 agar tidak lagi berstatus pending.
+            foreach ($customItems as $custom) {
                 $custom->update([
-                    'harga_final' => Money::fromCents($customInputs[$itemId]),
+                    'harga_final' => '0.00',
                     'admin_id' => $admin->id,
                     'ditetapkan_pada' => $diubahPada,
                 ]);

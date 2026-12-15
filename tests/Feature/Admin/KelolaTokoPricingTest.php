@@ -20,7 +20,7 @@ class KelolaTokoPricingTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_final_total_includes_menu_additional_custom_per_unit_shipping_and_custom_is_per_kue(): void
+    public function test_final_total_includes_menu_additional_shipping_and_manual_extra_cost(): void
     {
         Storage::fake('local');
         $order = $this->pesanan('delivery');
@@ -47,10 +47,7 @@ class KelolaTokoPricingTest extends TestCase
 
         $response = $this->postKonfirmasi($order, [
             'biaya_pengiriman' => '12000.00',
-            'custom_harga' => [[
-                'item_id' => $itemOne->item_id,
-                'harga_final' => '25000.00',
-            ]],
+            'biaya_tambahan' => '25000.00',
         ]);
 
         $response->assertRedirect()->assertSessionHasNoErrors();
@@ -58,12 +55,13 @@ class KelolaTokoPricingTest extends TestCase
         $order->refresh();
         $custom = $itemOne->customKarakter()->firstOrFail();
 
-        // menu 150.000 + additional 15.000 + custom (25.000×3)
-        // + menu 80.000 + ongkir 12.000 = 332.000
-        $this->assertSame('332000.00', $order->total_harga);
+        // menu 150.000 + additional 15.000 + menu 80.000
+        // + ongkir 12.000 + tambahan 25.000 = 282.000
+        $this->assertSame('282000.00', $order->total_harga);
         $this->assertSame('12000.00', $order->biaya_pengiriman);
+        $this->assertSame('25000.00', $order->biaya_tambahan);
         $this->assertSame('Diterima', $order->status);
-        $this->assertSame('25000.00', $custom->harga_final);
+        $this->assertSame('0.00', $custom->harga_final);
         $this->assertSame(auth('web')->id(), $custom->admin_id);
         $this->assertNotNull($custom->ditetapkan_pada);
         $this->assertNotNull($order->admin_finalisasi_id);
@@ -75,87 +73,24 @@ class KelolaTokoPricingTest extends TestCase
             ->count());
     }
 
-    public function test_custom_harga_zero_is_explicitly_free_and_custom_missing_price_blocks_approval(): void
+    public function test_custom_is_marked_reviewed_with_zero_price(): void
     {
         Storage::fake('local');
         $order = $this->pesanan('pick_up');
         $item = $this->item($order, 'Kue Custom', 4, '50000');
         $this->custom($item);
 
-        $this->postKonfirmasi($order, ['custom_harga' => []])
-            ->assertSessionHasErrors('custom_harga');
-
-        $order->refresh();
-        $this->assertSame('Dibuat', $order->status);
-        $this->assertSame('0.00', $order->biaya_pengiriman);
-        $this->assertNull($item->customKarakter()->firstOrFail()->harga_final);
-
-        $this->postKonfirmasi($order, [
-            'custom_harga' => [[
-                'item_id' => $item->item_id,
-                'harga_final' => 0,
-            ]],
-        ])->assertSessionHasNoErrors();
+        $this->postKonfirmasi($order, ['biaya_tambahan' => 0])
+            ->assertSessionHasNoErrors();
 
         $order->refresh();
         $custom = $item->customKarakter()->firstOrFail();
 
-        // 4 kue × Rp50.000; custom per kue Rp0; pick-up shipping Rp0.
+        // 4 kue × Rp50.000; custom ditagih lewat harga tambahan (0).
         $this->assertSame('200000.00', $order->total_harga);
         $this->assertSame('0.00', $custom->harga_final);
-    }
-
-    public function test_custom_without_valid_private_photo_blocks_approval(): void
-    {
-        $order = $this->pesanan();
-        $item = $this->item($order, 'Kue Custom', 1, '50000');
-
-        CustomKarakter::query()->create([
-            'item_id' => $item->item_id,
-            'foto_referensi_path' => null,
-            'catatan' => null,
-            'harga_final' => null,
-        ]);
-
-        $this->postKonfirmasi($order, [
-            'custom_harga' => [[
-                'item_id' => $item->item_id,
-                'harga_final' => 0,
-            ]],
-        ])->assertSessionHasErrors('custom_harga');
-
-        $this->assertSame('Dibuat', $order->fresh()->status);
-        $this->assertSame('0.00', $order->fresh()->biaya_pengiriman);
-    }
-
-    public function test_unknown_custom_item_or_invalid_payload_does_not_partially_change_order_or_custom(): void
-    {
-        Storage::fake('local');
-        $order = $this->pesanan();
-        $item = $this->item($order, 'Kue', 1, '50000');
-        $custom = $this->custom($item);
-        $order->update(['total_harga' => '50000.00']);
-
-        $this->postKonfirmasi($order, [
-            'biaya_pengiriman' => '10000',
-            'custom_harga' => [[
-                'item_id' => $item->item_id,
-                'harga_final' => '25000',
-            ], [
-                'item_id' => 999999,
-                'harga_final' => '25000',
-            ]],
-        ])->assertSessionHasErrors();
-
-        $order->refresh();
-        $custom->refresh();
-
-        $this->assertSame('Dibuat', $order->status);
-        $this->assertSame('0.00', $order->biaya_pengiriman);
-        $this->assertSame('50000.00', $order->total_harga);
-        $this->assertNull($custom->harga_final);
-        $this->assertNull($custom->admin_id);
-        $this->assertSame(0, $order->riwayatStatusPesanan()->where('status_baru', 'Diterima')->count());
+        $this->assertSame(auth('web')->id(), $custom->admin_id);
+        $this->assertNotNull($custom->ditetapkan_pada);
     }
 
     public function test_pickup_shipping_is_zero_and_custom_free_order_without_custom_can_be_approved(): void
@@ -165,7 +100,6 @@ class KelolaTokoPricingTest extends TestCase
 
         $this->postKonfirmasi($order, [
             'biaya_pengiriman' => '99999',
-            'custom_harga' => [],
         ])->assertSessionHasNoErrors();
 
         $order->refresh();
@@ -405,7 +339,6 @@ class KelolaTokoPricingTest extends TestCase
             [
                 'action' => 'konfirmasi',
                 'biaya_pengiriman' => 0,
-                'custom_harga' => [],
                 ...$payload,
             ],
         );

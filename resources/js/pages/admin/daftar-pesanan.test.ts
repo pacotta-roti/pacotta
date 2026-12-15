@@ -18,6 +18,7 @@ function order(status: string): BackendOrder {
         batas_pembayaran_pada: '2026-12-11 19:00:00',
         total_harga: 100000,
         biaya_pengiriman: 0,
+        biaya_tambahan: 0,
         catatan_penolakan: null,
         created_at: '2026-12-10 10:00:00',
         dibayar_pada: null,

@@ -147,6 +147,7 @@ export interface AdminOrder {
     currentTotalLabel?: string; // Contoh: "Total saat ini Rp210.000"
     paymentProofUrl?: string | null;
     paymentProofIsPdf?: boolean;
+    extraCost?: number;
     trackingLinkText?: string; // Contoh: "Diisi saat Kirim pesanan"
     customReference?: CustomReferenceInfo;
     notes?: string;

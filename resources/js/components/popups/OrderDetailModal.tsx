@@ -186,7 +186,10 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                                         <p className="mt-1 text-xs text-[#7A7275]">
                                             {item.customPrice === null
                                                 ? 'Custom per kue belum ditetapkan'
-                                                : `Custom per kue ${formatRpNoSpace(item.customPrice)} · total ${formatRpNoSpace(itemCustomSubtotal)}`}
+                                                : item.customPrice === 0 &&
+                                                    (order.extraCost ?? 0) > 0
+                                                  ? 'Custom termasuk harga tambahan'
+                                                  : `Custom per kue ${formatRpNoSpace(item.customPrice)} · total ${formatRpNoSpace(itemCustomSubtotal)}`}
                                         </p>
                                     )}
 
@@ -316,7 +319,17 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                         <span className="font-bold text-[#1E1E1E]">
                             {order.customCost === undefined
                                 ? 'Belum ditetapkan'
-                                : formatRpNoSpace(order.customCost)}
+                                : order.customCost === 0 &&
+                                    (order.extraCost ?? 0) > 0
+                                  ? 'Termasuk harga tambahan'
+                                  : formatRpNoSpace(order.customCost)}
+                        </span>
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                        <span className="text-[#8E8588]">Tambahan</span>
+                        <span className="font-bold text-[#1E1E1E]">
+                            {formatRpNoSpace(order.extraCost ?? 0)}
                         </span>
                     </div>
 

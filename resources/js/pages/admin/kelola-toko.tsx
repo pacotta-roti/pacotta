@@ -119,6 +119,7 @@ export function orderDetail(order: KelolaTokoOrder): AdminOrder {
         subtotal: order.subtotal,
         total: order.total_harga,
         shippingCost: order.biaya_pengiriman,
+        extraCost: order.biaya_tambahan,
         items: order.items.map((item) => {
             const customReferenceUrl = item.custom_karakter?.foto_referensi_url;
 

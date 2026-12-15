@@ -304,6 +304,7 @@ class DaftarPesananController extends Controller
             'batas_pembayaran_pada' => $pesanan->batas_pembayaran_pada,
             'total_harga' => (float) $pesanan->total_harga,
             'biaya_pengiriman' => (float) $pesanan->biaya_pengiriman,
+            'biaya_tambahan' => (float) $pesanan->biaya_tambahan,
             'catatan_penolakan' => $pesanan->catatan_penolakan,
             'created_at' => $pesanan->created_at,
             'dibayar_pada' => $pesanan->dibayar_pada,

@@ -86,6 +86,7 @@ export type TrackedOrder = {
     tanggalPelaksanaan: string;
     batasPembayaranPada: string | null;
     biayaPengiriman: number;
+    biayaTambahan: number;
     paymentAttempts?: TrackedPaymentAttempt[];
     canCancel?: boolean;
     tautanPengiriman?: string | null;

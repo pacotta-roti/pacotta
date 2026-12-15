@@ -126,6 +126,7 @@ function orderDetail(order: BackendOrder): AdminOrder {
         customCost,
         total: order.total_harga,
         shippingCost: order.biaya_pengiriman,
+        extraCost: order.biaya_tambahan,
         items,
         paymentProofUrl: latestPembayaran(order)?.bukti_url ?? null,
         paymentProofIsPdf: latestPembayaran(order)?.bukti_is_pdf ?? false,
@@ -194,6 +195,7 @@ export interface BackendOrder {
     batas_pembayaran_pada: string;
     total_harga: number;
     biaya_pengiriman: number;
+    biaya_tambahan: number;
     catatan_penolakan: string | null;
     created_at: string | null;
     dibayar_pada: string | null;

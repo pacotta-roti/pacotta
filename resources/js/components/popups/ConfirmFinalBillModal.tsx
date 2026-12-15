@@ -41,7 +41,6 @@ export interface ConfirmFinalBillOrder {
 export interface ConfirmFinalBillPayload {
     biaya_pengiriman: number;
     biaya_tambahan: number;
-    custom_harga: Array<{ item_id: number; harga_final: number }>;
 }
 
 export interface ConfirmFinalBillModalProps {
@@ -60,10 +59,6 @@ function parseAmount(raw: string): number | null {
 
     const value = Number.parseInt(digits, 10);
     return Number.isSafeInteger(value) && value >= 0 ? value : null;
-}
-
-function customKey(itemId: string): string {
-    return itemId;
 }
 
 function referenceExtension(path: string | null | undefined): string {
@@ -90,22 +85,6 @@ function isPdfReference(
     return referenceExtension(custom.foto_referensi_path) === 'pdf';
 }
 
-function initialCustomInputs(
-    order: ConfirmFinalBillOrder,
-): Record<string, string> {
-    const inputs: Record<string, string> = {};
-
-    for (const item of order.items) {
-        if (!item.custom_karakter) continue;
-
-        const price = item.custom_karakter.harga_final;
-        inputs[customKey(item.item_id)] =
-            price === null || price === undefined ? '' : formatRpNoSpace(price); // `0` tetap `Rp0`, bukan dianggap kosong.
-    }
-
-    return inputs;
-}
-
 export function ConfirmFinalBillModal({
     order,
     onClose,
@@ -113,16 +92,12 @@ export function ConfirmFinalBillModal({
 }: ConfirmFinalBillModalProps) {
     const [shippingInput, setShippingInput] = useState('Rp0');
     const [tambahanInput, setTambahanInput] = useState('Rp0');
-    const [customInputs, setCustomInputs] = useState<Record<string, string>>(
-        {},
-    );
 
     useEffect(() => {
         if (!order) return;
 
         setShippingInput(formatRpNoSpace(order.biaya_pengiriman ?? 0));
         setTambahanInput(formatRpNoSpace(order.biaya_tambahan ?? 0));
-        setCustomInputs(initialCustomInputs(order));
     }, [order]);
 
     if (!order) return null;
@@ -137,15 +112,6 @@ export function ConfirmFinalBillModal({
     );
 
     const shippingCost = isPickup ? 0 : parseAmount(shippingInput);
-    const parsedCustom = customLines.map((item) => ({
-        item,
-        value: parseAmount(customInputs[customKey(item.item_id)] ?? ''),
-    }));
-
-    const customComplete = parsedCustom.every(
-        ({ value }) => value !== null && value >= 0,
-    );
-
     const tambahanCost = parseAmount(tambahanInput);
 
     const subtotalPreview = order.items.reduce((orderTotal, item) => {
@@ -160,19 +126,9 @@ export function ConfirmFinalBillModal({
         return orderTotal + item.harga_satuan * item.jumlah + additionalTotal;
     }, 0);
 
-    const customPreview = parsedCustom.reduce(
-        (total, { item, value }) =>
-            total + (value ?? 0) * Math.max(0, item.jumlah),
-        0,
-    );
-
-    const canSubmit =
-        shippingCost !== null && customComplete && tambahanCost !== null;
+    const canSubmit = shippingCost !== null && tambahanCost !== null;
     const finalTotal =
-        subtotalPreview +
-        (shippingCost ?? 0) +
-        customPreview +
-        (tambahanCost ?? 0);
+        subtotalPreview + (shippingCost ?? 0) + (tambahanCost ?? 0);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -182,10 +138,6 @@ export function ConfirmFinalBillModal({
         onConfirm(order.id, {
             biaya_pengiriman: shippingCost,
             biaya_tambahan: tambahanCost,
-            custom_harga: parsedCustom.map(({ item, value }) => ({
-                item_id: Number.parseInt(item.item_id, 10),
-                harga_final: value ?? 0, // `0` eksplisit gratis, tidak `NULL`.
-            })),
         });
     };
 
@@ -266,13 +218,13 @@ export function ConfirmFinalBillModal({
                     </div>
                 )}
 
-                {/* Harga tambahan manual */}
+                {/* Harga tambahan manual (termasuk custom) */}
                 <div className="mt-4">
                     <label
                         htmlFor="modal-additional-cost"
                         className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
                     >
-                        Harga tambahan (opsional)
+                        Harga tambahan (termasuk custom)
                     </label>
                     <input
                         id="modal-additional-cost"
@@ -286,8 +238,9 @@ export function ConfirmFinalBillModal({
                         className="w-full rounded-2xl border border-[#F3DCE4] bg-white px-4 py-3 text-sm font-medium text-[#1E1E1E] focus:border-[#D91B5C] focus:outline-none"
                     />
                     <p className="mt-1.5 text-[11px] text-[#8A8A8E]">
-                        Isi bila pembeli meminta tambahan di luar additional
-                        yang sudah tercatat.
+                        Masukkan total biaya custom character/design dan
+                        permintaan tambahan pembeli. Additional yang sudah
+                        tercatat dihitung otomatis.
                     </p>
                     {tambahanCost === null && (
                         <p className="mt-1.5 text-[11px] text-[#D91B5C]">
@@ -296,31 +249,22 @@ export function ConfirmFinalBillModal({
                     )}
                 </div>
 
-                {/* Harga Custom per kue */}
+                {/* Referensi Custom per kue */}
                 {customLines.length > 0 && (
                     <div className="mt-4 space-y-3">
                         {customLines.map((item) => {
-                            const key = customKey(item.item_id);
-                            const rawValue = customInputs[key] ?? '';
-                            const value = parseAmount(rawValue);
                             const referenceUrl =
                                 item.custom_karakter.foto_referensi_url;
 
                             return (
                                 <div
-                                    key={key}
+                                    key={item.item_id}
                                     className="rounded-2xl border border-[#F3DCE4] p-3"
                                 >
-                                    <label
-                                        htmlFor={`modal-custom-${key}`}
-                                        className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
-                                    >
+                                    <p className="mb-2 text-xs font-semibold text-[#1E1E1E]">
                                         Custom Character/Design —{' '}
-                                        {item.nama_menu} · {item.jumlah} kue{' '}
-                                        <span className="text-[#D91B5C]">
-                                            *
-                                        </span>
-                                    </label>
+                                        {item.nama_menu} · {item.jumlah} kue
+                                    </p>
 
                                     {referenceUrl && (
                                         <div className="mb-3 space-y-2">
@@ -371,48 +315,10 @@ export function ConfirmFinalBillModal({
                                         </p>
                                     )}
 
-                                    <div className="flex items-center justify-between gap-3">
-                                        <span className="text-[11px] text-[#8A8A8E]">
-                                            Harga custom per kue
-                                        </span>
-                                        <input
-                                            id={`modal-custom-${key}`}
-                                            type="text"
-                                            inputMode="numeric"
-                                            value={rawValue}
-                                            onChange={(e) => {
-                                                setCustomInputs((prev) => ({
-                                                    ...prev,
-                                                    [key]: e.target.value,
-                                                }));
-                                            }}
-                                            onBlur={() => {
-                                                setCustomInputs((prev) => ({
-                                                    ...prev,
-                                                    [key]:
-                                                        value === null
-                                                            ? ''
-                                                            : formatRpNoSpace(
-                                                                  value,
-                                                              ),
-                                                }));
-                                            }}
-                                            className="w-full rounded-2xl border border-[#F3DCE4] bg-white px-4 py-3 text-sm font-medium text-[#1E1E1E] focus:border-[#D91B5C] focus:outline-none"
-                                        />
-                                    </div>
-
-                                    {value === null && rawValue !== '' && (
-                                        <p className="mt-1.5 text-[11px] text-[#D91B5C]">
-                                            Harga custom wajib angka &gt;= 0.
-                                        </p>
-                                    )}
-                                    {value === null && rawValue === '' && (
-                                        <p className="mt-1.5 text-[11px] text-[#D91B5C]">
-                                            Harga custom wajib diisi; ketik `0`
-                                            jika gratis. `NULL` memblokir
-                                            approval.
-                                        </p>
-                                    )}
+                                    <p className="text-[11px] leading-relaxed text-[#8A8A8E]">
+                                        Harga custom character/design diisi
+                                        melalui harga tambahan di atas.
+                                    </p>
                                 </div>
                             );
                         })}

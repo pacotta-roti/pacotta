@@ -207,12 +207,15 @@ function buildPaymentBreakdown(order: TrackedOrder): string {
     }
 
     const ongkirTotal = order.biayaPengiriman;
+    const tambahanTotal = order.biayaTambahan;
 
     const parts: string[] = [];
     if (kueTotal > 0) parts.push(`Kue ${formatRupiah(kueTotal)}`);
     if (additionalTotal > 0)
         parts.push(`topping ${formatRupiah(additionalTotal)}`);
     if (customTotal > 0) parts.push(`custom ${formatRupiah(customTotal)}`);
+    if (tambahanTotal > 0)
+        parts.push(`tambahan ${formatRupiah(tambahanTotal)}`);
     if (ongkirTotal > 0) parts.push(`ongkir ${formatRupiah(ongkirTotal)}`);
 
     return parts.join(' + ');
