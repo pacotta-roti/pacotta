@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\PengirimanPesananService;
 use App\Support\Waktu;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,34 +24,42 @@ class DaftarPesananController extends Controller
      */
     public function index(Request $request): Response
     {
-        $query = Pesanan::with([
+        $completedStatuses = ['Selesai', 'Dibatalkan', 'Ditolak'];
+
+        $relations = [
             'pembeli',
             'itemPesanan.menu',
             'itemPesanan.itemPesananAdditionalItem.additionalItem',
             'itemPesanan.customKarakter',
             'pembayaran',
             'adminFinalisasi',
-        ])
-            ->where('status', '!=', 'Dibuat')
+        ];
+
+        $query = Pesanan::with($relations)
+            ->whereNotIn('status', ['Dibuat', ...$completedStatuses])
             ->orderByDesc('difinalisasi_pada')
             ->orderByDesc('created_at');
 
-        if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
-                $q->where('nomor_pesanan', 'like', '%'.$search.'%')
-                    ->orWhere('nama_pembeli', 'like', '%'.$search.'%')
-                    ->orWhere('kontak_pembeli', 'like', '%'.$search.'%');
-            });
-        }
+        $completedQuery = Pesanan::with($relations)
+            ->whereIn('status', $completedStatuses)
+            ->orderByDesc('difinalisasi_pada')
+            ->orderByDesc('created_at');
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
-        }
+        $this->applyOrderFilters($query, $request);
+        $this->applyOrderFilters($completedQuery, $request);
 
-        $pesanan = $query->paginate(15);
+        $pesanan = $query->paginate(15)->withQueryString();
         $pesanan->setCollection(
             $pesanan->getCollection()->map(
+                fn (Pesanan $p): array => $this->mapPesananToArray($p),
+            ),
+        );
+
+        $completedOrders = $completedQuery
+            ->paginate(15, ['*'], 'selesai_page')
+            ->withQueryString();
+        $completedOrders->setCollection(
+            $completedOrders->getCollection()->map(
                 fn (Pesanan $p): array => $this->mapPesananToArray($p),
             ),
         );
@@ -76,6 +85,13 @@ class DaftarPesananController extends Controller
             ->values()
             ->all();
 
+        $statusCounts = Pesanan::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->map(fn ($total): int => (int) $total)
+            ->all();
+
         $statuses = [
             'Semua status' => null,
             'Diterima' => 'Diterima',
@@ -89,10 +105,31 @@ class DaftarPesananController extends Controller
 
         return Inertia::render('admin/daftar-pesanan', [
             'orders' => $pesanan,
+            'completedOrders' => $completedOrders,
+            'statusCounts' => $statusCounts,
             'harusSegeraDikirim' => $harusSegeraDikirim,
             'statuses' => $statuses,
             'filters' => $request->only(['search', 'status']),
         ]);
+    }
+
+    /**
+     * @param  Builder<Pesanan>  $query
+     */
+    private function applyOrderFilters(Builder $query, Request $request): void
+    {
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('nomor_pesanan', 'like', '%'.$search.'%')
+                    ->orWhere('nama_pembeli', 'like', '%'.$search.'%')
+                    ->orWhere('kontak_pembeli', 'like', '%'.$search.'%');
+            });
+        }
+
+        if ($request->filled('status')) {
+            $query->where('status', $request->status);
+        }
     }
 
     public function kirim(

@@ -29,6 +29,7 @@ function order(index: number): KelolaTokoOrder {
         batas_pembayaran_pada: '2026-12-11 19:00:00',
         subtotal: 50000,
         biaya_pengiriman: 0,
+        biaya_tambahan: 0,
         total_harga: 50000,
         catatan_penolakan: null,
         created_at: '2026-12-10 10:00:00',
@@ -41,9 +42,7 @@ describe('Kelola Toko mobile queue', () => {
     it('shows every incoming order without the review and payment tabs', () => {
         const orders = [1, 2, 3, 4].map(order);
 
-        const html = renderToString(
-            <KelolaToko orders={orders} available_additional_items={[]} />,
-        );
+        const html = renderToString(<KelolaToko orders={orders} />);
 
         for (const incoming of orders) {
             expect(html).toContain(incoming.order_number);

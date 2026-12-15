@@ -277,10 +277,10 @@ export function CustomizationPanel({
                                 }
                             }
                         }}
-                        className={`flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors ${
+                        className={`flex h-4 w-4 items-center justify-center rounded-[4px] border-2 transition-colors ${
                             enableCustomDesign
                                 ? 'border-[#D91B5C] bg-[#D91B5C] text-white'
-                                : 'border-[#E2E2E2] bg-white'
+                                : 'border-[#C9B4BC] bg-white'
                         }`}
                     >
                         {enableCustomDesign && (

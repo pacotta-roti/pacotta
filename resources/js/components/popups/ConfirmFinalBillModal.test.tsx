@@ -38,7 +38,6 @@ function renderOrder(referencePath: string): string {
     return renderToString(
         <ConfirmFinalBillModal
             order={order(referencePath)}
-            availableAdditionalItems={[]}
             onClose={() => undefined}
             onConfirm={() => undefined}
         />,

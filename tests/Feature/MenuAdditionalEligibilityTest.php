@@ -22,8 +22,8 @@ class MenuAdditionalEligibilityTest extends TestCase
         'BBC Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
         'Basque Burnt Cheesecake' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
         'Cookie Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
-        'Cookies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG', 'SIMPLE_DESIGN'],
-        'Fudgy Brownies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG', 'SIMPLE_DESIGN'],
+        'Cookies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
+        'Fudgy Brownies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
         'Fudgy Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
     ];
 
@@ -33,8 +33,8 @@ class MenuAdditionalEligibilityTest extends TestCase
         $syncer = new MenuAdditionalItemSyncer;
 
         $expected = self::CATEGORY_KODES + [
-            'Cake' => AdditionalItem::ALL_KODES,
-            '' => AdditionalItem::ALL_KODES,
+            'Cake' => AdditionalItem::FIXED_KODES,
+            '' => AdditionalItem::FIXED_KODES,
         ];
 
         foreach ($expected as $kategori => $kodes) {
@@ -66,7 +66,7 @@ class MenuAdditionalEligibilityTest extends TestCase
         );
 
         $this->assertSame(
-            ['KARTU_UCAPAN', 'LILIN', 'PAPER_BAG', 'PISAU_KUE', 'SIMPLE_DESIGN'],
+            ['KARTU_UCAPAN', 'LILIN', 'PAPER_BAG', 'PISAU_KUE'],
             $this->serializedKodes($cookies),
         );
     }
@@ -148,7 +148,7 @@ class MenuAdditionalEligibilityTest extends TestCase
     {
         $ids = [];
 
-        foreach (AdditionalItem::ALL_KODES as $kode) {
+        foreach (AdditionalItem::FIXED_KODES as $kode) {
             $additional = AdditionalItem::query()->firstOrCreate(
                 ['kode' => $kode],
                 [

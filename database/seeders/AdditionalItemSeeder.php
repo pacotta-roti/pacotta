@@ -18,7 +18,6 @@ class AdditionalItemSeeder extends Seeder
         'PISAU_KUE' => 'Cake knife',
         'KARTU_UCAPAN' => 'Gift package',
         'PAPER_BAG' => 'Paperbag',
-        'SIMPLE_DESIGN' => 'Simple design',
     ];
 
     /**
@@ -31,7 +30,6 @@ class AdditionalItemSeeder extends Seeder
         'PISAU_KUE' => '1pc knife and 2 mini candles',
         'KARTU_UCAPAN' => 'Include transparent box 20x20 cm, 2 mini candles, ribbon, and gift card',
         'PAPER_BAG' => '1pc mini paperbag',
-        'SIMPLE_DESIGN' => 'Simple design on cookie/fudgy, include text, ribbon, and gift card',
     ];
 
     public function run(): void

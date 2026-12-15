@@ -22,8 +22,8 @@ class MenuAdditionalItemTest extends TestCase
         'BBC Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
         'Basque Burnt Cheesecake' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
         'Cookie Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
-        'Cookies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG', 'SIMPLE_DESIGN'],
-        'Fudgy Brownies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG', 'SIMPLE_DESIGN'],
+        'Cookies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
+        'Fudgy Brownies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
         'Fudgy Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
     ];
 
@@ -151,7 +151,7 @@ class MenuAdditionalItemTest extends TestCase
     {
         $ids = [];
 
-        foreach (AdditionalItem::ALL_KODES as $kode) {
+        foreach (AdditionalItem::FIXED_KODES as $kode) {
             $additional = AdditionalItem::query()->firstOrCreate(
                 ['kode' => $kode],
                 [

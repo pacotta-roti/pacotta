@@ -16,12 +16,6 @@ export interface ConfirmFinalBillAdditionalItem {
     harga_satuan?: number;
 }
 
-export interface ConfirmFinalBillAdditionalOption {
-    additional_id: string;
-    nama_item: string;
-    harga_satuan: number;
-}
-
 export interface ConfirmFinalBillItem {
     item_id: string;
     nama_menu: string;
@@ -40,23 +34,18 @@ export interface ConfirmFinalBillOrder {
     delivery_type: 'delivery' | 'pick_up';
     subtotal: number;
     biaya_pengiriman?: number;
+    biaya_tambahan?: number;
     items: ConfirmFinalBillItem[];
 }
 
-export type ConfirmFinalBillAdditionalSelection = {
-    item_id: number;
-    additional_ids: number[];
-};
-
 export interface ConfirmFinalBillPayload {
     biaya_pengiriman: number;
+    biaya_tambahan: number;
     custom_harga: Array<{ item_id: number; harga_final: number }>;
-    additional_selection: ConfirmFinalBillAdditionalSelection[];
 }
 
 export interface ConfirmFinalBillModalProps {
     order: ConfirmFinalBillOrder | null;
-    availableAdditionalItems: ConfirmFinalBillAdditionalOption[];
     onClose: () => void;
     onConfirm: (orderId: string, payload: ConfirmFinalBillPayload) => void;
 }
@@ -117,95 +106,23 @@ function initialCustomInputs(
     return inputs;
 }
 
-function initialAdditionalSelections(
-    order: ConfirmFinalBillOrder,
-): Record<string, string[]> {
-    const selections: Record<string, string[]> = {};
-
-    for (const item of order.items) {
-        selections[item.item_id] = (item.additional_items ?? []).map(
-            (additional) => additional.additional_id,
-        );
-    }
-
-    return selections;
-}
-
-function integerId(value: string): number | null {
-    const parsed = Number.parseInt(value, 10);
-    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
-}
-
-function attachedAdditional(
-    item: ConfirmFinalBillItem,
-    additionalId: string,
-): ConfirmFinalBillAdditionalItem | undefined {
-    return (item.additional_items ?? []).find(
-        (additional) => additional.additional_id === additionalId,
-    );
-}
-
-function additionalUnitPrice(
-    item: ConfirmFinalBillItem,
-    additionalId: string,
-    availableAdditionalItems: ConfirmFinalBillAdditionalOption[],
-): number {
-    const attached = attachedAdditional(item, additionalId);
-    if (attached?.harga_satuan !== undefined) {
-        return attached.harga_satuan;
-    }
-
-    const option = availableAdditionalItems.find(
-        (candidate) => candidate.additional_id === additionalId,
-    );
-
-    return option?.harga_satuan ?? 0;
-}
-
-function renderedAdditionalItems(
-    item: ConfirmFinalBillItem,
-    availableAdditionalItems: ConfirmFinalBillAdditionalOption[],
-): ConfirmFinalBillAdditionalOption[] {
-    const attachedIds = new Set(
-        (item.additional_items ?? []).map(
-            (additional) => additional.additional_id,
-        ),
-    );
-
-    const attachedOptions = (item.additional_items ?? []).map((additional) => ({
-        additional_id: additional.additional_id,
-        nama_item: additional.nama_item,
-        harga_satuan: additional.harga_satuan ?? 0,
-    }));
-
-    return [
-        ...attachedOptions,
-        ...availableAdditionalItems.filter(
-            (additional) => !attachedIds.has(additional.additional_id),
-        ),
-    ];
-}
-
 export function ConfirmFinalBillModal({
     order,
-    availableAdditionalItems,
     onClose,
     onConfirm,
 }: ConfirmFinalBillModalProps) {
     const [shippingInput, setShippingInput] = useState('Rp0');
+    const [tambahanInput, setTambahanInput] = useState('Rp0');
     const [customInputs, setCustomInputs] = useState<Record<string, string>>(
         {},
     );
-    const [selectedAdditionalIds, setSelectedAdditionalIds] = useState<
-        Record<string, string[]>
-    >({});
 
     useEffect(() => {
         if (!order) return;
 
         setShippingInput(formatRpNoSpace(order.biaya_pengiriman ?? 0));
+        setTambahanInput(formatRpNoSpace(order.biaya_tambahan ?? 0));
         setCustomInputs(initialCustomInputs(order));
-        setSelectedAdditionalIds(initialAdditionalSelections(order));
     }, [order]);
 
     if (!order) return null;
@@ -229,19 +146,14 @@ export function ConfirmFinalBillModal({
         ({ value }) => value !== null && value >= 0,
     );
 
-    const checkedAdditionalIds = (item: ConfirmFinalBillItem): string[] =>
-        selectedAdditionalIds[item.item_id] ?? [];
+    const tambahanCost = parseAmount(tambahanInput);
 
     const subtotalPreview = order.items.reduce((orderTotal, item) => {
-        const additionalTotal = checkedAdditionalIds(item).reduce(
-            (itemAdditionalTotal, additionalId) =>
+        const additionalTotal = (item.additional_items ?? []).reduce(
+            (itemAdditionalTotal, additional) =>
                 itemAdditionalTotal +
-                additionalUnitPrice(
-                    item,
-                    additionalId,
-                    availableAdditionalItems,
-                ) *
-                    item.jumlah,
+                (additional.harga_satuan ?? 0) *
+                    (additional.jumlah ?? item.jumlah),
             0,
         );
 
@@ -254,52 +166,26 @@ export function ConfirmFinalBillModal({
         0,
     );
 
-    const rawAdditionalSelection = order.items.map((item) => ({
-        itemId: integerId(item.item_id),
-        checkedIds: checkedAdditionalIds(item).map(integerId),
-    }));
-
-    const additionalSelectionValid = rawAdditionalSelection.every(
-        ({ itemId, checkedIds }) =>
-            itemId !== null &&
-            checkedIds.every((additionalId) => additionalId !== null) &&
-            new Set(checkedIds).size === checkedIds.length,
-    );
-
-    const additionalSelection: ConfirmFinalBillAdditionalSelection[] =
-        rawAdditionalSelection.map(({ itemId, checkedIds }) => ({
-            item_id: itemId ?? -1,
-            additional_ids: checkedIds.map(
-                (additionalId) => additionalId ?? -1,
-            ),
-        }));
-
     const canSubmit =
-        shippingCost !== null && customComplete && additionalSelectionValid;
-    const finalTotal = subtotalPreview + (shippingCost ?? 0) + customPreview;
-
-    const toggleAdditional = (itemId: string, additionalId: string) => {
-        setSelectedAdditionalIds((prev) => {
-            const current = prev[itemId] ?? [];
-            const next = current.includes(additionalId)
-                ? current.filter((id) => id !== additionalId)
-                : [...current, additionalId];
-
-            return { ...prev, [itemId]: next };
-        });
-    };
+        shippingCost !== null && customComplete && tambahanCost !== null;
+    const finalTotal =
+        subtotalPreview +
+        (shippingCost ?? 0) +
+        customPreview +
+        (tambahanCost ?? 0);
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!canSubmit || shippingCost === null) return;
+        if (!canSubmit || shippingCost === null || tambahanCost === null)
+            return;
 
         onConfirm(order.id, {
             biaya_pengiriman: shippingCost,
+            biaya_tambahan: tambahanCost,
             custom_harga: parsedCustom.map(({ item, value }) => ({
                 item_id: Number.parseInt(item.item_id, 10),
                 harga_final: value ?? 0, // `0` eksplisit gratis, tidak `NULL`.
             })),
-            additional_selection: additionalSelection,
         });
     };
 
@@ -380,91 +266,34 @@ export function ConfirmFinalBillModal({
                     </div>
                 )}
 
-                {/* Pilihan Additional per kue */}
-                <div className="mt-4 space-y-3">
-                    <div>
-                        <h3 className="text-xs font-semibold text-[#1E1E1E]">
-                            Pilihan additional per kue
-                        </h3>
-                        <p className="mt-1 text-[11px] text-[#8A8A8E]">
-                            Jumlah additional mengikuti jumlah kue. Harga satuan
-                            diambil dari master.
+                {/* Harga tambahan manual */}
+                <div className="mt-4">
+                    <label
+                        htmlFor="modal-additional-cost"
+                        className="mb-2 block text-xs font-semibold text-[#1E1E1E]"
+                    >
+                        Harga tambahan (opsional)
+                    </label>
+                    <input
+                        id="modal-additional-cost"
+                        type="text"
+                        inputMode="numeric"
+                        value={tambahanInput}
+                        onChange={(e) => setTambahanInput(e.target.value)}
+                        onBlur={() =>
+                            setTambahanInput(formatRpNoSpace(tambahanCost ?? 0))
+                        }
+                        className="w-full rounded-2xl border border-[#F3DCE4] bg-white px-4 py-3 text-sm font-medium text-[#1E1E1E] focus:border-[#D91B5C] focus:outline-none"
+                    />
+                    <p className="mt-1.5 text-[11px] text-[#8A8A8E]">
+                        Isi bila pembeli meminta tambahan di luar additional
+                        yang sudah tercatat.
+                    </p>
+                    {tambahanCost === null && (
+                        <p className="mt-1.5 text-[11px] text-[#D91B5C]">
+                            Harga tambahan wajib diisi angka &gt;= 0.
                         </p>
-                    </div>
-
-                    {order.items.map((item) => (
-                        <div
-                            key={item.item_id}
-                            className="rounded-2xl border border-[#F3DCE4] p-3"
-                        >
-                            <p className="mb-2 text-[11px] font-semibold text-[#1E1E1E]">
-                                {item.nama_menu} · {item.jumlah} kue
-                            </p>
-
-                            {item.catatan_item && (
-                                <p className="mb-2 text-[11px] leading-relaxed text-[#8A8A8E]">
-                                    <span className="font-semibold text-[#1E1E1E]">
-                                        Catatan dapur:
-                                    </span>{' '}
-                                    {item.catatan_item}
-                                </p>
-                            )}
-
-                            {renderedAdditionalItems(
-                                item,
-                                availableAdditionalItems,
-                            ).length > 0 ? (
-                                <div className="grid gap-2 sm:grid-cols-2">
-                                    {renderedAdditionalItems(
-                                        item,
-                                        availableAdditionalItems,
-                                    ).map((additional) => {
-                                        const checked = checkedAdditionalIds(
-                                            item,
-                                        ).includes(additional.additional_id);
-                                        const inputId = `modal-additional-${item.item_id}-${additional.additional_id}`;
-
-                                        return (
-                                            <label
-                                                key={additional.additional_id}
-                                                htmlFor={inputId}
-                                                className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#F3DCE4] bg-white px-3 py-2 text-[11px]"
-                                            >
-                                                <span className="flex items-center gap-2">
-                                                    <input
-                                                        id={inputId}
-                                                        type="checkbox"
-                                                        checked={checked}
-                                                        onChange={() =>
-                                                            toggleAdditional(
-                                                                item.item_id,
-                                                                additional.additional_id,
-                                                            )
-                                                        }
-                                                        className="h-4 w-4 accent-[#D91B5C]"
-                                                    />
-                                                    <span className="font-medium text-[#1E1E1E]">
-                                                        {additional.nama_item}
-                                                    </span>
-                                                </span>
-                                                <span className="shrink-0 text-[#8A8A8E]">
-                                                    +
-                                                    {formatRpNoSpace(
-                                                        additional.harga_satuan,
-                                                    )}{' '}
-                                                    / kue
-                                                </span>
-                                            </label>
-                                        );
-                                    })}
-                                </div>
-                            ) : (
-                                <p className="text-[11px] text-[#8A8A8E]">
-                                    Belum ada jenis additional aktif.
-                                </p>
-                            )}
-                        </div>
-                    ))}
+                    )}
                 </div>
 
                 {/* Harga Custom per kue */}

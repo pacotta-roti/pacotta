@@ -18,8 +18,8 @@ class MenuAdditionalItemSyncer
         'BBC Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
         'Basque Burnt Cheesecake' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
         'Cookie Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
-        'Cookies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG', AdditionalItem::SIMPLE_DESIGN_KODE],
-        'Fudgy Brownies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG', AdditionalItem::SIMPLE_DESIGN_KODE],
+        'Cookies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
+        'Fudgy Brownies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
         'Fudgy Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
     ];
 
@@ -30,7 +30,7 @@ class MenuAdditionalItemSyncer
     {
         $normalized = $kategori === null ? '' : trim($kategori);
 
-        return self::CATEGORY_KODES[$normalized] ?? AdditionalItem::ALL_KODES;
+        return self::CATEGORY_KODES[$normalized] ?? AdditionalItem::FIXED_KODES;
     }
 
     /**

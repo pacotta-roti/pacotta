@@ -145,6 +145,40 @@ class DaftarPesananPhase4Test extends TestCase
             );
     }
 
+    public function test_pesanan_selesai_dipisah_ke_tabel_baru(): void
+    {
+        $pembeli = User::factory()->create();
+        $admin = User::factory()->admin()->create();
+        $tanggal = CarbonImmutable::now(Waktu::ZONA_WAKTU)->toDateString();
+
+        $this->buatPesanan($pembeli, 'Diterima', $tanggal);
+        $this->buatPesanan($pembeli, 'Selesai', $tanggal);
+        $this->buatPesanan($pembeli, 'Dibatalkan', $tanggal);
+        $this->buatPesanan($pembeli, 'Ditolak', $tanggal);
+
+        $this->actingAs($admin)
+            ->get(route('admin.daftar-pesanan'))
+            ->assertInertia(
+                fn (AssertableInertia $page) => $page
+                    ->component('admin/daftar-pesanan')
+                    ->has('orders.data', 1)
+                    ->where('orders.data.0.status', 'Diterima')
+                    ->has('completedOrders.data', 3)
+                    ->where('statusCounts.Selesai', 1)
+                    ->where('statusCounts.Dibatalkan', 1)
+                    ->where('statusCounts.Ditolak', 1),
+            );
+
+        $this->actingAs($admin)
+            ->get(route('admin.daftar-pesanan', ['status' => 'Selesai']))
+            ->assertInertia(
+                fn (AssertableInertia $page) => $page
+                    ->where('orders.data', [])
+                    ->has('completedOrders.data', 1)
+                    ->where('completedOrders.data.0.status', 'Selesai'),
+            );
+    }
+
     private function buatPesanan(User $pembeli, string $status, string $tanggal): Pesanan
     {
         return Pesanan::factory()->for($pembeli, 'pembeli')->create([

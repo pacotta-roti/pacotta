@@ -32,7 +32,6 @@ return [
         'PISAU_KUE' => env('PACOTTA_PRICE_PISAU_KUE'),
         'KARTU_UCAPAN' => env('PACOTTA_PRICE_KARTU_UCAPAN'),
         'PAPER_BAG' => env('PACOTTA_PRICE_PAPER_BAG'),
-        'SIMPLE_DESIGN' => env('PACOTTA_PRICE_SIMPLE_DESIGN'),
     ],
 
     /*

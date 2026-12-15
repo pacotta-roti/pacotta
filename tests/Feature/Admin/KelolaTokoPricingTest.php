@@ -14,7 +14,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
-use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class KelolaTokoPricingTest extends TestCase
@@ -239,122 +238,40 @@ class KelolaTokoPricingTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_admin_can_add_remove_all_fixed_additional_items_per_item_without_menu_restriction_and_recalculate_total(): void
+    public function test_admin_extra_cost_is_added_to_total_and_persisted(): void
     {
         $order = $this->pesanan('pick_up');
-        $itemOne = $this->item($order, 'Kue A', 2, '50000');
-        $itemTwo = $this->item($order, 'Kue B', 3, '40000');
+        $item = $this->item($order, 'Kue', 2, '50000');
 
-        $prices = [
-            'LILIN' => '1000.00',
-            'PISAU_KUE' => '2000.00',
-            'KARTU_UCAPAN' => '3000.00',
-            'PAPER_BAG' => '4000.00',
-        ];
-        $names = [
-            'LILIN' => 'Lilin',
-            'PISAU_KUE' => 'Pisau kue',
-            'KARTU_UCAPAN' => 'Kartu ucapan',
-            'PAPER_BAG' => 'Paper bag',
-        ];
-
-        /** @var array<string, int> $additionalIds */
-        $additionalIds = [];
-
-        foreach (AdditionalItem::FIXED_KODES as $kode) {
-            $additional = AdditionalItem::query()->create([
-                'kode' => $kode,
-                'nama_item' => $names[$kode],
-                'harga_default' => $prices[$kode],
-                'aktif' => true,
-            ]);
-
-            $additionalIds[$kode] = (int) $additional->additional_id;
-        }
+        $lilin = AdditionalItem::query()->create([
+            'kode' => 'LILIN',
+            'nama_item' => 'Lilin',
+            'harga_default' => '1000.00',
+            'aktif' => true,
+        ]);
 
         ItemPesananAdditionalItem::query()->create([
-            'item_id' => $itemOne->item_id,
-            'additional_id' => $additionalIds['LILIN'],
+            'item_id' => $item->item_id,
+            'additional_id' => $lilin->additional_id,
             'nama_item_snapshot' => 'Lilin',
-            'jumlah' => $itemOne->jumlah,
+            'jumlah' => $item->jumlah,
             'harga_satuan_snapshot' => '1000.00',
             'diedit_oleh_admin' => false,
         ]);
 
-        $allAdditionalIds = array_values($additionalIds);
-        $selectedForItemOne = [
-            $additionalIds['PISAU_KUE'],
-            $additionalIds['KARTU_UCAPAN'],
-            $additionalIds['PAPER_BAG'],
-        ];
-
         $this->postKonfirmasi($order, [
-            'additional_selection' => [
-                [
-                    'item_id' => $itemOne->item_id,
-                    'additional_ids' => $selectedForItemOne,
-                ],
-                [
-                    'item_id' => $itemTwo->item_id,
-                    'additional_ids' => $allAdditionalIds,
-                ],
-            ],
+            'biaya_tambahan' => '7500',
         ])->assertSessionHasNoErrors();
 
         $order->refresh();
 
-        $this->assertSame('Diterima', $order->status);
-        // Kue A 100 + additional 18 + Kue B 120 + additional 30 = 268 ribu.
-        $this->assertSame('268000.00', $order->total_harga);
-
-        $itemOneAdditional = $itemOne->itemPesananAdditionalItem()->get();
-        $itemTwoAdditional = $itemTwo->itemPesananAdditionalItem()->get();
-
-        $this->assertCount(3, $itemOneAdditional);
-        $this->assertCount(4, $itemTwoAdditional);
-        $this->assertFalse($itemOneAdditional->contains(
-            fn (ItemPesananAdditionalItem $additional): bool => (int) $additional->additional_id === $additionalIds['LILIN'],
-        ));
-
-        $actualItemOneIds = $itemOneAdditional
-            ->map(fn (ItemPesananAdditionalItem $additional): int => (int) $additional->additional_id)
-            ->sort()
-            ->values()
-            ->all();
-        $actualItemTwoIds = $itemTwoAdditional
-            ->map(fn (ItemPesananAdditionalItem $additional): int => (int) $additional->additional_id)
-            ->sort()
-            ->values()
-            ->all();
-        $expectedItemOneIds = $selectedForItemOne;
-        sort($expectedItemOneIds);
-        $expectedItemTwoIds = $allAdditionalIds;
-        sort($expectedItemTwoIds);
-
-        $this->assertSame($expectedItemOneIds, $actualItemOneIds);
-        $this->assertSame($expectedItemTwoIds, $actualItemTwoIds);
-
-        foreach ($itemTwoAdditional as $additional) {
-            $kode = array_search(
-                (int) $additional->additional_id,
-                $additionalIds,
-                true,
-            );
-            $this->assertIsString($kode);
-            $this->assertSame($names[$kode], $additional->nama_item_snapshot);
-            $this->assertSame($prices[$kode], (string) $additional->harga_satuan_snapshot);
-            $this->assertSame(3, (int) $additional->jumlah);
-            $this->assertTrue((bool) $additional->diedit_oleh_admin);
-            $this->assertNotNull($additional->diedit_pada);
-        }
-
-        $this->assertSame(
-            $order->difinalisasi_pada?->getTimestamp(),
-            $itemTwoAdditional->first()?->diedit_pada?->getTimestamp(),
-        );
+        // Menu 2×50.000 + additional 2×1.000 + tambahan 7.500.
+        $this->assertSame('109500.00', $order->total_harga);
+        $this->assertSame('7500.00', $order->biaya_tambahan);
+        $this->assertSame(1, $item->itemPesananAdditionalItem()->count());
     }
 
-    public function test_additional_quantity_follows_item_quantity_and_removing_one_additional_recalculates_total(): void
+    public function test_existing_additional_snapshots_are_counted_but_not_editable(): void
     {
         $order = $this->pesanan('pick_up');
         $item = $this->item($order, 'Kue', 3, '50000');
@@ -392,51 +309,12 @@ class KelolaTokoPricingTest extends TestCase
         ]);
 
         $this->postKonfirmasi($order, [
-            'additional_selection' => [[
-                'item_id' => $item->item_id,
-                'additional_ids' => [(int) $lilin->additional_id],
-            ]],
+            'biaya_tambahan' => '0',
         ])->assertSessionHasNoErrors();
 
-        $order->refresh();
-        $additional = $item->itemPesananAdditionalItem()->sole();
-
-        // Menu 3×50.000 + one additional type 3×5.000.
-        $this->assertSame(1, $item->itemPesananAdditionalItem()->count());
-        $this->assertSame(3, (int) $additional->jumlah);
-        $this->assertSame('165000.00', $order->total_harga);
-    }
-
-    public function test_admin_can_remove_all_additional_items_and_total_returns_to_menu_only(): void
-    {
-        $order = $this->pesanan('pick_up');
-        $item = $this->item($order, 'Kue', 2, '50000');
-
-        $lilin = AdditionalItem::query()->create([
-            'kode' => 'LILIN',
-            'nama_item' => 'Lilin',
-            'harga_default' => '5000.00',
-            'aktif' => true,
-        ]);
-
-        ItemPesananAdditionalItem::query()->create([
-            'item_id' => $item->item_id,
-            'additional_id' => $lilin->additional_id,
-            'nama_item_snapshot' => 'Lilin',
-            'jumlah' => $item->jumlah,
-            'harga_satuan_snapshot' => '5000.00',
-            'diedit_oleh_admin' => false,
-        ]);
-
-        $this->postKonfirmasi($order, [
-            'additional_selection' => [[
-                'item_id' => $item->item_id,
-                'additional_ids' => [],
-            ]],
-        ])->assertSessionHasNoErrors();
-
-        $this->assertSame(0, $item->itemPesananAdditionalItem()->count());
-        $this->assertSame('100000.00', $order->fresh()->total_harga);
+        // 3×50.000 + 3×5.000 + 3×2.000.
+        $this->assertSame(2, $item->itemPesananAdditionalItem()->count());
+        $this->assertSame('171000.00', $order->fresh()->total_harga);
     }
 
     public function test_unchanged_additional_keeps_original_snapshot_and_admin_edit_flag(): void
@@ -461,14 +339,11 @@ class KelolaTokoPricingTest extends TestCase
         ]);
         $existingAdditionalPesananId = (int) $existing->item_pesanan_additional_id;
 
-        // Harga master berubah; pilihan existing tetap dipertahankan snapshot order.
+        // Harga master berubah; snapshot order tetap dipertahankan.
         $lilin->update(['harga_default' => '9000.00', 'nama_item' => 'Lilin baru']);
 
         $this->postKonfirmasi($order, [
-            'additional_selection' => [[
-                'item_id' => $item->item_id,
-                'additional_ids' => [(int) $lilin->additional_id],
-            ]],
+            'biaya_tambahan' => '300',
         ])->assertSessionHasNoErrors();
 
         $freshExisting = ItemPesananAdditionalItem::query()->findOrFail($existingAdditionalPesananId);
@@ -477,168 +352,47 @@ class KelolaTokoPricingTest extends TestCase
         $this->assertSame('700.00', (string) $freshExisting->harga_satuan_snapshot);
         $this->assertFalse((bool) $freshExisting->diedit_oleh_admin);
         $this->assertNull($freshExisting->diedit_pada);
-        $this->assertSame('50700.00', $order->fresh()->total_harga);
+
+        // Menu 50.000 + additional snapshot 700 + tambahan 300.
+        $this->assertSame('51000.00', $order->fresh()->total_harga);
     }
 
-    public function test_unknown_outside_list_duplicate_or_cross_order_additional_is_rejected_atomically(): void
+    public function test_invalid_biaya_tambahan_is_rejected_atomically(): void
     {
         $order = $this->pesanan('pick_up');
-        $item = $this->item($order, 'Kue', 1, '50000');
+        $this->item($order, 'Kue', 1, '50000');
+        $order->update(['total_harga' => '50000.00']);
 
-        $lilin = AdditionalItem::query()->create([
-            'kode' => 'LILIN',
-            'nama_item' => 'Lilin',
-            'harga_default' => '5000.00',
-            'aktif' => true,
-        ]);
-        $pisauKue = AdditionalItem::query()->create([
-            'kode' => 'PISAU_KUE',
-            'nama_item' => 'Pisau kue',
-            'harga_default' => '2000.00',
-            'aktif' => true,
-        ]);
-
-        $existing = ItemPesananAdditionalItem::query()->create([
-            'item_id' => $item->item_id,
-            'additional_id' => $pisauKue->additional_id,
-            'nama_item_snapshot' => 'Pisau kue',
-            'jumlah' => $item->jumlah,
-            'harga_satuan_snapshot' => '2000.00',
-            'diedit_oleh_admin' => false,
-        ]);
-        $order->update(['total_harga' => '52000.00']);
-        $originalTotal = (string) $order->fresh()->total_harga;
-
-        $invalidAdditionalIdSets = [
-            [(int) $lilin->additional_id, (int) $lilin->additional_id],
-            [PHP_INT_MAX - 1],
-            [PHP_INT_MAX],
-            [(int) $lilin->additional_id, (int) $pisauKue->additional_id, PHP_INT_MAX],
-        ];
-
-        foreach ($invalidAdditionalIdSets as $additionalIds) {
+        foreach (['-1', 'abc', '1.234', 'Rp1000'] as $invalid) {
             $this->postKonfirmasi($order, [
-                'additional_selection' => [[
-                    'item_id' => $item->item_id,
-                    'additional_ids' => $additionalIds,
-                ]],
-            ])->assertSessionHasErrors('additional_selection');
+                'biaya_tambahan' => $invalid,
+            ])->assertSessionHasErrors('biaya_tambahan');
 
             $this->assertSame('Dibuat', $order->fresh()->status);
-            $this->assertSame($originalTotal, (string) $order->fresh()->total_harga);
-            $this->assertSame(1, $item->itemPesananAdditionalItem()->count());
-            $this->assertTrue(ItemPesananAdditionalItem::query()->whereKey($existing->item_pesanan_additional_id)->exists());
+            $this->assertSame('50000.00', (string) $order->fresh()->total_harga);
+            $this->assertSame('0.00', (string) $order->fresh()->biaya_tambahan);
         }
     }
 
-    public function test_duplicate_item_missing_item_and_cross_order_item_are_rejected_atomically(): void
+    public function test_extra_cost_cannot_be_changed_after_diterima(): void
     {
         $order = $this->pesanan('pick_up');
-        $item = $this->item($order, 'Kue', 1, '50000');
-        $otherOrder = $this->pesanan('pick_up');
-        $otherItem = $this->item($otherOrder, 'Kue lain', 1, '50000');
-
-        $validSelection = [[
-            'item_id' => (int) $item->item_id,
-            'additional_ids' => [],
-        ]];
-
-        $invalidSelections = [
-            [$validSelection[0], $validSelection[0]],
-            [['item_id' => PHP_INT_MAX, 'additional_ids' => []]],
-            [['item_id' => (int) $otherItem->item_id, 'additional_ids' => []]],
-            [],
-        ];
-
-        foreach ($invalidSelections as $additionalSelection) {
-            $this->postKonfirmasi($order, [
-                'additional_selection' => $additionalSelection,
-            ])->assertSessionHasErrors();
-
-            $this->assertSame('Dibuat', $order->fresh()->status);
-            $this->assertSame('Dibuat', $otherOrder->fresh()->status);
-        }
-    }
-
-    public function test_inactive_additional_cannot_be_added(): void
-    {
-        $order = $this->pesanan('pick_up');
-        $item = $this->item($order, 'Kue', 1, '50000');
-
-        $inactive = AdditionalItem::query()->create([
-            'kode' => 'LILIN',
-            'nama_item' => 'Lilin',
-            'harga_default' => '0.00',
-            'aktif' => false,
-        ]);
+        $this->item($order, 'Kue', 1, '50000');
 
         $this->postKonfirmasi($order, [
-            'additional_selection' => [[
-                'item_id' => $item->item_id,
-                'additional_ids' => [(int) $inactive->additional_id],
-            ]],
-        ])->assertSessionHasErrors('additional_selection');
-
-        $this->assertSame('Dibuat', $order->fresh()->status);
-        $this->assertSame(0, $item->itemPesananAdditionalItem()->count());
-    }
-
-    public function test_additional_cannot_be_changed_after_diterima(): void
-    {
-        $order = $this->pesanan('pick_up');
-        $item = $this->item($order, 'Kue', 1, '50000');
-
-        $lilin = AdditionalItem::query()->create([
-            'kode' => 'LILIN',
-            'nama_item' => 'Lilin',
-            'harga_default' => '5000.00',
-            'aktif' => true,
-        ]);
-
-        $this->postKonfirmasi($order, [
-            'additional_selection' => [[
-                'item_id' => $item->item_id,
-                'additional_ids' => [(int) $lilin->additional_id],
-            ]],
+            'biaya_tambahan' => '5000',
         ])->assertSessionHasNoErrors();
 
         $order->refresh();
         $totalAfterConfirm = (string) $order->total_harga;
 
         $this->postKonfirmasi($order, [
-            'additional_selection' => [[
-                'item_id' => $item->item_id,
-                'additional_ids' => [],
-            ]],
+            'biaya_tambahan' => '9000',
         ])->assertSessionHasErrors('pesanan');
 
         $this->assertSame('Diterima', $order->fresh()->status);
         $this->assertSame($totalAfterConfirm, (string) $order->fresh()->total_harga);
-        $this->assertSame(1, $item->itemPesananAdditionalItem()->count());
-    }
-
-    public function test_available_additional_items_contains_only_active_types(): void
-    {
-        foreach (AdditionalItem::ALL_KODES as $kode) {
-            AdditionalItem::query()->updateOrCreate(
-                ['kode' => $kode],
-                [
-                    'nama_item' => $kode,
-                    'harga_default' => '1000.00',
-                    'aktif' => true,
-                ],
-            );
-        }
-
-        // Jenis inactive lainnya tidak pernah diaktifkan; filter aktif + kode tetap.
-
-        $this->actingAs(User::factory()->admin()->create())
-            ->get(route('admin.kelola-toko'))
-            ->assertInertia(
-                fn (AssertableInertia $page) => $page
-                    ->component('admin/kelola-toko')
-                    ->has('available_additional_items', count(AdditionalItem::ALL_KODES)),
-            );
+        $this->assertSame('5000.00', (string) $order->fresh()->biaya_tambahan);
     }
 
     /** @param array<string, mixed> $payload */
@@ -652,37 +406,9 @@ class KelolaTokoPricingTest extends TestCase
                 'action' => 'konfirmasi',
                 'biaya_pengiriman' => 0,
                 'custom_harga' => [],
-                'additional_selection' => $this->currentAdditionalSelection($order),
                 ...$payload,
             ],
         );
-    }
-
-    /**
-     * @return list<array{item_id: int, additional_ids: list<int>}>
-     */
-    private function currentAdditionalSelection(Pesanan $order): array
-    {
-        /** @var list<array{item_id: int, additional_ids: list<int>}> $selection */
-        $selection = [];
-
-        $items = $order->itemPesanan()->get();
-
-        foreach ($items as $item) {
-            /** @var list<int> $additionalIds */
-            $additionalIds = [];
-
-            foreach ($item->itemPesananAdditionalItem()->get() as $additional) {
-                $additionalIds[] = (int) $additional->additional_id;
-            }
-
-            $selection[] = [
-                'item_id' => (int) $item->item_id,
-                'additional_ids' => $additionalIds,
-            ];
-        }
-
-        return $selection;
     }
 
     private function postTolak(Pesanan $order, string $reason): TestResponse

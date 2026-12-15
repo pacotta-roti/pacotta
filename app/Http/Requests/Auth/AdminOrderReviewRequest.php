@@ -35,10 +35,7 @@ class AdminOrderReviewRequest extends FormRequest
                 'min:0',
                 'decimal:0,2',
             ];
-            $rules['additional_selection'] = ['required', 'array'];
-            $rules['additional_selection.*.item_id'] = ['required', 'integer', 'distinct'];
-            $rules['additional_selection.*.additional_ids'] = ['present', 'array'];
-            $rules['additional_selection.*.additional_ids.*'] = ['integer'];
+            $rules['biaya_tambahan'] = ['nullable', 'numeric', 'min:0', 'decimal:0,2'];
         }
 
         if ($this->input('action') === 'tolak') {
@@ -69,14 +66,9 @@ class AdminOrderReviewRequest extends FormRequest
             'custom_harga.*.harga_final.numeric' => 'Harga custom harus berupa angka.',
             'custom_harga.*.harga_final.min' => 'Harga custom minimal 0.',
             'custom_harga.*.harga_final.decimal' => 'Harga custom maksimal 2 digit desimal.',
-            'additional_selection.required' => 'Pilihan additional wajib dikirim.',
-            'additional_selection.array' => 'Pilihan additional harus berupa array.',
-            'additional_selection.*.item_id.required' => 'Baris pesanan wajib dipilih.',
-            'additional_selection.*.item_id.integer' => 'Baris pesanan tidak valid.',
-            'additional_selection.*.item_id.distinct' => 'Pilihan additional per baris hanya boleh dikirim satu kali.',
-            'additional_selection.*.additional_ids.present' => 'Pilihan additional per baris wajib dikirim.',
-            'additional_selection.*.additional_ids.array' => 'Pilihan additional per baris harus berupa array.',
-            'additional_selection.*.additional_ids.*.integer' => 'Jenis additional tidak valid.',
+            'biaya_tambahan.numeric' => 'Biaya tambahan harus berupa angka.',
+            'biaya_tambahan.min' => 'Biaya tambahan minimal 0.',
+            'biaya_tambahan.decimal' => 'Biaya tambahan maksimal 2 digit desimal.',
             'alasan_penolakan.required' => 'Alasan penolakan wajib diisi.',
             'alasan_penolakan.string' => 'Alasan penolakan harus berupa teks.',
             'alasan_penolakan.max' => 'Alasan penolakan maksimal 255 karakter.',
@@ -95,10 +87,7 @@ class AdminOrderReviewRequest extends FormRequest
             'custom_harga' => 'harga custom karakter',
             'custom_harga.*.item_id' => 'baris custom',
             'custom_harga.*.harga_final' => 'harga custom',
-            'additional_selection' => 'pilihan additional',
-            'additional_selection.*.item_id' => 'baris pesanan',
-            'additional_selection.*.additional_ids' => 'pilihan additional',
-            'additional_selection.*.additional_ids.*' => 'jenis additional',
+            'biaya_tambahan' => 'biaya tambahan',
             'alasan_penolakan' => 'alasan penolakan',
         ];
     }
