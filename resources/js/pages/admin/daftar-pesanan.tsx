@@ -11,6 +11,7 @@ import {
     buildOrderWhatsAppMessage,
     buildOrderWhatsAppUrl,
 } from '@/lib/whatsapp';
+import { matchesOrderSearch } from '@/lib/orderSearch';
 
 function formatRpNoSpace(amount: number): string {
     return `Rp${new Intl.NumberFormat('id-ID').format(amount)}`;
@@ -86,7 +87,11 @@ function orderDetail(order: BackendOrder): AdminOrder {
             (sum, add) => sum + add.harga_satuan * add.jumlah,
             0,
         );
-        const customReferenceImage = custom?.foto_referensi_url;
+        const customReferenceTersedia =
+            custom?.foto_referensi_tersedia !== false;
+        const customReferenceImage = customReferenceTersedia
+            ? custom?.foto_referensi_url
+            : null;
 
         return {
             id: item.item_id,
@@ -101,15 +106,21 @@ function orderDetail(order: BackendOrder): AdminOrder {
             additionalSubtotal,
             customLabel: custom?.catatan ?? undefined,
             customPrice: custom ? custom.harga_final : undefined,
-            customReference: customReferenceImage
+            customReference: custom
                 ? {
                       title: `Custom ${item.nama_menu}`,
-                      fileLabel: 'Foto referensi custom',
-                      image: customReferenceImage,
+                      fileLabel: customReferenceTersedia
+                          ? 'Foto referensi custom'
+                          : 'Referensi tidak tersedia',
+                      image: customReferenceImage ?? undefined,
+                      tersedia: customReferenceTersedia,
                   }
                 : undefined,
         };
     });
+
+    const latestPayment = latestPembayaran(order);
+    const paymentProofTersedia = latestPayment?.bukti_tersedia !== false;
 
     return {
         id: order.id,
@@ -126,9 +137,17 @@ function orderDetail(order: BackendOrder): AdminOrder {
         customCost,
         total: order.total_harga,
         shippingCost: order.biaya_pengiriman,
+        extraCost: order.biaya_tambahan,
         items,
-        paymentProofUrl: latestPembayaran(order)?.bukti_url ?? null,
-        paymentProofIsPdf: latestPembayaran(order)?.bukti_is_pdf ?? false,
+        paymentProofUrl: paymentProofTersedia
+            ? (latestPayment?.bukti_url ?? null)
+            : null,
+        paymentProofIsPdf: latestPayment?.bukti_is_pdf ?? false,
+        paymentProofUnavailable:
+            latestPayment !== null && !paymentProofTersedia,
+        cancellationReason: order.alasan_pembatalan,
+        cancellationActor: order.dibatalkan_oleh,
+        cancelledAt: order.dibatalkan_pada,
         trackingLink: order.tautan_pengiriman ?? undefined,
     };
 }
@@ -155,6 +174,7 @@ interface BackendPaymentAttempt {
     admin_id: number | null;
     bukti_url: string;
     bukti_is_pdf?: boolean;
+    bukti_tersedia?: boolean;
 }
 
 interface BackendOrderItem {
@@ -174,6 +194,7 @@ interface BackendOrderItem {
         custom_id: string;
         foto_referensi_path: string | null;
         foto_referensi_url: string | null;
+        foto_referensi_tersedia?: boolean;
         catatan: string | null;
         harga_final: number | null;
         ditetapkan_pada: string | null;
@@ -194,34 +215,40 @@ export interface BackendOrder {
     batas_pembayaran_pada: string;
     total_harga: number;
     biaya_pengiriman: number;
+    biaya_tambahan: number;
     catatan_penolakan: string | null;
     created_at: string | null;
     dibayar_pada: string | null;
     dibatalkan_pada: string | null;
     dibatalkan_oleh: string | null;
+    alasan_pembatalan: string | null;
     admin_finalisasi_id: number | null;
     tautan_pengiriman: string | null;
     pembayaran?: BackendPaymentAttempt[];
     items: BackendOrderItem[];
 }
 
+interface Paginator<T> {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+    first_page_url: string;
+    last_page_url: string;
+    next_page_url: string | null;
+    prev_page_url: string | null;
+    path: string;
+    from: number | null;
+    to: number | null;
+}
+
 interface DaftarPesananPageProps {
     appUrl?: string;
     harusSegeraDikirim?: BackendOrder[];
-    orders: {
-        data: BackendOrder[];
-        current_page: number;
-        last_page: number;
-        per_page: number;
-        total: number;
-        first_page_url: string;
-        last_page_url: string;
-        next_page_url: string | null;
-        prev_page_url: string | null;
-        path: string;
-        from: number;
-        to: number;
-    };
+    orders: Paginator<BackendOrder>;
+    completedOrders: Paginator<BackendOrder>;
+    statusCounts: Record<string, number>;
     statuses: Record<string, string | null>;
     filters: { search?: string; status?: string };
 }
@@ -229,6 +256,89 @@ interface DaftarPesananPageProps {
 // Props are read through Inertia `usePage`.
 
 // Kelola Toko handles order review; payment + shipping actions are separate.
+
+function filterOrders(
+    orders: BackendOrder[],
+    searchQuery: string,
+    statusFilter: string | null,
+): BackendOrder[] {
+    return orders.filter((order) => {
+        const matchesSearch = matchesOrderSearch(order, searchQuery);
+        const matchesStatus =
+            statusFilter === null || order.status === statusFilter;
+
+        return matchesSearch && matchesStatus;
+    });
+}
+
+function groupOrdersByDate(
+    rows: BackendOrder[],
+): { dateLabel: string; rows: BackendOrder[] }[] {
+    const groups: { dateLabel: string; rows: BackendOrder[] }[] = [];
+
+    for (const row of rows) {
+        const dateLabel = row.created_at
+            ? new Date(row.created_at).toLocaleDateString('id-ID', {
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                  timeZone: 'Asia/Jakarta',
+              })
+            : 'Tanggal tidak diketahui';
+        const existing = groups.find((group) => group.dateLabel === dateLabel);
+
+        if (existing) {
+            existing.rows.push(row);
+        } else {
+            groups.push({ dateLabel, rows: [row] });
+        }
+    }
+
+    return groups;
+}
+
+function PaginationControls({
+    paginator,
+    label,
+}: {
+    paginator: Paginator<unknown>;
+    label: string;
+}) {
+    if (paginator.last_page <= 1) return null;
+
+    const visit = (url: string | null) => {
+        if (!url) return;
+
+        router.visit(url, { preserveScroll: true, preserveState: true });
+    };
+
+    return (
+        <div
+            className="mt-3 flex items-center justify-between gap-3 text-xs"
+            aria-label={`Navigasi halaman ${label}`}
+        >
+            <button
+                type="button"
+                disabled={!paginator.prev_page_url}
+                onClick={() => visit(paginator.prev_page_url)}
+                className="cursor-pointer rounded-xl border border-[#F3DCE4] bg-white px-4 py-2 font-semibold text-[#D91B5C] transition-colors hover:bg-[#FDF2F5] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+                Sebelumnya
+            </button>
+            <span className="text-[11px] text-[#8A8A8E]">
+                Halaman {paginator.current_page} dari {paginator.last_page}
+            </span>
+            <button
+                type="button"
+                disabled={!paginator.next_page_url}
+                onClick={() => visit(paginator.next_page_url)}
+                className="cursor-pointer rounded-xl border border-[#F3DCE4] bg-white px-4 py-2 font-semibold text-[#D91B5C] transition-colors hover:bg-[#FDF2F5] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+                Berikutnya
+            </button>
+        </div>
+    );
+}
 
 export default function DaftarPesanan() {
     const page = usePage() as unknown as {
@@ -238,10 +348,17 @@ export default function DaftarPesanan() {
     const [orders, setOrders] = useState<BackendOrder[]>(
         page.props.orders.data,
     );
+    const [completedOrders, setCompletedOrders] = useState<BackendOrder[]>(
+        page.props.completedOrders?.data ?? [],
+    );
 
     React.useEffect(() => {
         setOrders(page.props.orders.data ?? []);
     }, [page.props.orders]);
+
+    React.useEffect(() => {
+        setCompletedOrders(page.props.completedOrders?.data ?? []);
+    }, [page.props.completedOrders]);
     const [searchQuery, setSearchQuery] = useState(
         page.props.filters.search ?? '',
     );
@@ -251,6 +368,8 @@ export default function DaftarPesanan() {
     const [shipModalOrder, setShipModalOrder] = useState<BackendOrder | null>(
         null,
     );
+    const [shipError, setShipError] = useState<string | null>(null);
+    const [isShipping, setIsShipping] = useState(false);
     const [paymentRejectModal, setPaymentRejectModal] = useState<{
         id: string;
         orderNumber: string;
@@ -267,83 +386,64 @@ export default function DaftarPesanan() {
         }, 3500);
     };
 
-    const filteredOrders = useMemo(() => {
-        return orders.filter((order) => {
-            const q = searchQuery.trim().toLowerCase();
-            const matchesSearch =
-                !q ||
-                order.customer_name.toLowerCase().includes(q) ||
-                order.order_number.toLowerCase().includes(q);
-            const matchesStatus =
-                statusFilter === null || order.status === statusFilter;
-            return matchesSearch && matchesStatus;
-        });
-    }, [orders, searchQuery, statusFilter]);
+    const filteredOrders = useMemo(
+        () => filterOrders(orders, searchQuery, statusFilter),
+        [orders, searchQuery, statusFilter],
+    );
 
-    const groupedOrders = useMemo(() => {
-        const groups: {
-            dateLabel: string;
-            rows: BackendOrder[];
-        }[] = [];
-        for (const row of filteredOrders) {
-            const dateLabel = row.created_at
-                ? new Date(row.created_at).toLocaleDateString('id-ID', {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                      timeZone: 'Asia/Jakarta',
-                  })
-                : 'Tanggal tidak diketahui';
-            const existing = groups.find((g) => g.dateLabel === dateLabel);
-            if (existing) {
-                existing.rows.push(row);
-            } else {
-                groups.push({ dateLabel, rows: [row] });
-            }
-        }
-        return groups;
-    }, [filteredOrders]);
+    const filteredCompletedOrders = useMemo(
+        () => filterOrders(completedOrders, searchQuery, statusFilter),
+        [completedOrders, searchQuery, statusFilter],
+    );
+
+    const groupedOrders = useMemo(
+        () => groupOrdersByDate(filteredOrders),
+        [filteredOrders],
+    );
+
+    const groupedCompletedOrders = useMemo(
+        () => groupOrdersByDate(filteredCompletedOrders),
+        [filteredCompletedOrders],
+    );
 
     const harusSegeraDikirim = page.props.harusSegeraDikirim ?? [];
 
+    const statusCounts = page.props.statusCounts ?? {};
+
     const kpiCards = useMemo(() => {
-        const statusCount: Record<string, number> = {};
-        for (const o of orders) {
-            statusCount[o.status] = (statusCount[o.status] || 0) + 1;
-        }
         return [
             {
                 label: 'Dibuat',
-                value: statusCount['Dibuat'] || 0,
+                value: statusCounts['Dibuat'] || 0,
                 subtext: 'Menunggu review Kelola Toko',
                 subColor: 'text-[#B45309]',
             },
             {
                 label: 'Diterima',
-                value: statusCount['Diterima'] || 0,
+                value: statusCounts['Diterima'] || 0,
                 subtext: 'Menunggu pembayaran',
                 subColor: 'text-[#2563EB]',
             },
             {
                 label: 'Diproses',
-                value: statusCount['Diproses'] || 0,
+                value: statusCounts['Diproses'] || 0,
                 subtext: 'Proses pembuatan',
                 subColor: 'text-[#7C3AED]',
             },
             {
                 label: 'Selesai',
-                value: statusCount['Selesai'] || 0,
+                value: statusCounts['Selesai'] || 0,
                 subtext: 'Serah terima selesai',
                 subColor: 'text-[#16A34A]',
             },
             {
                 label: 'Dibatalkan',
-                value: statusCount['Dibatalkan'] || 0,
+                value: statusCounts['Dibatalkan'] || 0,
                 subtext: 'Pembeli atau sistem',
                 subColor: 'text-[#7A7275]',
             },
         ];
-    }, [orders]);
+    }, [statusCounts]);
 
     const validationError = (
         errors: Record<string, string | string[]>,
@@ -405,6 +505,9 @@ export default function DaftarPesanan() {
     const handleShip = (orderId: string, trackingLink: string) => {
         const pickUp = shipModalOrder?.delivery_type === 'pick_up';
 
+        setShipError(null);
+        setIsShipping(true);
+
         router.post(
             `/admin/daftar-pesanan/${encodeURIComponent(orderId)}/kirim`,
             {
@@ -414,6 +517,7 @@ export default function DaftarPesanan() {
                 preserveScroll: true,
                 onSuccess: () => {
                     setShipModalOrder(null);
+                    setShipError(null);
                     showToast(
                         pickUp
                             ? 'Pesanan ditandai Siap Diambil.'
@@ -421,9 +525,20 @@ export default function DaftarPesanan() {
                     );
                 },
                 onError: (errors) => {
-                    showToast(
+                    setShipError(
                         validationError(errors, 'Gagal mengirim pesanan.'),
                     );
+                },
+                onHttpException: () => {
+                    setShipError('Server gagal mengirim pesanan. Coba lagi.');
+                },
+                onNetworkError: () => {
+                    setShipError(
+                        'Koneksi gagal saat mengirim pesanan. Coba lagi.',
+                    );
+                },
+                onFinish: () => {
+                    setIsShipping(false);
                 },
             },
         );
@@ -502,7 +617,10 @@ export default function DaftarPesanan() {
             return (
                 <button
                     type="button"
-                    onClick={() => setShipModalOrder(order)}
+                    onClick={() => {
+                        setShipError(null);
+                        setShipModalOrder(order);
+                    }}
                     className="inline-flex cursor-pointer items-center rounded-lg bg-[#D91B5C] px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#BE164F]"
                 >
                     Kirim pesanan
@@ -579,7 +697,10 @@ export default function DaftarPesanan() {
             return (
                 <button
                     type="button"
-                    onClick={() => setShipModalOrder(order)}
+                    onClick={() => {
+                        setShipError(null);
+                        setShipModalOrder(order);
+                    }}
                     className="inline-flex w-full cursor-pointer items-center justify-center rounded-xl bg-[#D91B5C] px-4 py-2 text-xs font-semibold text-white"
                 >
                     Kirim pesanan
@@ -684,51 +805,57 @@ export default function DaftarPesanan() {
 
                 {harusSegeraDikirim.length > 0 ? (
                     <div className="mt-4 overflow-hidden rounded-[20px] border border-[#F6ECEF] bg-white">
-                        <table className="w-full border-collapse text-left">
-                            <thead>
-                                <tr className="bg-[#FDF4F7] text-[11px] font-medium text-[#7A7275]">
-                                    <th className="px-4 py-3.5">ID</th>
-                                    <th className="px-4 py-3.5">
-                                        Nama pembeli
-                                    </th>
-                                    <th className="px-4 py-3.5">
-                                        Tanggal pelaksanaan
-                                    </th>
-                                    <th className="px-4 py-3.5">Total</th>
-                                    <th className="px-4 py-3.5 text-right">
-                                        Aksi
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-[#F7EEF1] text-xs">
-                                {harusSegeraDikirim.map((order) => (
-                                    <tr key={order.id}>
-                                        <td className="px-4 py-4 font-semibold whitespace-nowrap text-[#1E1E1E]">
-                                            {order.order_number}
-                                        </td>
-                                        <td className="px-4 py-4">
-                                            <p className="font-semibold text-[#1E1E1E]">
-                                                {order.customer_name}
-                                            </p>
-                                        </td>
-                                        <td className="px-4 py-4 text-[#6E6A6C]">
-                                            {scheduleLabel(
-                                                order.tanggal_pelaksanaan,
-                                            )}
-                                        </td>
-                                        <td className="px-4 py-4 font-medium text-[#1E1E1E]">
-                                            {formatRpNoSpace(order.total_harga)}
-                                        </td>
-                                        <td className="px-4 py-4 text-right">
-                                            <div className="flex flex-wrap items-center justify-end gap-2">
-                                                {renderDesktopAction(order)}
-                                                {renderWhatsAppDiskusi(order)}
-                                            </div>
-                                        </td>
+                        <div className="overflow-x-auto">
+                            <table className="w-full min-w-[640px] border-collapse text-left">
+                                <thead>
+                                    <tr className="bg-[#FDF4F7] text-[11px] font-medium text-[#7A7275]">
+                                        <th className="px-4 py-3.5">ID</th>
+                                        <th className="px-4 py-3.5">
+                                            Nama pembeli
+                                        </th>
+                                        <th className="px-4 py-3.5 whitespace-nowrap">
+                                            Tanggal pelaksanaan
+                                        </th>
+                                        <th className="px-4 py-3.5">Total</th>
+                                        <th className="px-4 py-3.5 text-right">
+                                            Aksi
+                                        </th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody className="divide-y divide-[#F7EEF1] text-xs">
+                                    {harusSegeraDikirim.map((order) => (
+                                        <tr key={order.id}>
+                                            <td className="px-4 py-4 font-semibold whitespace-nowrap text-[#1E1E1E]">
+                                                {order.order_number}
+                                            </td>
+                                            <td className="px-4 py-4">
+                                                <p className="font-semibold text-[#1E1E1E]">
+                                                    {order.customer_name}
+                                                </p>
+                                            </td>
+                                            <td className="px-4 py-4 whitespace-nowrap text-[#6E6A6C]">
+                                                {scheduleLabel(
+                                                    order.tanggal_pelaksanaan,
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-4 font-medium whitespace-nowrap text-[#1E1E1E]">
+                                                {formatRpNoSpace(
+                                                    order.total_harga,
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-4 text-right">
+                                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                                    {renderDesktopAction(order)}
+                                                    {renderWhatsAppDiskusi(
+                                                        order,
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 ) : (
                     <div className="mt-3 rounded-2xl border border-[#F6ECEF] bg-white px-5 py-4 text-xs text-[#8A8A8E]">
@@ -754,7 +881,7 @@ export default function DaftarPesanan() {
                         <Search className="pointer-events-none absolute top-1/2 left-4 h-4 w-4 -translate-y-1/2 text-[#A39B9E]" />
                         <input
                             type="text"
-                            placeholder="Cari nama pembeli atau ID pesanan..."
+                            placeholder="Cari nama pembeli, ID pesanan, atau nomor WhatsApp..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             className="w-full rounded-xl border border-[#F5ECEF] bg-white py-3 pr-4 pl-10 text-xs text-[#1E1E1E] placeholder:text-[#A39B9E] focus:border-[#D91B5C] focus:outline-none"
@@ -918,18 +1045,20 @@ export default function DaftarPesanan() {
                                             )}
                                         </p>
 
-                                        <div className="mt-3.5 flex items-center justify-between">
+                                        <div className="mt-3.5 flex items-center justify-between gap-3">
                                             <button
                                                 type="button"
                                                 onClick={() =>
                                                     setDetailModalOrder(order)
                                                 }
-                                                className="cursor-pointer rounded-xl border border-[#F3DCE4] bg-white px-4 py-2 text-xs font-semibold text-[#D91B5C]"
+                                                className="shrink-0 cursor-pointer rounded-xl border border-[#F3DCE4] bg-white px-4 py-2 text-xs font-semibold text-[#D91B5C]"
                                             >
                                                 Lihat detail
                                             </button>
 
-                                            {renderMobileAction(order)}
+                                            <div className="flex min-w-0 flex-1 justify-end">
+                                                {renderMobileAction(order)}
+                                            </div>
                                         </div>
 
                                         {renderWhatsAppDiskusi(order, true)}
@@ -939,6 +1068,187 @@ export default function DaftarPesanan() {
                         </div>
                     ))}
                 </div>
+
+                <PaginationControls
+                    paginator={page.props.orders}
+                    label="daftar pesanan"
+                />
+            </section>
+
+            {/* Pesanan Selesai, Dibatalkan, dan Ditolak */}
+            <section className="mt-8">
+                <div className="flex items-baseline justify-between">
+                    <h2 className="text-lg font-bold text-[#1E1E1E] sm:text-xl">
+                        Pesanan Selesai
+                    </h2>
+                    <span className="text-xs text-[#D91B5C] lg:text-[#8A8A8E]">
+                        {page.props.completedOrders.total} pesanan
+                    </span>
+                </div>
+                <p className="mt-0.5 text-xs text-[#8A8A8E]">
+                    Pesanan dengan status Selesai, Dibatalkan, atau Ditolak.
+                </p>
+
+                {/* Desktop */}
+                <div className="mt-4 hidden overflow-hidden rounded-[20px] border border-[#F6ECEF] bg-white lg:block">
+                    <table className="w-full border-collapse text-left">
+                        <thead>
+                            <tr className="bg-[#FDF4F7] text-[11px] font-medium text-[#7A7275]">
+                                <th className="px-5 py-3.5">ID</th>
+                                <th className="px-5 py-3.5">Nama pembeli</th>
+                                <th className="px-5 py-3.5">
+                                    Tanggal pelaksanaan
+                                </th>
+                                <th className="px-5 py-3.5">Total</th>
+                                <th className="px-5 py-3.5">Status</th>
+                                <th className="px-5 py-3.5 text-right">
+                                    Detail
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#F7EEF1] text-xs">
+                            {groupedCompletedOrders.map((group) => (
+                                <React.Fragment key={group.dateLabel}>
+                                    <tr className="bg-[#FFFAFC]">
+                                        <td
+                                            colSpan={5}
+                                            className="px-5 py-2.5 text-[11px] font-semibold text-[#524E50]"
+                                        >
+                                            Dibuat {group.dateLabel}
+                                        </td>
+                                        <td className="px-5 py-2.5 text-right text-[11px] text-[#9A9A9A]">
+                                            {group.rows.length} pesanan
+                                        </td>
+                                    </tr>
+
+                                    {group.rows.map((order) => (
+                                        <tr
+                                            key={order.id}
+                                            className="align-middle hover:bg-[#FFFAFC]"
+                                        >
+                                            <td className="px-5 py-4 font-semibold whitespace-nowrap text-[#1E1E1E]">
+                                                {order.order_number}
+                                            </td>
+                                            <td className="px-5 py-4 font-semibold text-[#1E1E1E]">
+                                                {order.customer_name}
+                                            </td>
+                                            <td className="px-5 py-4 text-[#6E6A6C]">
+                                                {scheduleLabel(
+                                                    order.tanggal_pelaksanaan,
+                                                )}
+                                            </td>
+                                            <td className="px-5 py-4 font-medium text-[#1E1E1E]">
+                                                {formatRpNoSpace(
+                                                    order.total_harga,
+                                                )}
+                                            </td>
+                                            <td className="px-5 py-4">
+                                                <span className="inline-flex rounded-full bg-[#FDF2F5] px-2.5 py-1 text-[10px] font-semibold text-[#D91B5C]">
+                                                    {order.status}
+                                                </span>
+                                            </td>
+                                            <td className="px-5 py-4 text-right">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setDetailModalOrder(
+                                                            order,
+                                                        )
+                                                    }
+                                                    className="cursor-pointer rounded-lg border border-[#F5E3EA] bg-white px-3.5 py-1.5 text-[11px] font-medium text-[#D91B5C] hover:bg-[#FDF2F5]"
+                                                >
+                                                    Lihat detail
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </React.Fragment>
+                            ))}
+
+                            {groupedCompletedOrders.length === 0 && (
+                                <tr>
+                                    <td
+                                        colSpan={6}
+                                        className="px-5 py-6 text-center text-xs text-[#8A8A8E]"
+                                    >
+                                        Belum ada pesanan selesai.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+
+                {/* Mobile */}
+                <div className="mt-4 overflow-hidden rounded-[22px] border border-[#F5E3EA] bg-white lg:hidden">
+                    <div className="h-3 bg-[#FDF2F5]" />
+
+                    {groupedCompletedOrders.map((group) => (
+                        <div key={group.dateLabel}>
+                            <div className="flex items-center justify-between border-b border-[#F8EEF1] bg-[#FFFAFC] px-4 py-2.5 text-xs">
+                                <span className="font-semibold text-[#1E1E1E]">
+                                    Dibuat {group.dateLabel}
+                                </span>
+                                <span className="text-[11px] text-[#9A9A9A]">
+                                    {group.rows.length} pesanan
+                                </span>
+                            </div>
+
+                            <div className="divide-y divide-[#F8EEF1]">
+                                {group.rows.map((order) => (
+                                    <div key={order.id} className="p-4">
+                                        <div className="flex items-baseline justify-between">
+                                            <span className="text-xs font-bold text-[#D91B5C]">
+                                                {order.order_number}
+                                            </span>
+                                            <span className="text-sm font-bold text-[#1E1E1E]">
+                                                {formatRpNoSpace(
+                                                    order.total_harga,
+                                                )}
+                                            </span>
+                                        </div>
+
+                                        <div className="mt-1 flex items-baseline justify-between gap-3">
+                                            <span className="text-sm font-semibold text-[#1E1E1E]">
+                                                {order.customer_name}
+                                            </span>
+                                            <span className="shrink-0 rounded-full bg-[#FDF2F5] px-2.5 py-1 text-[10px] font-semibold text-[#D91B5C]">
+                                                {order.status}
+                                            </span>
+                                        </div>
+
+                                        <p className="mt-1 text-xs text-[#8A8A8E]">
+                                            {scheduleLabel(
+                                                order.tanggal_pelaksanaan,
+                                            )}
+                                        </p>
+
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setDetailModalOrder(order)
+                                            }
+                                            className="mt-3.5 cursor-pointer rounded-xl border border-[#F3DCE4] bg-white px-4 py-2 text-xs font-semibold text-[#D91B5C]"
+                                        >
+                                            Lihat detail
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ))}
+
+                    {groupedCompletedOrders.length === 0 && (
+                        <p className="px-4 py-6 text-center text-xs text-[#8A8A8E]">
+                            Belum ada pesanan selesai.
+                        </p>
+                    )}
+                </div>
+
+                <PaginationControls
+                    paginator={page.props.completedOrders}
+                    label="pesanan selesai"
+                />
             </section>
 
             {/* Modals */}
@@ -951,8 +1261,14 @@ export default function DaftarPesanan() {
 
             <ShipOrderModal
                 order={shipModalOrder ? orderDetail(shipModalOrder) : null}
-                onClose={() => setShipModalOrder(null)}
+                onClose={() => {
+                    setShipModalOrder(null);
+                    setShipError(null);
+                }}
                 onShip={handleShip}
+                serverError={shipError}
+                onLinkChange={() => setShipError(null)}
+                submitting={isShipping}
             />
 
             <OrderDetailModal

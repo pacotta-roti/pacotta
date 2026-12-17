@@ -8,37 +8,50 @@ use App\Models\Menu;
 class MenuAdditionalItemSyncer
 {
     /**
-     * @return list<int>
+     * Additional item yang eligible untuk setiap kategori menu.
+     *
+     * Kategori yang tidak dikenal (kosong/legacy) tidak dibatasi.
+     *
+     * @var array<string, list<string>>
      */
-    public function allAdditionalIds(): array
+    private const CATEGORY_KODES = [
+        'BBC Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
+        'Basque Burnt Cheesecake' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
+        'Cookie Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
+        'Cookies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
+        'Fudgy Brownies' => ['LILIN', 'PISAU_KUE', 'KARTU_UCAPAN', 'PAPER_BAG'],
+        'Fudgy Cake' => ['LILIN', 'PISAU_KUE', 'PAPER_BAG'],
+    ];
+
+    /**
+     * @return list<string>
+     */
+    public function eligibleKodes(?string $kategori): array
     {
-        $ids = AdditionalItem::query()
-            ->whereIn('kode', AdditionalItem::FIXED_KODES)
+        $normalized = $kategori === null ? '' : trim($kategori);
+
+        return self::CATEGORY_KODES[$normalized] ?? AdditionalItem::FIXED_KODES;
+    }
+
+    /**
+     * Samakan relasi menu dengan additional yang eligible untuk kategorinya.
+     */
+    public function syncForMenu(Menu $menu): void
+    {
+        $additionalIds = AdditionalItem::query()
+            ->whereIn('kode', $this->eligibleKodes($menu->kategori))
             ->pluck('additional_id')
             ->map(fn ($id): int => (int) $id)
             ->values()
             ->all();
 
-        return array_values($ids);
+        $menu->additionalItems()->sync($additionalIds);
     }
 
-    /**
-     * Every menu keeps all fixed additional items; `aktif` controls availability.
-     */
-    public function attachAll(Menu $menu): void
-    {
-        $additionalIds = $this->allAdditionalIds();
-
-        if ($additionalIds === []) {
-            return;
-        }
-
-        $menu->additionalItems()->syncWithoutDetaching($additionalIds);
-    }
-
-    public function attachAllToMenuId(int $menuId): void
+    public function syncForMenuId(int $menuId): void
     {
         $menu = Menu::query()->findOrFail($menuId);
-        $this->attachAll($menu);
+
+        $this->syncForMenu($menu);
     }
 }

@@ -27,6 +27,7 @@ class Pesanan extends Model
         'tanggal_pelaksanaan',
         'catatan_custom',
         'biaya_pengiriman',
+        'biaya_tambahan',
         'tautan_pengiriman',
         'total_harga',
         'status',
@@ -44,6 +45,7 @@ class Pesanan extends Model
     protected $casts = [
         'tanggal_pelaksanaan' => 'date',
         'biaya_pengiriman' => 'decimal:2',
+        'biaya_tambahan' => 'decimal:2',
         'total_harga' => 'decimal:2',
         'batas_pembayaran_pada' => 'datetime',
         'konfirmasi_bayar_pada' => 'datetime',

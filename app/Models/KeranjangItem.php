@@ -15,6 +15,7 @@ class KeranjangItem extends Model
     protected $fillable = [
         'user_id',
         'menu_id',
+        'idempotency_key',
         'jumlah',
         'dicentang',
         'catatan_item',

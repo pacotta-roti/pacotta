@@ -12,6 +12,21 @@ export interface AddCartItemPayload {
     selected?: boolean;
     customDesign?: boolean;
     referenceFile?: File | null;
+    /** Satu key per niat submit; dipakai ulang saat retry agar idempoten. */
+    idempotencyKey?: string;
+}
+
+function firstErrorMessage(
+    errors: Record<string, string | string[]>,
+): string | null {
+    for (const value of Object.values(errors)) {
+        if (typeof value === 'string' && value) return value;
+        if (Array.isArray(value) && typeof value[0] === 'string') {
+            return value[0];
+        }
+    }
+
+    return null;
 }
 
 export interface UseCartResult {
@@ -71,6 +86,7 @@ export function useCart(): UseCartResult {
                         catatan_item: item.notes ?? null,
                         dicentang: item.selected ?? true,
                         custom_design: item.customDesign ?? false,
+                        idempotency_key: item.idempotencyKey,
                         ...(item.customDesign && item.referenceFile
                             ? { reference_file: item.referenceFile }
                             : {}),
@@ -79,10 +95,11 @@ export function useCart(): UseCartResult {
                         ...PRESERVE_SCROLL,
                         forceFormData: true,
                         onSuccess: () => resolve(),
-                        onError: () =>
+                        onError: (errors) =>
                             reject(
                                 new Error(
-                                    'Item keranjang tidak dapat disimpan.',
+                                    firstErrorMessage(errors) ??
+                                        'Item keranjang tidak dapat disimpan.',
                                 ),
                             ),
                         onHttpException: () =>

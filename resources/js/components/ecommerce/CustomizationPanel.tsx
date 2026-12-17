@@ -2,6 +2,8 @@
 import React, { useRef, useState } from 'react';
 import { ArrowRight, Check, Minus, Plus, Upload, X } from 'lucide-react';
 
+import { InfoTooltip } from '@/components/ui/InfoTooltip';
+import { CustomCharacterPriceNote } from '@/components/ecommerce/CustomCharacterPriceNote';
 import type { AdditionalOption, CatalogProduct } from '@/types/product';
 
 import { formatRupiah } from '@/lib/format';
@@ -20,6 +22,8 @@ interface CustomizationPanelProps {
     product: CatalogProduct;
     onAddToCart: (payload: CustomOrderPayload) => void;
     onClose?: () => void;
+    isSubmitting?: boolean;
+    submitError?: string | null;
 }
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -44,6 +48,8 @@ export function CustomizationPanel({
     product,
     onAddToCart,
     onClose,
+    isSubmitting = false,
+    submitError = null,
 }: CustomizationPanelProps) {
     const [selectedAdditionalItemIds, setSelectedAdditionalItemIds] = useState<
         string[]
@@ -110,6 +116,9 @@ export function CustomizationPanel({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (isSubmitting) return;
+
         setFileError(null);
 
         if (enableCustomDesign && referenceFile === null) {
@@ -201,14 +210,16 @@ export function CustomizationPanel({
                             const checked = selectedAdditionalItemIds.includes(
                                 additional.id,
                             );
+                            const checkboxId = `additional-${additional.id}`;
 
                             return (
-                                <label
+                                <div
                                     key={additional.id}
-                                    className="flex cursor-pointer items-center justify-between py-1 select-none"
+                                    className="flex items-center justify-between gap-3 py-1"
                                 >
-                                    <span className="flex items-center gap-3">
+                                    <span className="flex min-w-0 items-center gap-3">
                                         <input
+                                            id={checkboxId}
                                             type="checkbox"
                                             checked={checked}
                                             onChange={() =>
@@ -219,17 +230,27 @@ export function CustomizationPanel({
                                             className="h-4 w-4 cursor-pointer rounded accent-[#D91B5C]"
                                         />
 
-                                        <span className="text-xs font-medium text-[#1E1E1E]">
+                                        <label
+                                            htmlFor={checkboxId}
+                                            className="cursor-pointer text-xs font-medium text-[#1E1E1E] select-none"
+                                        >
                                             {additional.label}
-                                        </span>
+                                        </label>
+
+                                        {additional.description && (
+                                            <InfoTooltip
+                                                label={additional.label}
+                                                content={additional.description}
+                                            />
+                                        )}
                                     </span>
 
-                                    <span className="text-xs text-[#8A8A8E]">
+                                    <span className="shrink-0 text-xs text-[#8A8A8E]">
                                         {additional.price > 0
                                             ? `+${formatRupiah(additional.price)}`
                                             : 'Gratis'}
                                     </span>
-                                </label>
+                                </div>
                             );
                         })
                     ) : (
@@ -263,10 +284,10 @@ export function CustomizationPanel({
                                 }
                             }
                         }}
-                        className={`flex h-4 w-4 items-center justify-center rounded-[4px] border transition-colors ${
+                        className={`flex h-4 w-4 items-center justify-center rounded-[4px] border-2 transition-colors ${
                             enableCustomDesign
                                 ? 'border-[#D91B5C] bg-[#D91B5C] text-white'
-                                : 'border-[#E2E2E2] bg-white'
+                                : 'border-[#C9B4BC] bg-white'
                         }`}
                     >
                         {enableCustomDesign && (
@@ -274,6 +295,8 @@ export function CustomizationPanel({
                         )}
                     </button>
                 </div>
+
+                <CustomCharacterPriceNote className="mt-2" />
 
                 {enableCustomDesign && (
                     <div className="mt-3">
@@ -358,15 +381,21 @@ export function CustomizationPanel({
                 <textarea
                     id="kitchen-note"
                     rows={3}
+                    maxLength={1000}
                     value={kitchenNote}
                     onChange={(e) => setKitchenNote(e.target.value)}
                     placeholder='Tulisan "Happy birthday, Naya" dan krim tidak terlalu manis, ya.'
                     className="w-full resize-none rounded-xl border border-[#EFEFEF] bg-white p-3 text-xs leading-relaxed text-[#1E1E1E] placeholder:text-[#A3A3A3] focus:border-[#D91B5C] focus:outline-none lg:bg-[#FAFAFA]"
                 />
-                <p className="mt-2.5 text-[10px] leading-relaxed text-[#9A9A9A]">
-                    Hanya additional yang dapat dikustom. Harga akhir
-                    dikonfirmasi oleh admin.
-                </p>
+                <div className="mt-1.5 flex items-start justify-between gap-3">
+                    <p className="text-[10px] leading-relaxed text-[#9A9A9A]">
+                        Hanya additional yang dapat dikustom. Harga akhir
+                        dikonfirmasi oleh admin.
+                    </p>
+                    <span className="shrink-0 text-[10px] text-[#9A9A9A]">
+                        {kitchenNote.length}/1000
+                    </span>
+                </div>
             </div>
 
             {/* Stepper Jumlah Kue */}
@@ -408,12 +437,26 @@ export function CustomizationPanel({
                 </span>
             </div>
 
+            {submitError && (
+                <p
+                    role="alert"
+                    className="mb-3 rounded-xl border border-[#F3DCE4] bg-[#FDF2F5] px-3 py-2 text-[11px] font-medium text-[#D91B5C]"
+                >
+                    {submitError}
+                </p>
+            )}
+
             {/* CTA Button */}
             <button
                 type="submit"
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#D91B5C] px-5 py-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-[#BE164F] active:scale-[0.99] lg:justify-start"
+                disabled={isSubmitting}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-[#D91B5C] px-5 py-3 text-xs font-semibold text-white shadow-sm transition-all hover:bg-[#BE164F] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 lg:justify-start"
             >
-                <span>Tambahkan ke keranjang</span>
+                <span>
+                    {isSubmitting
+                        ? 'Menyimpan ke keranjang...'
+                        : 'Tambahkan ke keranjang'}
+                </span>
                 <ArrowRight className="h-3.5 w-3.5" />
             </button>
         </form>

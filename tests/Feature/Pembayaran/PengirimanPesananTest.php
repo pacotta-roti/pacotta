@@ -179,7 +179,15 @@ class PengirimanPesananTest extends PembayaranTestCase
     {
         $admin = $this->admin();
 
-        foreach ([null, '', '   ', 'bukan-url', 'javascript:alert(1)'] as $tautan) {
+        foreach ([
+            null,
+            '',
+            '   ',
+            'bukan-url',
+            'javascript:alert(1)',
+            'http://shopee.co.id/qa-http',
+            'https://',
+        ] as $tautan) {
             $pesanan = $this->pesananDiproses($this->pembeli(), ['metode_pengambilan' => 'delivery']);
             $payload = $tautan === null ? [] : ['tautan_pengiriman' => $tautan];
 
@@ -192,17 +200,36 @@ class PengirimanPesananTest extends PembayaranTestCase
         }
     }
 
-    public function test_tautan_pengiriman_maksimal_255_karakter(): void
+    public function test_tautan_pengiriman_panjang_diterima_tanpa_batas_255_karakter(): void
     {
         $pesanan = $this->pesananDiproses($this->pembeli());
+        $tautan = 'https://s.shopee.co.id/'.str_repeat('a', 8500);
 
         $this->actingAs($this->admin())
             ->post(route('admin.daftar-pesanan.kirim', $pesanan), [
-                'tautan_pengiriman' => 'https://example.com/'.str_repeat('a', 300),
+                'tautan_pengiriman' => $tautan,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $pesanan->refresh();
+
+        $this->assertSame('Dikirim', $pesanan->status);
+        $this->assertSame($tautan, $pesanan->tautan_pengiriman);
+    }
+
+    public function test_tautan_pengiriman_melebihi_kapasitas_kolom_ditolak_dengan_pesan(): void
+    {
+        $pesanan = $this->pesananDiproses($this->pembeli());
+        $tautan = 'https://s.shopee.co.id/'.str_repeat('a', 65536);
+
+        $this->actingAs($this->admin())
+            ->post(route('admin.daftar-pesanan.kirim', $pesanan), [
+                'tautan_pengiriman' => $tautan,
             ])
             ->assertSessionHasErrors('tautan_pengiriman');
 
         $this->assertSame('Diproses', $pesanan->fresh()->status);
+        $this->assertNull($pesanan->fresh()->tautan_pengiriman);
     }
 
     public function test_duplicate_kirim_dan_selesai_tidak_menambah_history_ganda(): void

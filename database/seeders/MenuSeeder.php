@@ -289,7 +289,7 @@ class MenuSeeder extends Seeder
                     fclose($stream);
                 }
 
-                if (! $copied || ! $disk->exists($storagePath)) {
+                if (! $copied || ! is_file($disk->path($storagePath))) {
                     throw new RuntimeException("Gagal menyalin gambar produk ke storage: {$filename}");
                 }
             }
@@ -319,7 +319,7 @@ class MenuSeeder extends Seeder
             ]);
 
             app(MenuAdditionalItemSyncer::class)
-                ->attachAllToMenuId($menuId);
+                ->syncForMenuId($menuId);
 
             $created++;
         }

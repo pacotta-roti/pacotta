@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\KeranjangItem;
 use App\Models\Menu;
 use App\Models\User;
+use App\Support\BerkasPrivat;
+use App\Support\ReferensiCustom;
 use LogicException;
 
 class CartService
@@ -81,7 +83,7 @@ class CartService
     }
 
     /**
-     * @return array{url: string, name: string, isImage: bool}|null
+     * @return array{url: string, name: string, isImage: bool, tersedia: bool}|null
      */
     private function customReference(KeranjangItem $item): ?array
     {
@@ -101,6 +103,7 @@ class CartService
             'url' => $url,
             'name' => basename($path),
             'isImage' => in_array($extension, ['jpg', 'jpeg', 'png'], true),
+            'tersedia' => BerkasPrivat::tersedia($path, ReferensiCustom::PREFIX),
         ];
     }
 

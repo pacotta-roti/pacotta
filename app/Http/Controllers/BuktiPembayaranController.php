@@ -4,9 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Pembayaran;
 use App\Models\Pesanan;
-use Illuminate\Filesystem\FilesystemAdapter;
+use App\Support\BerkasPrivat;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -18,6 +17,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class BuktiPembayaranController extends Controller
 {
+    private const PREFIX = 'bukti-pembayaran/';
+
     /**
      * Bukti untuk pembeli: harus pemilik pesanan.
      */
@@ -54,15 +55,9 @@ class BuktiPembayaranController extends Controller
 
     private function alirkan(Pembayaran $pembayaran): StreamedResponse
     {
-        /** @var FilesystemAdapter $disk */
-        $disk = Storage::disk('local');
-
-        abort_unless(
-            $disk->exists($pembayaran->file_bukti),
-            404,
-            'Berkas bukti pembayaran tidak ditemukan.',
+        return BerkasPrivat::response(
+            (string) $pembayaran->file_bukti,
+            self::PREFIX,
         );
-
-        return $disk->response($pembayaran->file_bukti);
     }
 }

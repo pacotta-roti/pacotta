@@ -5,10 +5,13 @@ namespace App\Http\Controllers;
 use App\Models\AdditionalItem;
 use App\Models\Menu;
 use App\Services\MenuAdditionalItemSyncer;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
+use Inertia\Response;
 
 class MenuController extends Controller
 {
@@ -19,7 +22,7 @@ class MenuController extends Controller
     /**
      * Menampilkan daftar menu beserta additional item yang terhubung.
      */
-    public function index(Request $request)
+    public function index(Request $request): Response
     {
         $query = Menu::with('additionalItems')
             ->orderByDesc('created_at');
@@ -45,17 +48,19 @@ class MenuController extends Controller
     /**
      * Menyimpan menu baru + relasi menu_additional_item.
      */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'nama_menu' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string'],
-            'harga_dasar' => ['required', 'numeric', 'min:0'],
+            'harga_dasar' => ['required', 'numeric', 'gt:0'],
             'gambar_menu' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'kategori' => ['nullable', 'string', 'max:50'],
             'tersedia' => ['nullable', 'boolean'],
-            'additional_ids' => ['nullable', 'array'],
-            'additional_ids.*' => ['integer', 'exists:additional_item,additional_id'],
+        ], [
+            'harga_dasar.required' => 'Harga menu wajib diisi.',
+            'harga_dasar.numeric' => 'Harga menu harus berupa angka.',
+            'harga_dasar.gt' => 'Harga menu wajib lebih dari Rp0.',
         ]);
 
         DB::transaction(function () use ($request, $validated) {
@@ -73,7 +78,7 @@ class MenuController extends Controller
                 'tersedia' => $request->boolean('tersedia', true),
             ]);
 
-            $this->additionalItemSyncer->attachAll($menu);
+            $this->additionalItemSyncer->syncForMenu($menu);
         });
 
         return redirect()->back()->with('success', 'Menu berhasil ditambahkan.');
@@ -82,7 +87,7 @@ class MenuController extends Controller
     /**
      * Menampilkan detail satu menu (untuk modal edit / detail).
      */
-    public function show(Menu $menu)
+    public function show(Menu $menu): JsonResponse
     {
         $menu->load('additionalItems');
 
@@ -94,17 +99,19 @@ class MenuController extends Controller
     /**
      * Memperbarui data menu yang sudah ada.
      */
-    public function update(Request $request, Menu $menu)
+    public function update(Request $request, Menu $menu): RedirectResponse
     {
         $validated = $request->validate([
             'nama_menu' => ['required', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string'],
-            'harga_dasar' => ['required', 'numeric', 'min:0'],
+            'harga_dasar' => ['required', 'numeric', 'gt:0'],
             'gambar_menu' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'kategori' => ['nullable', 'string', 'max:50'],
             'tersedia' => ['nullable', 'boolean'],
-            'additional_ids' => ['nullable', 'array'],
-            'additional_ids.*' => ['integer', 'exists:additional_item,additional_id'],
+        ], [
+            'harga_dasar.required' => 'Harga menu wajib diisi.',
+            'harga_dasar.numeric' => 'Harga menu harus berupa angka.',
+            'harga_dasar.gt' => 'Harga menu wajib lebih dari Rp0.',
         ]);
 
         DB::transaction(function () use ($request, $validated, $menu) {
@@ -126,8 +133,8 @@ class MenuController extends Controller
                 'tersedia' => $request->boolean('tersedia', $menu->tersedia),
             ]);
 
-            // Setiap menu selalu memiliki seluruh additional; relasi tidak dapat dikurangi.
-            $this->additionalItemSyncer->attachAll($menu);
+            // Additional mengikuti aturan eligibilitas kategori menu.
+            $this->additionalItemSyncer->syncForMenu($menu);
         });
 
         return redirect()->back()->with('success', 'Menu berhasil diperbarui.');
@@ -136,7 +143,7 @@ class MenuController extends Controller
     /**
      * Toggle cepat status ketersediaan menu (tersedia: 1 / 0).
      */
-    public function toggleTersedia(Menu $menu)
+    public function toggleTersedia(Menu $menu): RedirectResponse
     {
         $menu->update([
             'tersedia' => ! $menu->tersedia,
@@ -148,7 +155,7 @@ class MenuController extends Controller
     /**
      * Menghapus menu (Soft Delete mengisi kolom deleted_at).
      */
-    public function destroy(Menu $menu)
+    public function destroy(Menu $menu): RedirectResponse
     {
         $menu->delete();
 

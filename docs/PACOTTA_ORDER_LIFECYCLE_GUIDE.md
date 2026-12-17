@@ -249,11 +249,10 @@ Aturan:
 - Checkbox tidak aktif → jangan membuat record `CustomKarakter`.
 - Checkbox aktif → foto referensi wajib diunggah; catatan/deskripsi opsional.
 - Custom berlaku per baris kue.
-- `CustomKarakter.harga_final` adalah harga **per kue/unit**.
-- Total custom = `harga_final × ItemPesanan.jumlah`.
-- `harga_final = NULL` berarti belum ditetapkan admin dan harus memblokir approval.
-- `harga_final = 0` berarti admin secara eksplisit menetapkan custom gratis; jangan menyamakan `NULL` dengan `0`.
-- Admin menetapkan harga setelah diskusi dengan pembeli melalui WhatsApp. Harga, `admin_id`, dan `ditetapkan_pada` hanya ditetapkan oleh backend admin yang terotorisasi.
+- Harga custom **digabung ke `pesanan.biaya_tambahan`**: admin memasukkan satu total manual (custom + permintaan tambahan) pada popup konfirmasi.
+- Saat konfirmasi, `CustomKarakter.harga_final` diisi `0` dan `admin_id`/`ditetapkan_pada` diisi sebagai tanda sudah ditinjau; `0` di sini berarti tidak ada tagihan custom terpisah, bukan klaim bahwa custom gratis.
+- `harga_final = NULL` hanya berarti belum ditinjau dan tidak lagi menjadi jalur utama approval karena harga custom diisi lewat biaya tambahan.
+- Admin menetapkan total setelah diskusi dengan pembeli melalui WhatsApp. Nilai tambahan, `admin_id`, dan `ditetapkan_pada` hanya ditetapkan oleh backend admin yang terotorisasi.
 - Foto referensi disimpan di private storage. Validasi MIME/ukuran dan buat path di server; jangan menerima arbitrary path dari browser.
 
 ### 5.4 Formula tagihan final
@@ -263,13 +262,13 @@ Saat admin mengonfirmasi pesanan pada `Dibuat → Diterima`, hitung tagihan fina
 ```text
 subtotal_menu = Σ(item.harga_satuan_snapshot × item.jumlah)
 subtotal_additional = Σ(additional.harga_satuan_snapshot × additional.jumlah)
-subtotal_custom = Σ(custom.harga_final × item.jumlah)
 biaya_pengiriman = biaya admin untuk delivery; wajib 0 untuk pick_up
+biaya_tambahan = total manual admin untuk custom + permintaan tambahan
 
-total_final = subtotal_menu + subtotal_additional + subtotal_custom + biaya_pengiriman
+total_final = subtotal_menu + subtotal_additional + biaya_pengiriman + biaya_tambahan
 ```
 
-Baris tanpa custom tidak dikenakan harga custom. Baris yang memiliki custom dengan `harga_final = NULL` memblokir approval. Additional dihitung memakai jumlah pivot yang telah diturunkan dari jumlah kue.
+Additional dihitung memakai jumlah pivot yang telah diturunkan dari jumlah kue. Harga custom tidak lagi dihitung terpisah karena sudah termasuk `biaya_tambahan`.
 
 ### 5.5 PENDING CONFIRMATION — `pesanan.total_harga` saat status `Dibuat`
 

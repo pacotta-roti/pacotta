@@ -35,6 +35,7 @@ class UnggahBuktiRequest extends FormRequest
                 'required',
                 'file',
                 'mimes:jpg,jpeg,png,pdf',
+                'mimetypes:image/jpeg,image/png,application/pdf',
                 'max:5120',
             ],
         ];
@@ -51,6 +52,7 @@ class UnggahBuktiRequest extends FormRequest
             'bukti.required' => 'Bukti pembayaran wajib diunggah.',
             'bukti.file' => 'Bukti pembayaran harus berupa berkas.',
             'bukti.mimes' => 'Bukti pembayaran harus berupa JPG, PNG, atau PDF.',
+            'bukti.mimetypes' => 'Isi berkas bukti pembayaran tidak valid. Unggah JPG, PNG, atau PDF yang benar.',
             'bukti.max' => 'Ukuran bukti pembayaran maksimal 5 MB.',
         ];
     }

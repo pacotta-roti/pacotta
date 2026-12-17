@@ -20,6 +20,18 @@ class AdditionalItemSeeder extends Seeder
         'PAPER_BAG' => 'Paperbag',
     ];
 
+    /**
+     * Deskripsi katalog untuk setiap additional item.
+     *
+     * @var array<string, string>
+     */
+    private const DESCRIPTIONS = [
+        'LILIN' => '1pc rosegold swirld candle',
+        'PISAU_KUE' => '1pc knife and 2 mini candles',
+        'KARTU_UCAPAN' => 'Include transparent box 20x20 cm, 2 mini candles, ribbon, and gift card',
+        'PAPER_BAG' => '1pc mini paperbag',
+    ];
+
     public function run(): void
     {
         foreach (self::ITEMS as $code => $name) {
@@ -48,6 +60,7 @@ class AdditionalItemSeeder extends Seeder
                 DB::table('additional_item')->insert([
                     'kode' => $code,
                     'nama_item' => $name,
+                    'deskripsi' => self::DESCRIPTIONS[$code],
                     'harga_default' => $price,
                     // Missing price is not the same as a free item.
                     'aktif' => $hasConfiguredPrice,
@@ -58,6 +71,8 @@ class AdditionalItemSeeder extends Seeder
                 continue;
             }
 
+            $updates = [];
+
             /*
              * Upgrade only an inactive zero-price placeholder created by
              * this seeder. Never overwrite a shop-managed price or activation.
@@ -67,13 +82,21 @@ class AdditionalItemSeeder extends Seeder
                 && ! (bool) $existing->aktif
                 && (float) $existing->harga_default === 0.0
             ) {
+                $updates['harga_default'] = $price;
+                $updates['aktif'] = true;
+            }
+
+            // Backfill only; keep a shop-managed description.
+            if ($existing->deskripsi === null || $existing->deskripsi === '') {
+                $updates['deskripsi'] = self::DESCRIPTIONS[$code];
+            }
+
+            if ($updates !== []) {
+                $updates['updated_at'] = $now;
+
                 DB::table('additional_item')
                     ->where('additional_id', $existing->additional_id)
-                    ->update([
-                        'harga_default' => $price,
-                        'aktif' => true,
-                        'updated_at' => $now,
-                    ]);
+                    ->update($updates);
             }
         }
     }

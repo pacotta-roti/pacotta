@@ -65,7 +65,10 @@ final class MetodePembayaranService
         if ($metode === self::QRIS) {
             $gambar = $this->teks('pacotta.payment_methods.qris_image_path');
 
-            if ($gambar === null) {
+            if (
+                $gambar === null
+                || ! is_file(public_path(ltrim($gambar, '/')))
+            ) {
                 return null;
             }
 

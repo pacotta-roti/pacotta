@@ -423,6 +423,47 @@ class KeranjangCheckoutTest extends TestCase
         $this->assertSame(1, CustomKarakter::count());
     }
 
+    public function test_catatan_custom_dibatasi_seribu_karakter_dan_menolak_karakter_kontrol(): void
+    {
+        Storage::fake('local');
+
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $item = $this->createCartItem($user, $menu, 1, true);
+
+        $referencePath = 'custom-karakter/'.$user->id.'/referensi.png';
+        Storage::disk('local')->put($referencePath, 'referensi');
+        $item->update(['foto_referensi_path' => $referencePath]);
+
+        foreach ([
+            str_repeat('a', 1001),
+            "kontrol\0byte",
+            "kontrol\x07bell",
+        ] as $catatan) {
+            $this->actingAs($user)->post('/pemesanan', [
+                ...$this->orderPayload(),
+                'custom_karakter' => [[
+                    'item_id' => $item->keranjang_item_id,
+                    'catatan' => $catatan,
+                ]],
+            ])->assertSessionHasErrors('custom_karakter.0.catatan');
+
+            $this->assertDatabaseCount('pesanan', 0);
+        }
+
+        $catatanValid = str_repeat('😀', 500)."\nbaris baru\ttab";
+
+        $this->actingAs($user)->post('/pemesanan', [
+            ...$this->orderPayload(),
+            'custom_karakter' => [[
+                'item_id' => $item->keranjang_item_id,
+                'catatan' => $catatanValid,
+            ]],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame($catatanValid, CustomKarakter::sole()->catatan);
+    }
+
     public function test_checkout_rejects_unsafe_or_missing_custom_reference_and_rolls_back(): void
     {
         Storage::fake('local');

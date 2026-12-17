@@ -186,7 +186,10 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                                         <p className="mt-1 text-xs text-[#7A7275]">
                                             {item.customPrice === null
                                                 ? 'Custom per kue belum ditetapkan'
-                                                : `Custom per kue ${formatRpNoSpace(item.customPrice)} · total ${formatRpNoSpace(itemCustomSubtotal)}`}
+                                                : item.customPrice === 0 &&
+                                                    (order.extraCost ?? 0) > 0
+                                                  ? 'Custom termasuk harga tambahan'
+                                                  : `Custom per kue ${formatRpNoSpace(item.customPrice)} · total ${formatRpNoSpace(itemCustomSubtotal)}`}
                                         </p>
                                     )}
 
@@ -235,6 +238,19 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                                                             .fileLabel
                                                     }
                                                 </p>
+                                                {item.customReference.image && (
+                                                    <a
+                                                        href={
+                                                            item.customReference
+                                                                .image
+                                                        }
+                                                        target="_blank"
+                                                        rel="noopener noreferrer"
+                                                        className="mt-1.5 inline-flex text-[11px] font-semibold text-[#D91B5C] hover:underline"
+                                                    >
+                                                        Lihat gambar
+                                                    </a>
+                                                )}
                                             </div>
                                         </div>
                                     )}
@@ -271,6 +287,18 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                                         <p className="mt-2.5 text-[11px] text-[#8E8588]">
                                             {order.customReference.fileLabel}
                                         </p>
+                                        {order.customReference.image && (
+                                            <a
+                                                href={
+                                                    order.customReference.image
+                                                }
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="mt-1.5 inline-flex text-[11px] font-semibold text-[#D91B5C] hover:underline"
+                                            >
+                                                Lihat gambar
+                                            </a>
+                                        )}
                                     </div>
                                 </div>
                             )}
@@ -291,7 +319,17 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                         <span className="font-bold text-[#1E1E1E]">
                             {order.customCost === undefined
                                 ? 'Belum ditetapkan'
-                                : formatRpNoSpace(order.customCost)}
+                                : order.customCost === 0 &&
+                                    (order.extraCost ?? 0) > 0
+                                  ? 'Termasuk harga tambahan'
+                                  : formatRpNoSpace(order.customCost)}
+                        </span>
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between gap-3">
+                        <span className="text-[#8E8588]">Tambahan</span>
+                        <span className="font-bold text-[#1E1E1E]">
+                            {formatRpNoSpace(order.extraCost ?? 0)}
                         </span>
                     </div>
 
@@ -314,13 +352,26 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                     </div>
                 </div>
 
-                {/* Bukti Pembayaran */}
-                <div className="mt-4 rounded-2xl border border-[#F5E3EA] bg-white p-4">
-                    <h3 className="text-xs font-bold text-[#1E1E1E] sm:text-sm">
-                        Bukti pembayaran
-                    </h3>
+                {/* Bukti Pembayaran: berkas tercatat tetapi tidak dapat dibaca. */}
+                {order.paymentProofUnavailable && !order.paymentProofUrl && (
+                    <div className="mt-4 rounded-2xl border border-[#F5E3EA] bg-white p-4">
+                        <h3 className="text-xs font-bold text-[#1E1E1E] sm:text-sm">
+                            Bukti pembayaran
+                        </h3>
+                        <p className="mt-2 rounded-xl border border-[#F3DCE4] bg-[#FDF2F5] px-3 py-2 text-[11px] font-medium text-[#D91B5C]">
+                            Berkas bukti pembayaran tidak tersedia atau rusak.
+                            Minta pembeli mengunggah ulang.
+                        </p>
+                    </div>
+                )}
 
-                    {order.paymentProofUrl ? (
+                {/* Bukti Pembayaran: hanya tampil bila memang sudah ada. */}
+                {order.paymentProofUrl && (
+                    <div className="mt-4 rounded-2xl border border-[#F5E3EA] bg-white p-4">
+                        <h3 className="text-xs font-bold text-[#1E1E1E] sm:text-sm">
+                            Bukti pembayaran
+                        </h3>
+
                         <div className="mt-2.5 space-y-2.5">
                             <a
                                 href={order.paymentProofUrl}
@@ -344,17 +395,31 @@ export function OrderDetailModal({ order, onClose }: OrderDetailModalProps) {
                                 </div>
                             )}
                         </div>
-                    ) : (
-                        <div className="mt-2">
-                            <p className="text-xs text-[#7A7275]">
-                                Belum ada bukti pembayaran
+                    </div>
+                )}
+
+                {/* Alasan pembatalan (pembeli/sistem) */}
+                {(order.cancellationReason || order.cancellationActor) && (
+                    <div className="mt-4 rounded-2xl border border-[#F5E3EA] bg-white p-4">
+                        <h3 className="text-xs font-bold text-[#1E1E1E] sm:text-sm">
+                            Pembatalan pesanan
+                        </h3>
+                        <p className="mt-2 rounded-xl border border-[#F3DCE4] bg-[#FDF2F5] px-3 py-2 text-[11px] font-medium text-[#D91B5C]">
+                            {order.cancellationReason ||
+                                'Pesanan dibatalkan tanpa alasan tertulis.'}
+                        </p>
+                        {(order.cancellationActor || order.cancelledAt) && (
+                            <p className="mt-2 text-[11px] text-[#8A8A8E]">
+                                {order.cancellationActor
+                                    ? `Dibatalkan oleh ${order.cancellationActor}`
+                                    : 'Dibatalkan'}
+                                {order.cancelledAt
+                                    ? ` · ${order.cancelledAt}`
+                                    : ''}
                             </p>
-                            <p className="mt-1 text-[11px] text-[#9A9497]">
-                                Bukti yang diunggah pembeli akan tampil di sini.
-                            </p>
-                        </div>
-                    )}
-                </div>
+                        )}
+                    </div>
+                )}
 
                 {/* Link Jasa Pengiriman */}
                 <div className="mt-5 flex items-center justify-between gap-4 border-b border-[#F8EEF1] pb-4 text-xs">

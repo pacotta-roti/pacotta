@@ -27,6 +27,7 @@ class AdditionalItem extends Model
     protected $fillable = [
         'kode',
         'nama_item',
+        'deskripsi',
         'harga_default',
         'aktif',
     ];

@@ -7,7 +7,6 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -24,12 +23,11 @@ use Illuminate\Support\Carbon;
  * @property bool $aktif
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
- * @property Carbon|null $deleted_at
  */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, SoftDeletes;
+    use HasFactory, Notifiable;
 
     /**
      * Peran (is_admin) sengaja tidak masuk $fillable: hanya alur admin/seed
@@ -66,7 +64,6 @@ class User extends Authenticatable
             'no_whatsapp' => 'string',
             'is_admin' => 'boolean',
             'aktif' => 'boolean',
-            'deleted_at' => 'datetime',
         ];
     }
 

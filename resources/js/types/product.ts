@@ -14,6 +14,7 @@ export type AdditionalOption = {
     code: string;
     label: string;
     price: number;
+    description?: string;
 };
 
 export type CatalogProduct = Product & {

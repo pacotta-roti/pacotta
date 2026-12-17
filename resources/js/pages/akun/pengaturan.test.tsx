@@ -14,7 +14,6 @@ const testState = vi.hoisted(() => ({
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
-    router: { delete: vi.fn() },
     useForm: (initial: Record<string, string>) => ({
         data: initial,
         errors: {},
@@ -38,7 +37,7 @@ vi.mock('@/components/layout/AppLayout', () => ({
 }));
 
 describe('PengaturanAkun', () => {
-    it('renders account settings, editable biodata, password, and account deletion', () => {
+    it('renders account settings, editable biodata, and password', () => {
         testState.authUser = {
             id: 1,
             name: 'Nama Akun',
@@ -67,7 +66,7 @@ describe('PengaturanAkun', () => {
         expect(html).not.toContain('password_confirmation');
         expect(html).not.toContain('Ulangi password baru');
 
-        expect(html).toContain('Hapus Akun');
+        expect(html).not.toContain('Hapus Akun');
         expect(html).not.toContain('Konfirmasi logout');
     });
 

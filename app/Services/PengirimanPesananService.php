@@ -5,7 +5,9 @@ namespace App\Services;
 use App\Models\Pesanan;
 use App\Models\RiwayatStatusPesanan;
 use App\Models\User;
+use App\Rules\HttpsUrl;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -112,22 +114,14 @@ final class PengirimanPesananService
     {
         $tautan = trim((string) $tautanPengiriman);
 
-        if ($tautan === '') {
-            throw ValidationException::withMessages([
-                'tautan_pengiriman' => 'Link jasa pengiriman Shopee Instant wajib diisi.',
-            ]);
-        }
+        $validator = Validator::make(
+            ['tautan_pengiriman' => $tautan],
+            ['tautan_pengiriman' => ['required', 'string', new HttpsUrl]],
+            ['tautan_pengiriman.required' => 'Link jasa pengiriman Shopee Instant wajib diisi.'],
+        );
 
-        if (filter_var($tautan, FILTER_VALIDATE_URL) === false) {
-            throw ValidationException::withMessages([
-                'tautan_pengiriman' => 'Link jasa pengiriman harus berupa URL yang valid.',
-            ]);
-        }
-
-        if (mb_strlen($tautan) > 255) {
-            throw ValidationException::withMessages([
-                'tautan_pengiriman' => 'Link jasa pengiriman maksimal 255 karakter.',
-            ]);
+        if ($validator->fails()) {
+            throw new ValidationException($validator);
         }
 
         return $tautan;

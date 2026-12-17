@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\AdminOrderReviewRequest;
-use App\Models\AdditionalItem;
 use App\Models\CustomKarakter;
 use App\Models\ItemPesanan;
 use App\Models\ItemPesananAdditionalItem;
@@ -12,12 +11,13 @@ use App\Models\Pesanan;
 use App\Models\RiwayatStatusPesanan;
 use App\Models\User;
 use App\Support\BatasPembayaran;
+use App\Support\BerkasPrivat;
+use App\Support\Kontak;
 use App\Support\Money;
 use App\Support\Waktu;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -42,11 +42,16 @@ class KelolaTokoController extends Controller
             ->orderByDesc('created_at');
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
+            $search = trim((string) $request->search);
+            $phoneSearch = Kontak::untukPencarian($search);
+
+            $query->where(function ($q) use ($search, $phoneSearch) {
                 $q->where('nomor_pesanan', 'like', '%'.$search.'%')
-                    ->orWhere('nama_pembeli', 'like', '%'.$search.'%')
-                    ->orWhere('kontak_pembeli', 'like', '%'.$search.'%');
+                    ->orWhere('nama_pembeli', 'like', '%'.$search.'%');
+
+                if ($phoneSearch !== null) {
+                    $q->orWhere('kontak_pembeli', 'like', '%'.$phoneSearch.'%');
+                }
             });
         }
 
@@ -71,6 +76,12 @@ class KelolaTokoController extends Controller
                 );
 
                 $custom = $item->customKarakter;
+                $customReferenceMime = $custom !== null
+                    ? BerkasPrivat::mimeType(
+                        (string) $custom->foto_referensi_path,
+                        'custom-karakter/',
+                    )
+                    : null;
 
                 return [
                     'item_id' => (string) $item->item_id,
@@ -86,6 +97,7 @@ class KelolaTokoController extends Controller
                         'foto_referensi_url' => is_string($custom->foto_referensi_path) && $custom->foto_referensi_path !== ''
                             ? route('admin.custom-karakter.foto', $custom->custom_id)
                             : null,
+                        'foto_referensi_tersedia' => $customReferenceMime !== null,
                         'catatan' => $custom->catatan,
                         'harga_final' => $custom->harga_final !== null
                             ? (float) $custom->harga_final
@@ -119,6 +131,7 @@ class KelolaTokoController extends Controller
                 'batas_pembayaran_pada' => $p->batas_pembayaran_pada,
                 'subtotal' => (float) Money::fromCents($subtotalCents),
                 'biaya_pengiriman' => (float) $p->biaya_pengiriman,
+                'biaya_tambahan' => (float) $p->biaya_tambahan,
                 'total_harga' => (float) $p->total_harga,
                 'catatan_penolakan' => $p->catatan_penolakan,
                 'created_at' => $p->created_at,
@@ -133,24 +146,10 @@ class KelolaTokoController extends Controller
             'Dibuat' => 'Dibuat',
         ];
 
-        $availableAdditionalItems = AdditionalItem::query()
-            ->where('aktif', true)
-            ->whereIn('kode', AdditionalItem::FIXED_KODES)
-            ->orderBy('kode')
-            ->get()
-            ->map(fn (AdditionalItem $additional): array => [
-                'additional_id' => (string) $additional->additional_id,
-                'nama_item' => $additional->nama_item,
-                'harga_satuan' => (float) $additional->harga_default,
-            ])
-            ->values()
-            ->all();
-
         return Inertia::render('admin/kelola-toko', [
             'orders' => $orders,
             'statuses' => $statuses,
             'filters' => $request->only(['search']),
-            'available_additional_items' => $availableAdditionalItems,
         ]);
     }
 
@@ -179,22 +178,10 @@ class KelolaTokoController extends Controller
             abort(403);
         }
 
-        $customHargaInput = $validated['custom_harga'] ?? [];
-
-        if (! is_array($customHargaInput)) {
-            throw ValidationException::withMessages([
-                'custom_harga' => 'Harga custom harus berupa array.',
-            ]);
-        }
-
-        $additionalSelectionInput = $validated['additional_selection'] ?? [];
-
         $nomorPesanan = DB::transaction(function () use (
             $pesanan,
             $admin,
-            $validated,
-            $customHargaInput,
-            $additionalSelectionInput
+            $validated
         ): string {
             $pesananTerkunci = Pesanan::query()
                 ->lockForUpdate()
@@ -217,154 +204,18 @@ class KelolaTokoController extends Controller
                 'itemPesanan.itemPesananAdditionalItem',
             ]);
 
-            /** @var array<int, int> $customInputs */
-            $customInputs = [];
-
-            foreach ($customHargaInput as $customHarga) {
-                if (! is_array($customHarga)) {
-                    throw ValidationException::withMessages([
-                        'custom_harga' => 'Setiap harga custom harus berupa object.',
-                    ]);
-                }
-
-                $itemId = (int) ($customHarga['item_id'] ?? 0);
-                $hargaFinal = $customHarga['harga_final'] ?? null;
-
-                if (array_key_exists($itemId, $customInputs)) {
-                    throw ValidationException::withMessages([
-                        'custom_harga' => 'Harga custom per baris hanya boleh diisi satu kali.',
-                    ]);
-                }
-
-                try {
-                    $customInputs[$itemId] = Money::toCents($hargaFinal);
-                } catch (InvalidArgumentException) {
-                    throw ValidationException::withMessages([
-                        'custom_harga' => 'Harga custom harus berupa angka >= 0 maksimal 2 digit desimal.',
-                    ]);
-                }
-            }
-
-            /** @var array<int, CustomKarakter> $customItems */
+            /** @var list<CustomKarakter> $customItems */
             $customItems = [];
 
             foreach ($pesananTerkunci->itemPesanan as $item) {
                 $custom = $item->customKarakter;
 
                 if ($custom instanceof CustomKarakter) {
-                    $customItems[$item->item_id] = $custom;
-                }
-            }
-
-            $customItemIds = array_keys($customItems);
-            $providedItemIds = array_keys($customInputs);
-
-            $missingItemIds = array_diff($customItemIds, $providedItemIds);
-            $unknownItemIds = array_diff($providedItemIds, $customItemIds);
-
-            if ($missingItemIds !== [] || $unknownItemIds !== []) {
-                throw ValidationException::withMessages([
-                    'custom_harga' => 'Semua baris custom harus dihargai; item_id custom harus valid.',
-                ]);
-            }
-
-            // Custom hanya boleh dihargai jika record custom + foto referensi valid.
-            foreach ($customItems as $itemId => $custom) {
-                $fotoReferensiPath = $custom->foto_referensi_path;
-
-                if (
-                    ! is_string($fotoReferensiPath)
-                    || trim($fotoReferensiPath) === ''
-                    || ! Storage::disk('local')->fileExists($fotoReferensiPath)
-                ) {
-                    throw ValidationException::withMessages([
-                        'custom_harga' => 'Foto referensi custom karakter wajib tersedia.',
-                    ]);
+                    $customItems[] = $custom;
                 }
             }
 
             $diubahPada = Waktu::sekarang();
-
-            /** @var list<int> $orderItemIds */
-            $orderItemIds = [];
-
-            foreach ($pesananTerkunci->itemPesanan as $item) {
-                $orderItemIds[] = (int) $item->item_id;
-            }
-
-            $additionalSelection = $this->normalizeAdditionalSelection(
-                $additionalSelectionInput,
-                $orderItemIds,
-            );
-
-            /** @var array<int, AdditionalItem> $additionalItemsById */
-            $additionalItemsById = [];
-
-            $fixedAdditionalItems = AdditionalItem::query()
-                ->whereIn('kode', AdditionalItem::FIXED_KODES)
-                ->get();
-
-            foreach ($fixedAdditionalItems as $additionalItem) {
-                $additionalItemsById[(int) $additionalItem->additional_id] = $additionalItem;
-            }
-
-            foreach ($pesananTerkunci->itemPesanan as $item) {
-                $itemId = (int) $item->item_id;
-                $jumlah = (int) $item->jumlah;
-                $desiredAdditionalIds = $additionalSelection[$itemId];
-
-                /** @var list<int> $currentAdditionalIds */
-                $currentAdditionalIds = [];
-
-                foreach ($item->itemPesananAdditionalItem as $add) {
-                    $currentAdditionalIds[] = (int) $add->additional_id;
-                }
-
-                foreach ($desiredAdditionalIds as $additionalId) {
-                    if (! array_key_exists($additionalId, $additionalItemsById)) {
-                        throw ValidationException::withMessages([
-                            'additional_selection' => 'Jenis additional di luar daftar ditolak.',
-                        ]);
-                    }
-                }
-
-                $idsToRemove = array_values(array_diff(
-                    $currentAdditionalIds,
-                    $desiredAdditionalIds,
-                ));
-
-                $idsToAdd = array_values(array_diff(
-                    $desiredAdditionalIds,
-                    $currentAdditionalIds,
-                ));
-
-                if ($idsToRemove !== []) {
-                    ItemPesananAdditionalItem::query()
-                        ->where('item_id', $itemId)
-                        ->whereIn('additional_id', $idsToRemove)
-                        ->delete();
-                }
-
-                foreach ($idsToAdd as $additionalId) {
-                    $additionalItem = $additionalItemsById[$additionalId];
-
-                    if (! $additionalItem->aktif) {
-                        throw ValidationException::withMessages([
-                            'additional_selection' => 'Jenis additional tidak aktif.',
-                        ]);
-                    }
-
-                    ItemPesananAdditionalItem::create([
-                        'item_id' => $itemId,
-                        'additional_id' => $additionalItem->additional_id,
-                        'nama_item_snapshot' => $additionalItem->nama_item,
-                        'jumlah' => $jumlah,
-                        'harga_satuan_snapshot' => (string) $additionalItem->harga_default,
-                        'diedit_oleh_admin' => true,
-                        'diedit_pada' => $diubahPada,
-                    ]);
-                }
-            }
 
             $pesananTerkunci->load([
                 'itemPesanan.customKarakter',
@@ -374,17 +225,12 @@ class KelolaTokoController extends Controller
             $totalHargaCents = 0;
 
             foreach ($pesananTerkunci->itemPesanan as $item) {
-                $itemId = (int) $item->item_id;
                 $jumlah = (int) $item->jumlah;
 
                 $totalHargaCents += Money::toCents($item->harga_satuan) * $jumlah;
 
                 foreach ($item->itemPesananAdditionalItem as $add) {
                     $totalHargaCents += Money::toCents($add->harga_satuan_snapshot) * (int) $add->jumlah;
-                }
-
-                if (isset($customInputs[$itemId])) {
-                    $totalHargaCents += $customInputs[$itemId] * $jumlah;
                 }
             }
 
@@ -403,11 +249,21 @@ class KelolaTokoController extends Controller
 
             $totalHargaCents += $biayaPengirimanCents;
 
-            // Harga custom, shipping, total, status, actor, timestamp,
-            // dan history disimpan dalam satu transaksi.
-            foreach ($customItems as $itemId => $custom) {
+            try {
+                $biayaTambahanCents = Money::toCents($validated['biaya_tambahan'] ?? 0);
+            } catch (InvalidArgumentException) {
+                throw ValidationException::withMessages([
+                    'biaya_tambahan' => 'Biaya tambahan harus berupa angka >= 0.',
+                ]);
+            }
+
+            $totalHargaCents += $biayaTambahanCents;
+
+            // Custom ditagihkan lewat biaya tambahan; tandai sudah ditinjau
+            // dengan harga 0 agar tidak lagi berstatus pending.
+            foreach ($customItems as $custom) {
                 $custom->update([
-                    'harga_final' => Money::fromCents($customInputs[$itemId]),
+                    'harga_final' => '0.00',
                     'admin_id' => $admin->id,
                     'ditetapkan_pada' => $diubahPada,
                 ]);
@@ -415,6 +271,7 @@ class KelolaTokoController extends Controller
 
             $pesananTerkunci->update([
                 'biaya_pengiriman' => Money::fromCents($biayaPengirimanCents),
+                'biaya_tambahan' => Money::fromCents($biayaTambahanCents),
                 'total_harga' => Money::fromCents($totalHargaCents),
                 'status' => 'Diterima',
                 'difinalisasi_pada' => $diubahPada,
@@ -437,103 +294,6 @@ class KelolaTokoController extends Controller
         return redirect()
             ->route('admin.daftar-pesanan')
             ->with('success', 'Pesanan '.$nomorPesanan.' dikonfirmasi. Status: Diterima.');
-    }
-
-    /**
-     * Validasi pilihan additional final per baris kue.
-     *
-     * @param  list<int>  $orderItemIds
-     * @return array<int, list<int>>
-     */
-    private function normalizeAdditionalSelection(mixed $input, array $orderItemIds): array
-    {
-        if (! is_array($input)) {
-            throw ValidationException::withMessages([
-                'additional_selection' => 'Pilihan additional harus berupa array.',
-            ]);
-        }
-
-        /** @var array<int, list<int>> $selection */
-        $selection = [];
-
-        foreach ($input as $entry) {
-            if (! is_array($entry)) {
-                throw ValidationException::withMessages([
-                    'additional_selection' => 'Setiap pilihan additional harus berupa object.',
-                ]);
-            }
-
-            $itemId = $this->integerId($entry['item_id'] ?? null);
-
-            if ($itemId === null || $itemId < 1) {
-                throw ValidationException::withMessages([
-                    'additional_selection' => 'Baris pesanan additional tidak valid.',
-                ]);
-            }
-
-            if (array_key_exists($itemId, $selection)) {
-                throw ValidationException::withMessages([
-                    'additional_selection' => 'Pilihan additional per baris hanya boleh dikirim satu kali.',
-                ]);
-            }
-
-            $additionalIdsInput = $entry['additional_ids'] ?? null;
-
-            if (! is_array($additionalIdsInput)) {
-                throw ValidationException::withMessages([
-                    'additional_selection' => 'Pilihan additional per baris harus berupa array.',
-                ]);
-            }
-
-            /** @var list<int> $additionalIds */
-            $additionalIds = [];
-
-            foreach ($additionalIdsInput as $additionalIdValue) {
-                $additionalId = $this->integerId($additionalIdValue);
-
-                if ($additionalId === null || $additionalId < 1) {
-                    throw ValidationException::withMessages([
-                        'additional_selection' => 'Jenis additional tidak valid.',
-                    ]);
-                }
-
-                if (in_array($additionalId, $additionalIds, true)) {
-                    throw ValidationException::withMessages([
-                        'additional_selection' => 'Jenis additional per baris tidak boleh dipilih dua kali.',
-                    ]);
-                }
-
-                $additionalIds[] = $additionalId;
-            }
-
-            $selection[$itemId] = $additionalIds;
-        }
-
-        $missingItemIds = array_diff($orderItemIds, array_keys($selection));
-        $unknownItemIds = array_diff(array_keys($selection), $orderItemIds);
-
-        if ($missingItemIds !== [] || $unknownItemIds !== []) {
-            throw ValidationException::withMessages([
-                'additional_selection' => 'Semua baris pesanan harus memiliki pilihan additional; item_id harus valid.',
-            ]);
-        }
-
-        return $selection;
-    }
-
-    private function integerId(mixed $value): ?int
-    {
-        if (is_int($value)) {
-            return $value;
-        }
-
-        if (is_string($value) && preg_match('/^\d+$/D', $value) === 1) {
-            $integer = filter_var($value, FILTER_VALIDATE_INT);
-
-            return $integer === false ? null : $integer;
-        }
-
-        return null;
     }
 
     /**

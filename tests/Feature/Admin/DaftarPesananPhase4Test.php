@@ -110,6 +110,7 @@ class DaftarPesananPhase4Test extends TestCase
             'total_harga' => 250000,
             'biaya_pengiriman' => 15000,
             'tautan_pengiriman' => 'https://s.shopee.co.id/tracking-123',
+            'alasan_pembatalan' => 'Batas waktu pembayaran terlewat.',
         ]);
 
         $pembayaran = Pembayaran::factory()->create([
@@ -133,15 +134,83 @@ class DaftarPesananPhase4Test extends TestCase
                     ->where('order.total_harga', 250000)
                     ->where('order.biaya_pengiriman', 15000)
                     ->where('order.tautan_pengiriman', 'https://s.shopee.co.id/tracking-123')
+                    ->where('order.alasan_pembatalan', 'Batas waktu pembayaran terlewat.')
                     ->where('order.pembayaran.0.pembayaran_id', (string) $pembayaran->pembayaran_id)
                     ->where('order.pembayaran.0.metode_bayar', 'QRIS')
                     ->where('order.pembayaran.0.status_validasi', 'Valid')
                     ->where('order.pembayaran.0.catatan_validasi', 'Dana diterima.')
                     ->where('order.pembayaran.0.bukti_url', route('admin.pembayaran.bukti', $pembayaran->pembayaran_id))
+                    ->where('order.pembayaran.0.bukti_tersedia', false)
                     ->where('order.pembayaran.0.bukti_is_pdf', true)
                     ->missing('order.pembayaran.0.file_bukti')
                     ->missing('order.pembayaran.0.nominal_pembayaran')
                     ->missing('order.pembayaran.0.referensi_transaksi'),
+            );
+    }
+
+    public function test_pencarian_nomor_whatsapp_dinormalisasi(): void
+    {
+        $pembeli = User::factory()->create();
+        $admin = User::factory()->admin()->create();
+        $pesanan = $this->buatPesanan(
+            $pembeli,
+            'Diterima',
+            CarbonImmutable::now(Waktu::ZONA_WAKTU)->addDays(2)->toDateString(),
+        );
+        $pesanan->update(['kontak_pembeli' => '6281234567890']);
+
+        foreach ([
+            '6281234567890',
+            '081234567890',
+            '+62 812-3456-7890',
+        ] as $search) {
+            $this->actingAs($admin)
+                ->get(route('admin.daftar-pesanan', ['search' => $search]))
+                ->assertInertia(
+                    fn (AssertableInertia $page) => $page
+                        ->has('orders.data', 1)
+                        ->where('orders.data.0.id', (string) $pesanan->pesanan_id),
+                );
+        }
+
+        $this->actingAs($admin)
+            ->get(route('admin.daftar-pesanan', ['search' => 'zzz-tidak-ada']))
+            ->assertInertia(
+                fn (AssertableInertia $page) => $page->where('orders.data', []),
+            );
+    }
+
+    public function test_pesanan_selesai_dipisah_ke_tabel_baru(): void
+    {
+        $pembeli = User::factory()->create();
+        $admin = User::factory()->admin()->create();
+        $tanggal = CarbonImmutable::now(Waktu::ZONA_WAKTU)->toDateString();
+
+        $this->buatPesanan($pembeli, 'Diterima', $tanggal);
+        $this->buatPesanan($pembeli, 'Selesai', $tanggal);
+        $this->buatPesanan($pembeli, 'Dibatalkan', $tanggal);
+        $this->buatPesanan($pembeli, 'Ditolak', $tanggal);
+
+        $this->actingAs($admin)
+            ->get(route('admin.daftar-pesanan'))
+            ->assertInertia(
+                fn (AssertableInertia $page) => $page
+                    ->component('admin/daftar-pesanan')
+                    ->has('orders.data', 1)
+                    ->where('orders.data.0.status', 'Diterima')
+                    ->has('completedOrders.data', 3)
+                    ->where('statusCounts.Selesai', 1)
+                    ->where('statusCounts.Dibatalkan', 1)
+                    ->where('statusCounts.Ditolak', 1),
+            );
+
+        $this->actingAs($admin)
+            ->get(route('admin.daftar-pesanan', ['status' => 'Selesai']))
+            ->assertInertia(
+                fn (AssertableInertia $page) => $page
+                    ->where('orders.data', [])
+                    ->has('completedOrders.data', 1)
+                    ->where('completedOrders.data.0.status', 'Selesai'),
             );
     }
 

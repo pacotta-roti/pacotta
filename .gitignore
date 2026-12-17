@@ -16,6 +16,7 @@
 .env
 .env.backup
 .env.production
+.env.qa
 .phpactor.json
 .phpunit.result.cache
 Homestead.json
@@ -44,3 +45,4 @@ yarn-error.log
 /boost.json
 /opencode.json
 /opencode.jsonc
+*.zip

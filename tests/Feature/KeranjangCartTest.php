@@ -240,6 +240,56 @@ class KeranjangCartTest extends TestCase
         $this->assertDatabaseCount('keranjang_item', 0);
     }
 
+    public function test_catatan_item_dibatasi_seribu_karakter_dan_menolak_karakter_kontrol(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $unicodeNote = "Baris satu\nBaris dua\tTab 😀";
+
+        $this->actingAs($user)->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'catatan_item' => str_repeat('a', 1000),
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($user)->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'catatan_item' => $unicodeNote,
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($user)->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'catatan_item' => str_repeat('a', 1001),
+        ])->assertSessionHasErrors('catatan_item');
+
+        $this->actingAs($user)->post('/keranjang/items', [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'catatan_item' => "null\0byte",
+        ])->assertSessionHasErrors('catatan_item');
+
+        $this->assertSame(2, KeranjangItem::count());
+        $this->assertSame(1, KeranjangItem::where('catatan_item', $unicodeNote)->count());
+
+        $item = KeranjangItem::where('catatan_item', $unicodeNote)->sole();
+        $url = route('keranjang.items.update', [
+            'keranjang_item' => $item->keranjang_item_id,
+        ]);
+
+        $this->actingAs($user)->patch($url, [
+            'catatan_item' => str_repeat('b', 1001),
+        ])->assertSessionHasErrors('catatan_item');
+
+        $this->actingAs($user)->patch($url, [
+            'catatan_item' => "kontrol\x07",
+        ])->assertSessionHasErrors('catatan_item');
+
+        $this->assertSame($unicodeNote, $item->fresh()->catatan_item);
+    }
+
     public function test_update_quantity_additional_selected_and_notes(): void
     {
         $user = User::factory()->create();
@@ -436,7 +486,7 @@ class KeranjangCartTest extends TestCase
         $this->assertDatabaseHas('keranjang_item', ['keranjang_item_id' => $otherItem->keranjang_item_id]);
     }
 
-    public function test_same_menu_with_different_additional_creates_separate_rows_per_user(): void
+    public function test_identical_store_posts_are_idempotent_but_different_additional_creates_separate_rows(): void
     {
         $user = User::factory()->create();
         $menu = $this->createMenu();
@@ -451,10 +501,78 @@ class KeranjangCartTest extends TestCase
             'jumlah' => 1,
             'additional_ids' => [$additional->additional_id],
         ]);
+        // Request identik dengan yang pertama: satu niat submit, bukan baris baru.
         $this->post('/keranjang/items', ['menu_id' => $menu->menu_id, 'jumlah' => 1]);
 
-        $this->assertSame(3, KeranjangItem::where('user_id', $user->id)->count());
+        $this->assertSame(2, KeranjangItem::where('user_id', $user->id)->count());
         $this->assertSame(1, DB::table('keranjang_item_additional_item')->count());
+        $this->assertSame(
+            1,
+            KeranjangItem::where('user_id', $user->id)
+                ->where('menu_id', $menu->menu_id)
+                ->whereDoesntHave('additionalItems')
+                ->sum('jumlah'),
+        );
+    }
+
+    public function test_explicit_idempotency_key_reuses_the_same_cart_row_without_incrementing_quantity(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $payload = [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 2,
+            'catatan_item' => 'Krim tidak terlalu manis',
+            'idempotency_key' => 'intent-keranjang-1',
+        ];
+
+        $this->actingAs($user)->post('/keranjang/items', $payload)->assertRedirect();
+        $this->actingAs($user)->post('/keranjang/items', $payload)->assertRedirect();
+
+        $item = KeranjangItem::sole();
+        $this->assertSame(2, $item->jumlah);
+
+        // Key sama dengan payload berbeda tetap dianggap request yang sama.
+        $this->actingAs($user)->post('/keranjang/items', [
+            ...$payload,
+            'jumlah' => 5,
+        ])->assertRedirect();
+
+        $this->assertSame(1, KeranjangItem::count());
+        $this->assertSame(2, KeranjangItem::sole()->jumlah);
+
+        // Key baru untuk niat baru boleh membuat baris baru.
+        $this->actingAs($user)->post('/keranjang/items', [
+            ...$payload,
+            'idempotency_key' => 'intent-keranjang-2',
+        ])->assertRedirect();
+
+        $this->assertSame(2, KeranjangItem::count());
+    }
+
+    public function test_duplicate_custom_design_submit_keeps_one_row_and_one_reference_file(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+
+        $payload = [
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'custom_design' => true,
+            'reference_file' => UploadedFile::fake()->image('referensi.png'),
+            'idempotency_key' => 'intent-custom-1',
+        ];
+
+        $this->actingAs($user)->post('/keranjang/items', $payload)->assertRedirect();
+        $this->actingAs($user)->post('/keranjang/items', [
+            ...$payload,
+            'reference_file' => UploadedFile::fake()->image('referensi-lain.png'),
+        ])->assertRedirect();
+
+        $this->assertSame(1, KeranjangItem::count());
+        $this->assertCount(1, Storage::disk('local')->allFiles());
     }
 
     public function test_custom_design_unchecked_does_not_require_reference_file(): void

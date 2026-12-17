@@ -25,8 +25,8 @@ export function OrderConfirmationModal({
                 {/* Tombol Tutup Bulat Pink */}
                 <button
                     type="button"
-                    onClick={onClose}
-                    aria-label="Tutup pop-up konfirmasi"
+                    onClick={onGoToTracking}
+                    aria-label="Lanjut ke halaman lacak pesanan"
                     className="absolute top-5 right-5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-[#D91B5C] text-white transition-colors hover:bg-[#BE164F]"
                 >
                     <X className="h-5 w-5" strokeWidth={2.5} />

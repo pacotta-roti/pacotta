@@ -166,8 +166,6 @@ Route::middleware(['auth', 'active'])->group(function (): void {
         ->name('akun.pengaturan.update');
     Route::put('/akun/password', [CustomerAuthController::class, 'updatePassword'])
         ->name('password.change');
-    Route::delete('/akun', [AccountSettingsController::class, 'destroyAccount'])
-        ->name('akun.destroy');
 
     Route::get('/pemesanan', [PesananController::class, 'create'])->name('pemesanan');
     Route::post('/pemesanan', [PesananController::class, 'store'])->name('pemesanan.store');
