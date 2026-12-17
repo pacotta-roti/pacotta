@@ -1,8 +1,7 @@
-import { Head, router, useForm, usePage } from '@inertiajs/react';
-import { Save, Trash2, UserRound } from 'lucide-react';
-import React, { useRef, useState } from 'react';
+import { Head, useForm, usePage } from '@inertiajs/react';
+import { Save, UserRound } from 'lucide-react';
+import React from 'react';
 import { AppLayout } from '@/components/layout/AppLayout';
-import { ConfirmDeleteAccountModal } from '@/components/popups/ConfirmDeleteAccountModal';
 import { AuthInput } from '@/components/ui/AuthInput';
 import type { Auth } from '@/types';
 
@@ -25,11 +24,6 @@ export default function PengaturanAkun() {
         current_password: '',
         password: '',
     });
-    const [deleteConfirmationOpen, setDeleteConfirmationOpen] = useState(false);
-    const [deleting, setDeleting] = useState(false);
-    const [deleteError, setDeleteError] = useState<string | null>(null);
-    const deletingRef = useRef(false);
-    const deleteButtonRef = useRef<HTMLButtonElement | null>(null);
 
     const handleProfileSubmit = (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -46,40 +40,6 @@ export default function PengaturanAkun() {
             preserveScroll: true,
             onSuccess: () => {
                 passwordForm.reset('current_password', 'password');
-            },
-        });
-    };
-
-    const closeDeleteConfirmation = () => {
-        if (deletingRef.current || deleting) return;
-
-        setDeleteConfirmationOpen(false);
-        setDeleteError(null);
-        deleteButtonRef.current?.focus();
-    };
-
-    const openDeleteConfirmation = () => {
-        setDeleteError(null);
-        setDeleteConfirmationOpen(true);
-    };
-
-    const handleConfirmDelete = () => {
-        if (deletingRef.current || deleting) return;
-
-        deletingRef.current = true;
-        setDeleting(true);
-        setDeleteError(null);
-
-        router.delete('/akun', {
-            onSuccess: () => {
-                setDeleteConfirmationOpen(false);
-            },
-            onError: () => {
-                setDeleteError('Gagal menghapus akun. Silakan coba lagi.');
-            },
-            onFinish: () => {
-                deletingRef.current = false;
-                setDeleting(false);
             },
         });
     };
@@ -104,7 +64,7 @@ export default function PengaturanAkun() {
                         Pengaturan Akun
                     </h1>
                     <p className="mt-2 text-sm leading-relaxed text-[#7A7275]">
-                        Perbarui biodata, keamanan, dan status akun Anda.
+                        Perbarui biodata dan keamanan akun Anda.
                     </p>
                 </header>
 
@@ -291,44 +251,8 @@ export default function PengaturanAkun() {
                             </div>
                         </form>
                     </section>
-
-                    <section className="rounded-3xl border border-[#D91B5C]/30 bg-white p-5 shadow-sm sm:p-7">
-                        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-                            <div>
-                                <h2 className="text-lg font-bold text-[#1E1E1E]">
-                                    Hapus Akun
-                                </h2>
-                                <p className="mt-1 max-w-xl text-xs leading-relaxed text-[#7A7275]">
-                                    Akun akan dinonaktifkan dan Anda akan
-                                    logout. Riwayat pesanan yang wajib disimpan
-                                    tidak akan dihapus.
-                                </p>
-                            </div>
-                            <button
-                                ref={deleteButtonRef}
-                                type="button"
-                                onClick={openDeleteConfirmation}
-                                disabled={deleting}
-                                className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-[#D91B5C] bg-white px-4 py-2.5 text-sm font-semibold text-[#D91B5C] transition-colors hover:bg-[#FDF2F5] hover:text-[#BE164F] disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                                <Trash2
-                                    className="h-4 w-4"
-                                    aria-hidden="true"
-                                />
-                                <span>Hapus Akun</span>
-                            </button>
-                        </div>
-                    </section>
                 </div>
             </div>
-
-            <ConfirmDeleteAccountModal
-                isOpen={deleteConfirmationOpen}
-                onClose={closeDeleteConfirmation}
-                onConfirm={handleConfirmDelete}
-                processing={deleting}
-                error={deleteError}
-            />
         </AppLayout>
     );
 }

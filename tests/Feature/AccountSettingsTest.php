@@ -57,7 +57,6 @@ class AccountSettingsTest extends TestCase
             'aktif' => false,
             'password' => 'password-malicious',
             'email_verified_at' => null,
-            'deleted_at' => now()->toISOString(),
         ]);
 
         $response->assertRedirect();
@@ -72,7 +71,6 @@ class AccountSettingsTest extends TestCase
         $this->assertSame($originalEmailVerifiedAt, $user->email_verified_at?->toISOString());
         $this->assertFalse($user->is_admin);
         $this->assertTrue($user->aktif);
-        $this->assertNull($user->deleted_at);
         $this->assertNotSame(9999, $user->id);
         $this->assertTrue(Hash::check('password', $user->password));
     }
@@ -152,5 +150,17 @@ class AccountSettingsTest extends TestCase
         ]);
 
         $this->assertSame($originalOrder, $order->fresh()?->only($orderColumns));
+    }
+
+    public function test_hapus_akun_tidak_lagi_tersedia(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->delete('/akun')
+            ->assertNotFound();
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertDatabaseHas('users', ['id' => $user->id]);
     }
 }

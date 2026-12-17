@@ -47,7 +47,6 @@ class AdminUserSeeder extends Seeder
                     : null,
                 'is_admin' => true,
                 'aktif' => true,
-                'deleted_at' => null,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
@@ -67,7 +66,6 @@ class AdminUserSeeder extends Seeder
                     : $existing->no_whatsapp,
                 'is_admin' => true,
                 'aktif' => true,
-                'deleted_at' => null,
                 'updated_at' => $now,
             ]);
 
