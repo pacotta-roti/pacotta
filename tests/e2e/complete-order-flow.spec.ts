@@ -9,7 +9,7 @@ function formatDate(date: Date): string {
     return `${year}-${month}-${day}`;
 }
 
-test('alur lengkap: custom, approval admin, QRIS, pembayaran, dan selesai', async ({
+test('AD-07 / AD-08 / PB-19 - alur lengkap: custom, approval admin, QRIS, pembayaran, dan selesai', async ({
     browser,
 }) => {
     test.setTimeout(180_000);
@@ -77,16 +77,10 @@ test('alur lengkap: custom, approval admin, QRIS, pembayaran, dan selesai', asyn
             .fill('Custom karakter ulang tahun dengan warna pink.');
 
         await expect(panel.getByText('strawberry-shortcake.png')).toBeVisible();
-        const cartRequest = buyer.waitForResponse(
-            (response) =>
-                response.url().includes('/keranjang/items') &&
-                response.request().method() === 'POST',
-        );
         await panel
             .getByRole('button', { name: 'Tambahkan ke keranjang' })
             .click();
-        await cartRequest;
-        await buyer.goto('/keranjang');
+        await expect(buyer).toHaveURL(/\/keranjang$/, { timeout: 15_000 });
 
         await expect(buyer).toHaveURL(/\/keranjang$/);
         await expect(
@@ -146,6 +140,13 @@ test('alur lengkap: custom, approval admin, QRIS, pembayaran, dan selesai', asyn
         await expect(detailModal.getByText(/Cake knife/)).toBeVisible();
         await expect(detailModal.getByText(/Gift package/)).toBeVisible();
         await expect(detailModal.getByText(/Paperbag/)).toBeVisible();
+
+        // AD-07: pilihan additional pembeli bersifat hanya-baca bagi admin.
+        await expect(detailModal.locator('input')).toHaveCount(0);
+        await expect(detailModal.getByRole('checkbox')).toHaveCount(0);
+        await expect(
+            detailModal.getByRole('button', { name: /Tambah|Ubah|Hapus/i }),
+        ).toHaveCount(0);
         await detailModal.getByRole('button', { name: 'Tutup' }).click();
 
         await orderRow
@@ -163,7 +164,7 @@ test('alur lengkap: custom, approval admin, QRIS, pembayaran, dan selesai', asyn
 
         await modal.getByLabel(/Harga ongkir/i).fill('Rp20.000');
         await modal
-            .getByLabel(/Custom Character\/Design/i)
+            .getByLabel('Harga tambahan (termasuk custom)')
             .fill('Rp15.000');
         await modal.getByRole('button', { name: 'Konfirmasi' }).click();
 
