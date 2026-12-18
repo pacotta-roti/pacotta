@@ -1,13 +1,14 @@
 // src/pages/Katalog.tsx
 import { Head, router, usePage } from '@inertiajs/react';
 import React, { useRef, useState } from 'react';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, CirclePlay, Sparkles } from 'lucide-react';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { ProductGrid } from '@/components/ecommerce/ProductGrid';
 import {
     CustomizationPanel,
     type CustomOrderPayload,
 } from '@/components/ecommerce/CustomizationPanel';
+import { OrderingTutorialModal } from '@/components/popups/OrderingTutorialModal';
 import { useCart } from '@/hooks/useCart';
 import type { Auth } from '@/types';
 import type { CatalogProduct } from '@/types/product';
@@ -39,6 +40,7 @@ export default function Katalog({ products, categories }: KatalogProps) {
     const [showAllMobile, setShowAllMobile] = useState<boolean>(false);
     const [isAddingToCart, setIsAddingToCart] = useState(false);
     const [addToCartError, setAddToCartError] = useState<string | null>(null);
+    const [tutorialOpen, setTutorialOpen] = useState(false);
     const submissionRef = useRef<{ signature: string; key: string } | null>(
         null,
     );
@@ -204,6 +206,20 @@ export default function Katalog({ products, categories }: KatalogProps) {
                                             Jelajahi katalog
                                             <ArrowRight className="h-3.5 w-3.5" />
                                         </a>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setTutorialOpen(true)
+                                            }
+                                            aria-haspopup="dialog"
+                                            className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[#F2D1DC] bg-white/75 px-5 py-2.5 text-xs font-semibold text-[#D91B5C] transition-all hover:border-[#D91B5C] hover:bg-[#FDF2F5] active:scale-[0.99]"
+                                        >
+                                            <CirclePlay
+                                                className="h-3.5 w-3.5"
+                                                aria-hidden="true"
+                                            />
+                                            Tutorial pesan kue
+                                        </button>
                                         <span className="inline-flex items-center gap-1.5 text-[10px] font-medium tracking-[0.06em] text-[#8E8588] uppercase">
                                             <span className="h-1.5 w-1.5 rounded-full bg-[#D91B5C]" />
                                             Dipanggang segar
@@ -341,6 +357,11 @@ export default function Katalog({ products, categories }: KatalogProps) {
                     )}
                 </div>
             </div>
+
+            <OrderingTutorialModal
+                isOpen={tutorialOpen}
+                onClose={() => setTutorialOpen(false)}
+            />
         </AppLayout>
     );
 }
