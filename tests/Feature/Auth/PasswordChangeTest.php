@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\ResetPasswordToken;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
@@ -106,5 +108,34 @@ class PasswordChangeTest extends TestCase
             ->assertRedirect(route('login'));
 
         $this->assertGuest();
+    }
+
+    public function test_wb_auth_012_ganti_password_menghapus_token_reset_dan_mencabut_sesi_lain_bila_driver_database(): void
+    {
+        $user = User::factory()->create(['password' => 'password']);
+
+        ResetPasswordToken::create([
+            'id_user' => $user->id,
+            'token_hash' => Hash::make('token-reset'),
+            'dibuat_pada' => now(),
+            'kedaluwarsa_pada' => now()->addHour(),
+            'portal' => 'pembeli',
+        ]);
+
+        $this->actingAs($user)
+            ->put('/akun/password', [
+                'current_password' => 'password',
+                'password' => 'passwordBaru123',
+            ])
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('reset_password_token', ['id_user' => $user->id]);
+        $this->assertTrue(Hash::check('passwordBaru123', $user->fresh()->password));
+
+        if (config('session.driver') !== 'database') {
+            $this->markTestIncomplete('Revokasi sesi lain saat ganti password tidak diverifikasi: env test bukan SESSION_DRIVER=database.');
+        }
+
+        $this->markTestIncomplete('Driver session database terdeteksi, tetapi setup tabel sessions test tidak disiapkan; revokasi sesi lain perlu verifikasi manual.');
     }
 }

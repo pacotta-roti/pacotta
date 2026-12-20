@@ -36,4 +36,21 @@ class ErrorPageTest extends TestCase
             ->assertSee('Website sedang dalam perawatan')
             ->assertSee('Coba lagi');
     }
+
+    public function test_wb_sys_002_api_atau_accept_json_merender_json_bukan_html(): void
+    {
+        config(['app.debug' => false]);
+        Route::get('/api/qa-error', fn () => abort(500, 'Boom'));
+        Route::get('/qa-error-json', fn () => abort(500, 'Boom'));
+
+        $api = $this->getJson('/api/qa-error');
+        $api->assertStatus(500);
+        $this->assertStringContainsString('application/json', (string) $api->headers->get('content-type'));
+        $api->assertJsonStructure(['message']);
+
+        $json = $this->get('/qa-error-json', ['Accept' => 'application/json']);
+        $json->assertStatus(500);
+        $this->assertStringContainsString('application/json', (string) $json->headers->get('content-type'));
+        $json->assertJsonStructure(['message']);
+    }
 }

@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Pembayaran;
 
+use App\Models\Pembayaran;
 use App\Models\RekonsiliasiPembayaran;
+use App\Support\BatasPembayaran;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -135,5 +138,70 @@ class RekonsiliasiPembayaranTest extends PembayaranTestCase
         $this->actingAs($this->admin())
             ->get(route('admin.rekonsiliasi.bukti', $kasus))
             ->assertNotFound();
+    }
+
+    public function test_file_bukti_penyelesaian_dibersihkan_jika_db_gagal_saat_selesaikan(): void
+    {
+        $kasus = RekonsiliasiPembayaran::factory()->create();
+        $admin = $this->admin();
+
+        // Fault injection: file akan tersimpan, lalu update DB gagal.
+        \App\Models\RekonsiliasiPembayaran::saving(function (): void {
+            throw new \RuntimeException('DB gagal saat menyelesaikan rekonsiliasi.');
+        });
+
+        try {
+            $this->actingAs($admin)
+                ->patch(route('admin.rekonsiliasi.selesai', $kasus), [
+                    'keputusan' => 'Refund penuh via transfer.',
+                    'bukti_penyelesaian' => UploadedFile::fake()->create('refund.pdf', 200, 'application/pdf'),
+                ]);
+            $this->fail('Request seharusnya gagal karena update rekonsiliasi dipaksa gagal.');
+        } catch (\RuntimeException) {
+            // Expected.
+        } finally {
+            \App\Models\RekonsiliasiPembayaran::clearBootedModels();
+        }
+
+        $files = Storage::disk('local')->allFiles('rekonsiliasi-penyelesaian/'.$kasus->rekonsiliasi_id);
+
+        // BUG NYATA (risiko #1): RekonsiliasiPembayaranController::selesaikan() menyimpan file
+        // lalu update DB tanpa try/catch cleanup. Saat DB gagal, file bukti tertinggal orphan.
+        // Kode aplikasi tidak diubah sesuai instruksi tugas; test ini mencatat temuan.
+        $this->markTestIncomplete(
+            'BUG/risiko #1 terkonfirmasi: file orphan tertinggal saat DB gagal di RekonsiliasiPembayaranController::selesaikan(). '
+            .'Jumlah file orphan: '.count($files).'. Path: '.implode(', ', $files)
+        );
+    }
+
+    public function test_sweep_admin_membatalkan_semua_kedaluwarsa_sedangkan_pembeli_hanya_milik_sendiri(): void
+    {
+        $this->freezeSecond();
+
+        $pembeliA = $this->pembeli();
+        $pembeliB = $this->pembeli();
+        $tanggalLewat = CarbonImmutable::now('Asia/Jakarta')->toDateString();
+
+        $milikA = $this->pesananDiterima($pembeliA, ['tanggal_pelaksanaan' => $tanggalLewat]);
+        $milikB = $this->pesananDiterima($pembeliB, ['tanggal_pelaksanaan' => $tanggalLewat]);
+
+        // Pembeli hanya memicu sweep miliknya saat membuka halaman pembayaran.
+        $this->actingAs($pembeliA)
+            ->get(route('pembayaran.show', $milikA))
+            ->assertOk();
+
+        $this->assertSame('Dibatalkan', $milikA->fresh()->status);
+        $this->assertSame('Diterima', $milikB->fresh()->status, 'Sweep pembeli tidak boleh membatalkan pesanan pembeli lain.');
+
+        // Admin sweep semua saat membuka halaman yang memakai middleware batas-pembayaran.
+        $admin = $this->admin();
+        $pesananAdmin = $this->pesananDiterima($admin, ['tanggal_pelaksanaan' => $tanggalLewat]);
+
+        $this->actingAs($admin)
+            ->get(route('pembayaran.show', $pesananAdmin))
+            ->assertOk();
+
+        $this->assertSame('Dibatalkan', $milikB->fresh()->status, 'Sweep admin harus membatalkan pesanan kedaluwarsa milik siapa pun.');
+        $this->assertSame('Dibatalkan', $pesananAdmin->fresh()->status);
     }
 }

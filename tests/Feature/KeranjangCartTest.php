@@ -826,6 +826,48 @@ class KeranjangCartTest extends TestCase
         $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
+    public function test_wb_cart_009_serialize_item_menu_null_dan_metadata_referensi(): void
+    {
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $aktif = $this->createAdditional(['kode' => 'LILIN', 'nama_item' => 'Lilin', 'aktif' => true]);
+        $nonaktif = $this->createAdditional(['kode' => 'PISAU', 'nama_item' => 'Pisau', 'aktif' => false]);
+        $menu->additionalItems()->attach([$aktif->additional_id, $nonaktif->additional_id]);
+
+        $item = KeranjangItem::create([
+            'user_id' => $user->id,
+            'menu_id' => $menu->menu_id,
+            'jumlah' => 1,
+            'dicentang' => true,
+            'foto_referensi_path' => 'custom-karakter/'.$user->id.'/referensi.png',
+        ]);
+        $item->additionalItems()->sync([$aktif->additional_id, $nonaktif->additional_id]);
+
+        $service = app(CartService::class);
+
+        // Menu null/hilang => kontrak exception.
+        try {
+            $service->serializeItem((new KeranjangItem)->setRelation('menu', null));
+            $this->fail('Menu null seharusnya melempar LogicException.');
+        } catch (\LogicException) {
+            $this->addToAssertionCount(1);
+        }
+
+        // Metadata referensi: path ada tapi file tidak ada di disk => tersedia false.
+        $fresh = KeranjangItem::with(['menu', 'additionalItems'])->findOrFail($item->keranjang_item_id);
+        $serialized = $service->serializeItem($fresh);
+        $this->assertTrue($serialized['customDesign']);
+        $this->assertNotNull($serialized['referenceFileUrl']);
+        $this->assertIsArray($serialized['customReference']);
+        $this->assertFalse($serialized['customReference']['tersedia']);
+        $this->assertSame('referensi.png', $serialized['customReference']['name']);
+
+        // serializeItem memetakan additional yang terpasang pada baris keranjang (tanpa filter aktif).
+        $listed = $service->forCurrentUser($user);
+        $this->assertCount(1, $listed);
+        $this->assertSame(['Lilin', 'Pisau'], array_column($listed[0]['additional'], 'label'));
+    }
+
     /**
      * @param  array<string, mixed>  $attributes
      */

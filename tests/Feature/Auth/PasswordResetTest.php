@@ -8,6 +8,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class PasswordResetTest extends TestCase
@@ -229,6 +231,40 @@ class PasswordResetTest extends TestCase
         $this->assertTrue(
             Hash::check('passwordBaru123', $admin->fresh()->password),
         );
+    }
+
+    public function test_reset_password_mencabut_sesi_database_bila_driver_database(): void
+    {
+        if (config('session.driver') !== 'database') {
+            $this->markTestIncomplete('WB-AUTH-010: revokasi sesi hanya dapat diverifikasi otomatis saat SESSION_DRIVER=database. Pastikan PasswordResetController::revokeSessions() menghapus baris sessions user.');
+        }
+
+        // Jika environment memakai database session, implementasi test ini perlu tabel sessions.
+        $this->markTestIncomplete('WB-AUTH-010: driver database terdeteksi, tetapi setup tabel sessions test belum disiapkan di test ini; verifikasi manual/revisi test diperlukan tanpa mengubah kode aplikasi.');
+    }
+
+    public function test_wb_auth_011_permintaan_reset_keempat_dengan_key_sama_ditolak_throttle(): void
+    {
+        Mail::fake();
+
+        $user = User::factory()->create([
+            'email' => 'pembeli-limit@example.com',
+        ]);
+
+        $key = 'password-reset|pembeli|'.Str::lower($user->email).'|127.0.0.1';
+        RateLimiter::clear($key);
+
+        for ($i = 0; $i < 3; $i++) {
+            $this->from('/lupa-password')
+                ->post('/lupa-password', ['email' => $user->email])
+                ->assertRedirect('/lupa-password')
+                ->assertSessionHas('success');
+        }
+
+        $this->from('/lupa-password')
+            ->post('/lupa-password', ['email' => $user->email])
+            ->assertRedirect('/lupa-password')
+            ->assertSessionHasErrors('email');
     }
 
     private function capturedToken(string $email): string

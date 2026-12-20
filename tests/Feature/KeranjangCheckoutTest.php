@@ -122,6 +122,45 @@ class KeranjangCheckoutTest extends TestCase
         $this->assertSame('Nama Akun Pembeli', Pesanan::sole()->nama_pembeli);
     }
 
+    public function test_wb_chk_007_kontak_fallback_ke_nomor_wa_akun_ternormalisasi(): void
+    {
+        $user = User::factory()->create(['name' => 'Akun WA', 'no_whatsapp' => '0812-3456-7890']);
+        $menu = $this->createMenu();
+        $this->createCartItem($user, $menu, 1, true);
+
+        $this->actingAs($user)->post('/pemesanan', [
+            ...$this->orderPayload(),
+            'kontak_pembeli' => '',
+        ])->assertRedirect();
+
+        $this->assertSame('6281234567890', Pesanan::sole()->kontak_pembeli);
+    }
+
+    public function test_wb_chk_008_custom_karakter_duplikat_atau_item_id_tak_cocok_tidak_membuat_custom_ganda(): void
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $menu = $this->createMenu();
+        $item = $this->createCartItem($user, $menu, 1, true, 'Catatan');
+
+        $referencePath = 'custom-karakter/'.$user->id.'/ref-dup.png';
+        Storage::disk('local')->put($referencePath, 'referensi');
+        $item->update(['foto_referensi_path' => $referencePath]);
+
+        $this->actingAs($user)->post('/pemesanan', [
+            ...$this->orderPayload(),
+            'custom_karakter' => [
+                ['item_id' => $item->keranjang_item_id, 'catatan' => 'pertama'],
+                ['item_id' => $item->keranjang_item_id, 'catatan' => 'duplikat'],
+                ['item_id' => 999999, 'catatan' => 'tak cocok'],
+            ],
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame(1, CustomKarakter::count());
+        $this->assertSame('pertama', CustomKarakter::sole()->catatan);
+        $this->assertSame($referencePath, CustomKarakter::sole()->foto_referensi_path);
+    }
+
     public function test_store_includes_selected_additional_items_and_checks_menu_additional_item_and_active_additional(): void
     {
         $user = User::factory()->create();

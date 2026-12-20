@@ -4,7 +4,10 @@ namespace Tests\Feature\Pembayaran;
 
 use App\Models\Pembayaran;
 use App\Models\RiwayatStatusPesanan;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 class UnggahBuktiPembayaranTest extends PembayaranTestCase
@@ -213,4 +216,68 @@ class UnggahBuktiPembayaranTest extends PembayaranTestCase
             )
             ->assertForbidden();
     }
+
+    public function test_metode_random_dan_mime_mismatch_ditolak(): void
+    {
+        $pembeli = $this->pembeli();
+        $pesanan = $this->pesananSiapUnggah($pembeli);
+
+        $this->actingAs($pembeli)
+            ->post(
+                route('pembayaran.bukti.store', $pesanan),
+                [
+                    'metode_bayar' => 'CASH_PALSUE',
+                    'bukti' => UploadedFile::fake()->create('bukti.png', 100, 'image/png'),
+                ],
+                ['Accept' => 'application/json'],
+            )
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('metode_bayar');
+
+        $this->actingAs($pembeli)
+            ->post(
+                route('pembayaran.bukti.store', $pesanan),
+                [
+                    'metode_bayar' => 'QRIS',
+                    // MIME text/plain tidak cocok dengan rule mimes/mimetypes image/pdf.
+                    'bukti' => UploadedFile::fake()->create('bukti.png', 100, 'text/plain'),
+                ],
+                ['Accept' => 'application/json'],
+            )
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('bukti');
+
+        $this->assertSame(0, Pembayaran::query()->count());
+        $this->assertSame([], Storage::disk('local')->allFiles());
+    }
+
+    public function test_file_dibersihkan_jika_db_gagal_setelah_file_disimpan(): void
+    {
+        $pembeli = $this->pembeli();
+        $pesanan = $this->pesananSiapUnggah($pembeli);
+
+        // Fault injection: paksa insert pembayaran gagal setelah file tersimpan.
+        \App\Models\Pembayaran::creating(function (): void {
+            throw new \RuntimeException('DB gagal saat simpan pembayaran.');
+        });
+
+        try {
+            $this->actingAs($pembeli)
+                ->post(
+                    route('pembayaran.bukti.store', $pesanan),
+                    [
+                        'metode_bayar' => 'QRIS',
+                        'bukti' => UploadedFile::fake()->create('bukti.png', 100, 'image/png'),
+                    ],
+                    ['Accept' => 'application/json'],
+                );
+            $this->fail('Request seharusnya gagal karena insert pembayaran dipaksa gagal.');
+        } catch (\RuntimeException) {
+            // Expected: DB gagal.
+        }
+
+        $files = Storage::disk('local')->allFiles('bukti-pembayaran/'.$pesanan->pesanan_id);
+        $this->assertSame([], $files, 'File bukti harus dibersihkan saat DB gagal setelah store.');
+    }
 }
+

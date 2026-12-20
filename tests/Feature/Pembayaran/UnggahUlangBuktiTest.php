@@ -132,4 +132,63 @@ class UnggahUlangBuktiTest extends PembayaranTestCase
             )
             ->assertForbidden();
     }
+
+    public function test_unggah_ulang_menyimpan_bukti_baru_dan_bukti_lama_tetap_bisa_diakses(): void
+    {
+        $pembeli = $this->pembeli();
+        $admin = $this->admin();
+        $pesanan = $this->pesananSiapUnggah($pembeli);
+
+        $this->actingAs($pembeli)
+            ->post(
+                route('pembayaran.bukti.store', $pesanan),
+                [
+                    'metode_bayar' => 'QRIS',
+                    'bukti' => UploadedFile::fake()->image('bukti-lama.png'),
+                ],
+                ['Accept' => 'application/json'],
+            )
+            ->assertOk();
+
+        $lama = Pembayaran::query()
+            ->where('pesanan_id', $pesanan->pesanan_id)
+            ->firstOrFail();
+        $pathLama = $lama->file_bukti;
+
+        $this->actingAs($admin)
+            ->post(route('admin.pembayaran.tolak', $lama), [
+                'alasan' => 'Bukti tidak terbaca.',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame('Tidak Valid', $lama->fresh()->status_validasi);
+
+        $this->actingAs($pembeli)
+            ->post(
+                route('pembayaran.bukti.ulang', $pesanan),
+                [
+                    'metode_bayar' => 'QRIS',
+                    'bukti' => UploadedFile::fake()->image('bukti-baru.png'),
+                ],
+                ['Accept' => 'application/json'],
+            )
+            ->assertOk();
+
+        $baru = Pembayaran::query()
+            ->where('pesanan_id', $pesanan->pesanan_id)
+            ->whereKeyNot($lama->pembayaran_id)
+            ->firstOrFail();
+
+        Storage::disk('local')->assertExists($pathLama);
+        $this->assertSame($pathLama, $lama->fresh()->file_bukti);
+        $this->assertNotSame($pathLama, $baru->file_bukti);
+
+        $this->actingAs($pembeli)
+            ->get(route('pembayaran.bukti.show', [$pesanan, $lama]))
+            ->assertOk();
+
+        $this->actingAs($admin)
+            ->get(route('admin.pembayaran.bukti', $lama))
+            ->assertOk();
+    }
 }

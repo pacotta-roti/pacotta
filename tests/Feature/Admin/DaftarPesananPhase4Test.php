@@ -214,6 +214,65 @@ class DaftarPesananPhase4Test extends TestCase
             );
     }
 
+    public function test_wb_srch_002_apply_order_filters_kombinasi_search_dan_status_valid(): void
+    {
+        $pembeli = User::factory()->create();
+        $admin = User::factory()->admin()->create();
+        $tanggal = CarbonImmutable::now(Waktu::ZONA_WAKTU)->addDays(2)->toDateString();
+
+        $cocok = $this->buatPesanan($pembeli, 'Diterima', $tanggal);
+        $cocok->update(['nama_pembeli' => 'Siti Aminah', 'kontak_pembeli' => '628111222333']);
+
+        $lainStatus = $this->buatPesanan($pembeli, 'Diproses', $tanggal);
+        $lainStatus->update(['nama_pembeli' => 'Siti Aminah', 'kontak_pembeli' => '628111222333']);
+
+        $this->actingAs($admin)
+            ->get(route('admin.daftar-pesanan', ['search' => '0811-1222-333', 'status' => 'Diterima']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('orders.data', 1)
+                ->where('orders.data.0.id', (string) $cocok->pesanan_id)
+                ->where('orders.data.0.status', 'Diterima'));
+    }
+
+    public function test_wb_srch_004_status_kosong_vs_tak_dikenal(): void
+    {
+        $pembeli = User::factory()->create();
+        $admin = User::factory()->admin()->create();
+        $tanggal = CarbonImmutable::now(Waktu::ZONA_WAKTU)->toDateString();
+
+        $this->buatPesanan($pembeli, 'Diterima', $tanggal);
+        $this->buatPesanan($pembeli, 'Diproses', $tanggal);
+
+        $this->actingAs($admin)
+            ->get(route('admin.daftar-pesanan', ['status' => '']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('orders.data', 2));
+
+        $this->actingAs($admin)
+            ->get(route('admin.daftar-pesanan', ['status' => 'TidakAda']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('orders.data', []));
+    }
+
+    public function test_wb_srch_005_search_hanya_whitespace_menjadi_string_kosong_setelah_trim(): void
+    {
+        $pembeli = User::factory()->create();
+        $admin = User::factory()->admin()->create();
+        $tanggal = CarbonImmutable::now(Waktu::ZONA_WAKTU)->toDateString();
+
+        $a = $this->buatPesanan($pembeli, 'Diterima', $tanggal);
+        $a->update(['nama_pembeli' => 'TanpaSpasi']);
+        $b = $this->buatPesanan($pembeli, 'Diproses', $tanggal);
+        $b->update(['nama_pembeli' => 'TanpaSpasi']);
+
+        // filled('search') true untuk "   ", lalu trim() => '' sehingga LIKE '%%' cocok semua (perilaku aktual).
+        $this->actingAs($admin)
+            ->get(route('admin.daftar-pesanan', ['search' => '   ']))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('orders.data', 2));
+    }
+
     private function buatPesanan(User $pembeli, string $status, string $tanggal): Pesanan
     {
         return Pesanan::factory()->for($pembeli, 'pembeli')->create([
